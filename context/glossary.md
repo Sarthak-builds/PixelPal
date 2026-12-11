@@ -1,0 +1,117 @@
+# PixelPal — Glossary
+
+Domain terms only. Use these words in code, tests, docs, and chat.
+
+## Memory
+
+**Observation**:
+Typed output of a perception stage for one photo. A pure function of file bytes, model id, and parameters. Lives in layer L0.
+_Avoid_: raw data, feature
+
+**Entity**:
+A person, place, document, or the self. Built from observations.
+_Avoid_: object, node
+
+**Episode**:
+A run of camera photos that belong to one real-world event, found by the segmenter.
+_Avoid_: event, album, session
+
+**Trip**:
+A group of episodes far from home and close in time.
+
+**Fact**:
+A claim with two timelines: when it was true in the world, and when the system recorded it. Never edited in place.
+_Avoid_: memory, belief
+
+**Predicate**:
+A named kind of fact with a fixed cardinality and a gate. Listed in the predicate registry.
+
+**Trust tier**:
+Label on every row: `user`, `deterministic`, `model`, or `llm_generated`. Extractors read only the first three.
+
+**Derivation**:
+One recorded run of a process that writes rows. Holds process, version, parameters, and input hash.
+
+**Lineage**:
+Edges from each output row to the input rows it came from.
+
+**Provenance**:
+The list of episode, fact, and photo ids behind one answer.
+
+**Consolidation**:
+The background job that recomputes people, episodes, facts, and profile.
+
+## People and corrections
+
+**Person**:
+A cluster of faces with an identity, named or not.
+_Avoid_: user, contact
+
+**Self**:
+The person who owns the gallery.
+
+**Exemplar**:
+One of up to 20 diverse, high-quality faces that represent a person.
+
+**Core point**:
+A face with at least three close matches. It can start a new person.
+
+**Correction**:
+A user action stored as a replayable row. It survives every re-run.
+_Avoid_: edit, override
+
+**Review queue**:
+Low-confidence items shown to the user as yes/no cards.
+
+**Tombstone**:
+A marker left when a person is merged. It redirects old references.
+
+## Documents and privacy
+
+**Document**:
+An ID card or similar paper found in a photo, such as Aadhaar, PAN, passport, or licence.
+_Avoid_: file, scan
+
+**Masking**:
+Replacing an ID number with its masked form before any write.
+
+**Sensitive tier**:
+Data that needs a PIN reveal: document text and document images.
+
+**Hard forget**:
+Deletion of a target and everything derived from it, with a physical check.
+_Avoid_: delete, purge
+
+**Retract**:
+Closing a fact in record time. The row stays.
+
+## Query
+
+**Intent**:
+The kind of question. Each intent has one fixed SQL file.
+
+**Slot**:
+A value found in the question: person, place, place category, document type, or time range.
+
+**Chip**:
+A removable tag that shows how PixelPal parsed the question.
+
+**Plan**:
+The SQL file and parameters chosen for one question.
+
+**Planner**:
+The optional LLM that turns a question into a plan. It never writes SQL.
+
+## Evaluation
+
+**Synthetic gallery**:
+A generated gallery with exact ground truth.
+
+**Arm**:
+One configuration in the ablation study, A0 to A5 and B1 to B2.
+
+**Gate**:
+A measured target that must hold before a phase is done.
+
+**Spike**:
+A short test that answers one unverified risk and ends in an ADR.
