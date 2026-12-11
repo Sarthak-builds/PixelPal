@@ -1,0 +1,53 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Node
+node_modules/
+
+# Data, databases, model caches (personal gallery data never enters git)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.pbf
+data/
+models/
+.cache/
+eval/private/
+eval/results/
+*.onnx
+*.litertlm
+*.safetensors
+
+# Reports (keep docs/eval-reports/)
+reports/
+coverage.xml
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Test data: only fixtures are tracked
+!tests/fixtures/
+!tests/fixtures/**
