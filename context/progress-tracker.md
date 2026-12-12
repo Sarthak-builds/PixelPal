@@ -3,17 +3,20 @@
 updated: 2026-12-11
 phase: setup (before phase 00)
 spec: none active
-task: grill session 1 done; ADRs 0001–0003 written
-branch: main (new branch needed for the ADR commit)
-status: ADRs not yet committed (waiting for owner approval)
+task: grill sessions 1 and 2 (storage) done; ADRs 0001–0006 written
+branch: chore/grill-session-1 (local, not pushed)
+status: ADRs 0004–0006 not yet committed (waiting for owner approval)
 
 ## Next
-1. Commit ADRs 0001–0003 and this tracker (owner approves files and message).
-2. Grill sessions per layer: storage → perception → ingestion → memory builder → query → interfaces → eval → Android.
+1. Commit ADRs 0004–0006 and this tracker. Push and PR only when the owner says so.
+2. Grill sessions per layer: perception → ingestion → memory builder → query → interfaces → eval → Android.
 3. Confirm the 80% coverage gate in phase 01.
+4. Phase 04 grill: read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001.
+5. Read `docs/research/competitors-and-improvements.md` per layer in each grill.
 
 ## Blockers
-- Only ADRs 0001–0003 exist (security, git/CI, naming). All architecture choices are still proposed.
+- ADRs 0001–0006 exist. Perception and later layers are still proposed.
+- Spike S1 (sqlite-vec inside SQLCipher) is unverified. It gates ADR 0005.
 - Framework choices are open (including LangChain and LangGraph). They are decided layer by layer.
 
 ## Phase status
@@ -33,5 +36,6 @@ status: ADRs not yet committed (waiting for owner approval)
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
+- 2026-12-12: grill session 2 (storage). No ORM. Plan A encryption with plan C fallback. ADRs 0004–0006 written. Competitor research file added.
 - 2026-12-11: grill session 1. Goals, metrics, non-goals, learning modes, security, tests, naming, git/CI confirmed. ADRs 0001–0003 written.
 - 2026-12-10: setup session. Research report read. Stack proposed and accepted as a starting point. Skills vendored. Hooks written and tested (33 cases). Context files written. Grill deferred to the next session.
