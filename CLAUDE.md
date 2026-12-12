@@ -30,14 +30,14 @@ Session start: read `context/progress-tracker.md` and the active spec only. Read
 Python 3.12 with uv. SQLite with SQLCipher, sqlite-vec, FTS5. EmbeddingGemma 2, YuNet + SFace, PaddleOCR. FastAPI + Jinja2 + HTMX. Details and fallbacks: `architecture.md` §1. All proposed until an ADR says otherwise.
 
 ## 5. Commands
-No `pyproject.toml` or Makefile exists yet. The lines below are the plan. **Update them when the Makefile changes.**
+`pyproject.toml` exists (ticket 1.1). No Makefile or `pp` command exists yet. The lines below are the plan. **Update them when a command changes.**
 ```
 setup:            uv sync
 run stack:        (none; one process)
 run API/UI:       uv run pp serve            # http://127.0.0.1:8000
 run worker:       uv run pp index
 run frontend:     served by the API (Jinja2 + HTMX)
-unit tests:       uv run pytest tests/unit tests/property
+unit tests:       uv run pytest -m "not integration"
 one test:         uv run pytest tests/unit/test_x.py::test_name
 integration:      uv run pytest -m integration
 lint + types:     uv run ruff check . && uv run mypy src

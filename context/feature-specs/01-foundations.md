@@ -30,32 +30,70 @@ Out: embeddings, faces, OCR (phase 02+), UI, file watcher (dropped, ADR 0010).
 - Given `pp doctor`, when run, then it reports SQLite version, vec version, FTS5, trigram, cipher status, WAL mode, source folders, and free disk space.
 - Given 4 concurrent readers and one Writer, when run, then no `database is locked` error appears.
 
-## Tasks (one task = one session)
+## Tasks (one task = one ticket = one session)
 Mode: AI = AI writes tests + code and explains · You-test = I write tests, AI writes code · You = I write both, AI hints + reviews
+Order (blocking edges): 1.1 → 1.2 → {1.3, 1.4, 1.9} → 1.6 → 1.7 → 1.8. Also 1.1 → 1.5 (joins at 1.7) and 1.1 → 1.10.
+Parallel trial: after 1.2, tickets 1.3, 1.4, 1.9 may run as sub-agents (`/implement-spec`). Owner approval, 2026-12-13: sub-agents may commit on their own worktree branches and merge into `phase/01-foundations`. Every push, PR, and any change to `main` still needs the owner's yes. Tickets 1.5 and 1.10 are the owner's (`You-test`). Tickets 1.1 and 1.2 run interactively.
 
-### 1.1 Repo, config, CI — AI
+### 1.1 Repo skeleton, config, CI — AI
+**Blocked by:** none.
 Tests (TDD order): 1. test_settings_load_defaults_when_env_empty 2. test_settings_override_when_pp_env_set
 Build: `pyproject.toml`, `config.py`, GitHub Actions tier 1 (ruff, mypy, unit tests, 80% coverage gate; ADR 0002). Dev tools approved: pytest, hypothesis, syrupy, ruff, mypy.
+Delivers: `uv sync`, `pytest`, `ruff`, `mypy` run green on a PR in CI.
 
-### 1.2 DB connect, migrate, Writer — AI
-Tests: 1. test_migrate_applies_in_order_when_db_empty 2. test_migrate_rejects_changed_checksum 3. test_writer_serialises_writes_when_called_from_threads
-Build: `db/connection.py`, `migrate.py`, `writer.py`, `security/keys.py`, `0001_init.sql` (with `time_source` and confidence columns, ADR 0008), `pp init`, `pp backup`. The cipher plan follows the spike S1 result.
+### 1.2 Encrypted DB, migration, `pp init` — AI
+**Blocked by:** 1.1.
+Tests: 1. test_migrate_applies_in_order_when_db_empty 2. test_migrate_rejects_changed_checksum 3. test_open_fails_when_key_is_wrong 4. test_init_shows_recovery_code_once_and_never_stores_it (fake keyring)
+Build: `db/connection.py`, `db/migrate.py`, `security/keys.py`, `sql/schema/0001_init.sql` (with `time_source` and confidence columns, ADR 0008), `pp init`. Cipher plan A with a 64-char hex key (spike S1, ADR 0005).
+Delivers: `pp init` creates an encrypted `pixelpal.db` and the key sits in the keyring.
 
-### 1.3 Time resolution — You-test
+### 1.3 Single Writer — AI
+**Blocked by:** 1.2.
+Tests: 1. test_writer_serialises_writes_when_called_from_threads 2. test_no_database_locked_error_when_four_readers_and_one_writer
+Build: `db/writer.py`.
+Delivers: writes from many threads run one at a time; readers are never blocked.
+
+### 1.4 `pp backup` with 3 snapshots — AI
+**Blocked by:** 1.2.
+Tests: 1. test_backup_keeps_three_snapshots_when_run_four_times 2. test_backup_opens_with_key_when_restored
+Build: `pp backup` (SQLite backup API; ADR 0005).
+Delivers: a consistent snapshot per run; only the last 3 stay.
+
+### 1.5 Time resolution — You-test
+**Blocked by:** 1.1.
 Tests: 1. test_exif_offset_used_when_present 2. test_home_timezone_used_when_offset_missing 3. test_filename_date_used_when_no_exif 4. test_mtime_used_when_nothing_else 5. property: exif round-trip
-Build: `perception/exif_time.py`, `source_classify.py`.
+Build: `perception/exif_time.py`, `source_classify.py` (ADR 0008).
+Delivers: `resolve_time` with the 5-step order, `time_source`, and confidence. It needs no DB.
 
-### 1.4 Scanner, hashing, jobs — AI
-Tests: 1. test_scan_creates_jobs_once_when_run_twice 2. test_rename_updates_path_only 3. test_stale_running_job_resets_after_timeout 4. test_missing_file_marked_missing_when_removed 5. test_file_waits_until_size_and_mtime_stable
-Build: `ingest/scanner.py`, `hashing.py`, `jobs.py`, `workers.py`.
+### 1.6 `pp scan`: photos and files — AI
+**Blocked by:** 1.2, 1.3.
+Tests: 1. test_scan_creates_jobs_once_when_run_twice 2. test_rename_updates_path_only 3. test_missing_file_marked_missing_when_removed 4. test_file_waits_until_size_and_mtime_stable 5. test_scan_never_writes_to_source_folder
+Build: `ingest/scanner.py`, `ingest/hashing.py`, `pp scan`.
+Delivers: a scan records photos and files by SHA-256, and a second scan adds zero jobs.
 
-### 1.5 Thumbnails and `pp doctor` — AI
-Tests: 1. test_thumbnail_has_no_gps_when_source_has_gps 2. test_doctor_reports_failure_when_extension_loading_off
-Build: `perception/thumbs.py` (256 px JPEG blobs stored in the DB, no EXIF; ADR 0007), `cli.py`.
+### 1.7 Job table and `pp index` with the `exif` stage — AI
+**Blocked by:** 1.5, 1.6.
+Tests: 1. test_stale_running_job_resets_after_timeout 2. test_killed_worker_resumes_without_duplicate_rows 3. test_exif_stage_writes_taken_at_utc_and_time_source
+Build: `ingest/jobs.py`, `ingest/workers.py`, `pp index` (stage loop, one worker).
+Delivers: pending jobs run stage by stage; a killed worker resumes safely.
 
-### 1.6 Synthetic generator v0 — You-test
+### 1.8 `thumb` stage — AI
+**Blocked by:** 1.7.
+Tests: 1. test_thumbnail_has_no_gps_when_source_has_gps
+Build: `perception/thumbs.py` (256 px JPEG blobs stored in the DB, no EXIF; ADR 0007).
+Delivers: thumbnails inside the encrypted DB, with no EXIF and no GPS.
+
+### 1.9 `pp doctor` — AI
+**Blocked by:** 1.2.
+Tests: 1. test_doctor_reports_failure_when_extension_loading_off 2. test_doctor_reports_cipher_status_and_free_disk
+Build: `cli.py` doctor command.
+Delivers: one report of SQLite version, vec version, FTS5, trigram, cipher status, WAL mode, source folders, and free disk space.
+
+### 1.10 Synthetic generator v0 — You-test
+**Blocked by:** 1.1.
 Tests: 1. test_generator_is_deterministic_when_seed_fixed 2. test_ground_truth_lists_every_photo
 Build: `eval/generator/`. It injects L0 observations (timeline, EXIF, GPS) with `ground_truth.jsonl`; no models (ADR 0016).
+Delivers: 500 photos of seeded observations with exact ground truth.
 
 ## Interfaces
 `Writer.submit(fn) -> Future`; `resolve_time(path, exif, tz) -> ResolvedTime`; `enqueue(content_hash, stage, model_id) -> bool`.
