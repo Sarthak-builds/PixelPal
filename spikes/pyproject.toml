@@ -11,11 +11,14 @@ dependencies = [
 [dependency-groups]
 dev = ["pytest"]
 s2 = ["torch", "torchvision", "sentence-transformers", "pillow"]
+s6 = ["pywebview"]
+s5 = ["dateparser"]
+s4 = ["paddlepaddle", "paddleocr", "rapidocr", "onnxruntime", "pillow", "numpy"]
 
 [tool.pytest.ini_options]
 testpaths = ["."]
 python_files = ["test_*.py"]
-markers = ["integration: needs a model download and a GPU"]
+markers = ["integration: needs a model download, a GPU, or a Windows desktop"]
 
 [tool.uv.sources]
 torch = { index = "pytorch-cu128" }

@@ -45,7 +45,7 @@ Build: `spikes/s3_face_threshold.py`. I label the faces.
 Tests: 1. test_ocr_reads_specimen_number_when_card_is_clean
 Build: `spikes/s4_ocr.py`. Cards are fake and watermarked.
 
-### 0.5 S5 dateparser golden table — You-test
+### 0.5 S5 dateparser golden table — AI (was You-test; owner changed the mode on 2026-12-13)
 Tests: 1. test_phrase_resolves_to_expected_range_when_base_is_fixed (one row per phrase)
 Build: `spikes/s5_dates.py`.
 
