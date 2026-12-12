@@ -8,7 +8,7 @@ from conftest import FakeKeyStore
 from pixelpal.config import Settings
 from pixelpal.db.init import init_database
 from pixelpal.db.sql import SQL_DIR
-from pixelpal.doctor import exit_code, format_report, run_doctor
+from pixelpal.doctor import CheckResult, exit_code, format_report, run_doctor
 
 
 class NoExtensionConnection:
@@ -30,8 +30,23 @@ class NoExtensionConnection:
         self._real.close()
 
 
+class MissingExtensionConnection(NoExtensionConnection):
+    """A connection whose extension file cannot be loaded (OSError, not a SQLite error)."""
+
+    def enable_load_extension(self, enabled: bool) -> None:
+        raise OSError("vec0.dll not found")
+
+
+def test_doctor_reports_failure_when_extension_file_is_missing(key_store: FakeKeyStore) -> None:
+    results = run_doctor(Settings(), key_store, memory_factory=MissingExtensionConnection)
+
+    vec = next(r for r in results if r.name == "sqlite-vec")
+    assert not vec.ok
+    assert "vec0.dll" in vec.detail
+
+
 def test_doctor_reports_failure_when_extension_loading_off(key_store: FakeKeyStore) -> None:
-    results = run_doctor(Settings(), key_store, memory_factory=NoExtensionConnection)  # type: ignore[arg-type,return-value]
+    results = run_doctor(Settings(), key_store, memory_factory=NoExtensionConnection)
 
     report = format_report(results)
     assert "FAIL" in report
@@ -39,15 +54,20 @@ def test_doctor_reports_failure_when_extension_loading_off(key_store: FakeKeySto
     assert exit_code(results) == 1
 
 
-def test_doctor_reports_cipher_status_and_free_disk(key_store: FakeKeyStore) -> None:
+def test_doctor_reports_cipher_version_when_cipher_is_linked(key_store: FakeKeyStore) -> None:
+    lines = format_report(run_doctor(Settings(), key_store)).splitlines()
+
+    cipher = next(line for line in lines if "cipher" in line)
+    assert cipher.startswith("OK") and any(ch.isdigit() for ch in cipher)
+
+
+def test_doctor_reports_free_disk_when_disk_has_five_gb(key_store: FakeKeyStore) -> None:
     five_gb = 5 * 1024**3
 
     results = run_doctor(Settings(), key_store, disk_free=lambda folder: five_gb)
 
     lines = format_report(results).splitlines()
-    cipher = next(line for line in lines if "cipher" in line)
     disk = next(line for line in lines if "free disk" in line)
-    assert cipher.startswith("OK") and any(ch.isdigit() for ch in cipher)
     assert disk == "OK  free disk: 5.0 GB"
 
 
@@ -69,33 +89,64 @@ def test_doctor_reports_fts5_and_trigram_when_sqlite_supports_them(
     assert any(line.startswith("OK") and "sqlite version" in line for line in lines)
 
 
-def test_doctor_counts_source_folders_without_printing_paths_when_one_is_missing(
+def _results_with_one_missing_folder(
     key_store: FakeKeyStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+) -> list[CheckResult]:
     good = tmp_path / "secret-holiday-photos"
     good.mkdir()
     missing = tmp_path / "private-gone-folder"
     monkeypatch.setenv("PP_SOURCE_FOLDERS", json.dumps([str(good), str(missing)]))
+    return run_doctor(Settings(), key_store)
 
-    results = run_doctor(Settings(), key_store)
+
+def test_doctor_numbers_source_folders_when_one_is_missing(
+    key_store: FakeKeyStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results = _results_with_one_missing_folder(key_store, tmp_path, monkeypatch)
 
     report = format_report(results)
     assert "source folder 1: OK" in report
     assert "source folder 2: missing" in report
-    assert "secret-holiday" not in report and "private-gone" not in report
     assert exit_code(results) == 1
+
+
+def test_doctor_prints_no_folder_path_when_one_is_missing(
+    key_store: FakeKeyStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = format_report(_results_with_one_missing_folder(key_store, tmp_path, monkeypatch))
+
+    assert "secret-holiday" not in report and "private-gone" not in report
+
+
+def _initialised_results(
+    key_store: FakeKeyStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> list[CheckResult]:
+    db_path = tmp_path / "pixelpal.db"
+    monkeypatch.setenv("PP_DB_PATH", str(db_path))
+    init_database(db_path, SQL_DIR / "schema", key_store)
+    return run_doctor(Settings(), key_store)
 
 
 def test_doctor_never_prints_the_key_when_database_is_initialised(
     key_store: FakeKeyStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    db_path = tmp_path / "pixelpal.db"
-    monkeypatch.setenv("PP_DB_PATH", str(db_path))
-    init_database(db_path, SQL_DIR / "schema", key_store)
-
-    results = run_doctor(Settings(), key_store)
+    results = _initialised_results(key_store, tmp_path, monkeypatch)
 
     assert key_store.key is not None and key_store.key not in format_report(results)
-    assert next(r for r in results if r.name == "wal mode").detail == "wal"
+
+
+def test_doctor_prints_no_database_path_when_database_is_initialised(
+    key_store: FakeKeyStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results = _initialised_results(key_store, tmp_path, monkeypatch)
+
     assert str(tmp_path) not in format_report(results)
+
+
+def test_doctor_reports_wal_and_passes_when_database_is_initialised(
+    key_store: FakeKeyStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results = _initialised_results(key_store, tmp_path, monkeypatch)
+
+    assert next(r for r in results if r.name == "wal mode").detail == "wal"
     assert exit_code(results) == 0

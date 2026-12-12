@@ -2,6 +2,7 @@ import threading
 import time
 from concurrent.futures import Future
 from pathlib import Path
+from typing import cast
 
 import pytest
 import sqlcipher3
@@ -143,10 +144,8 @@ def test_future_gets_exception_when_rollback_raises() -> None:
         raise ValueError("boom")
 
     future: Future[None] = Future()
-    try:
-        Writer._run_one(FailingRollbackConnection(), failing, future)  # type: ignore[arg-type]
-    except RuntimeError:
-        pass  # the caller of _run_one may fail, but the future must be finished first
+    conn = cast(sqlcipher3.Connection, FailingRollbackConnection())
+    Writer._run_one(conn, failing, future)
 
     with pytest.raises(ValueError, match="boom"):
         future.result(timeout=2)

@@ -1,5 +1,6 @@
 """One writer thread owns the one write connection (ADR 0004)."""
 
+import contextlib
 import queue
 import threading
 from collections.abc import Callable
@@ -83,9 +84,8 @@ class Writer:
         except BaseException as error:  # noqa: BLE001 - every failure goes to the caller
             # Answer the caller first: a failing rollback must never leave the future open.
             future.set_exception(error)
-            try:
+            # The caller already has the first error; a failing rollback adds nothing.
+            with contextlib.suppress(Exception):
                 conn.rollback()
-            except Exception:  # noqa: BLE001 - the caller already has the first error
-                pass
         else:
             future.set_result(result)
