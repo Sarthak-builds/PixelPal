@@ -3,14 +3,14 @@
 updated: 2026-12-11
 phase: setup (before phase 00)
 spec: none active
-task: grill sessions 1–5a (setup, storage, perception, ingestion, memory builder part 1) done; ADRs 0001–0012 written
+task: grill sessions 1–5b (setup, storage, perception, ingestion, memory builder) done; ADRs 0001–0013 written
 branch: chore/grill-session-1 (local, not pushed)
-status: ADRs 0011–0012 not yet committed (waiting for owner approval)
+status: ADR 0013 not yet committed (waiting for owner approval)
 
 ## Next
-1. Commit ADRs 0011–0012, the overview change, and this tracker. Push and PR only when the owner says so.
-2. Grill 5b: facts, corrections, deletion (§7.4–7.9). Then: query (include graph search, ADR 0012) → interfaces → eval → Android.
-3. `architecture.md` §8 and §2 need a graph-search note when the query grill runs (spec drift, rule 11).
+1. Commit ADR 0013 and this tracker. Push and PR only when the owner says so.
+2. Grill sessions: query (include graph search, ADR 0012; decide `sessions`) → interfaces → eval → Android. Phase 04 grill: documents. Phase 05 grill: places, home/work, trips.
+3. `architecture.md` §7.4, §7.9, §8 and §2 differ from ADRs 0011–0013 and need updating (spec drift, rule 11). Do it in one pass after the query grill.
 3. Phase 04 grill: document detection. Phase 05 grill: places.
 3. Confirm the 80% coverage gate in phase 01.
 4. Phase 04 grill: read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001.
@@ -39,6 +39,7 @@ status: ADRs 0011–0012 not yet committed (waiting for owner approval)
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
+- 2026-12-12: grill session 5b (facts, corrections, deletion, provenance). ADR 0013. Dropped `routine`, decay mode, profile and procedural tables from the MVP.
 - 2026-12-12: grill session 5a (faces, episodes). ADR 0011. Graph search added to scope: graph stays in SQLite, no graph database (ADR 0012).
 - 2026-12-12: grill session 4 (ingestion). No watcher, read-only sources, job rules, one-worker loop. ADR 0010.
 - 2026-12-12: grill session 3 (perception). Pure-function contract, hardware rules, time source, model plan. ADRs 0007–0009. ADR 0006 time paragraph changed.
