@@ -7,6 +7,7 @@ import typer
 from pixelpal.config import Settings
 from pixelpal.db.init import AlreadyInitialisedError, init_database
 from pixelpal.db.sql import SQL_DIR
+from pixelpal.doctor import exit_code, format_report, run_doctor
 from pixelpal.security.keys import KeyringStore, KeyStore
 
 
@@ -29,6 +30,13 @@ def make_app(store_factory: Callable[[], KeyStore]) -> typer.Typer:
             raise typer.Exit(code=1) from error
         typer.echo("Database created. Write down this recovery code. It is shown only once:")
         typer.echo(code)
+
+    @app.command()
+    def doctor() -> None:
+        """Check that this machine can run PixelPal."""
+        results = run_doctor(Settings(), store_factory())
+        typer.echo(format_report(results))
+        raise typer.Exit(code=exit_code(results))
 
     return app
 

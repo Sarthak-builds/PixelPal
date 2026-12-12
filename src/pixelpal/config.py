@@ -18,3 +18,5 @@ class Settings(BaseSettings):
 
     db_path: Path = Field(default_factory=_default_db_path)
     home_tz: str = "Asia/Kolkata"
+    # PP_SOURCE_FOLDERS is a JSON list of folder paths.
+    source_folders: list[Path] = Field(default_factory=list)
