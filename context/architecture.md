@@ -230,7 +230,7 @@ sql/schema/NNNN_*.sql   sql/queries/*.sql      # shared verbatim with a future A
 src/pixelpal/
   config.py  cli.py
   db/ connection.py migrate.py writer.py scrub.py
-  perception/ types.py exif_time.py source_classify.py thumbs.py embedder.py faces.py ocr.py id_docs.py masking.py places.py
+  perception/ types.py exif_time.py thumbs.py embedder.py faces.py ocr.py id_docs.py masking.py places.py
   ingest/ scanner.py hashing.py jobs.py workers.py
   memory/ service.py provenance.py faces_assign.py people.py places_fuse.py episodes.py documents.py predicates.py facts.py consolidate.py corrections.py forget.py working.py
   query/ pipeline.py normalize.py temporal.py festivals.py intents.py slots.py plans.py execute.py fuse.py templates.py clarify.py

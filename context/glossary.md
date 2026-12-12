@@ -48,7 +48,7 @@ Any row built from observations by rules (layers L1 to L4). It can be thrown awa
 Drop derived tables, make them again from observations, then replay corrections.
 
 **Time source**:
-How a photo's time was found: EXIF with offset, EXIF with GPS offset, EXIF in home timezone, filename, or file mtime. Stored with a confidence.
+How a photo's time was found. One of `exif_offset`, `exif_gps`, `exif_home_tz`, `filename`, `mtime` (confidence 1.0, 0.9, 0.8, 0.6 or 0.4, 0.2). Stored with the confidence.
 
 **Graph search**:
 Search over the memory graph in SQL: neighbourhood expansion from an entity, and fact search over embedded fact text.

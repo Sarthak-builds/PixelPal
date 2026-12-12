@@ -3,12 +3,12 @@
 updated: 2026-12-13
 phase: 01 Foundations and L0 (in progress)
 spec: context/feature-specs/01-foundations.md
-task: 1.1 merged (PR #5, CI tier1 green). 1.2 (encrypted DB, migration, `pp init`) is built and tested locally, not yet committed.
-branch: phase/01-foundations
-status: ticket 1.2 not yet committed (waiting for owner approval)
+task: wave 2 done on `phase/01-wave-2`: 1.3 Writer, 1.4 `pp backup`, 1.5 time resolution, 1.9 `pp doctor`, 1.11 `pp recover`, plus the review fixes (80 unit tests pass, coverage 96.85%). Tickets 1.1 and 1.2 are in `main`. Next: 1.6 `pp scan`, then 1.7, 1.8; 1.10 generator.
+branch: phase/01-wave-2 (integration branch for wave 2, based on `main`; not pushed)
+status: wave 2 complete locally. PR not yet opened (waiting for owner approval). The sub-agent worktrees can be removed after the merge.
 
 ## Next
-1. Commit ticket 1.2 (owner approves), then PR and merge. Next tickets: wave 2 after 1.2 (1.3 Writer, 1.4 backup, 1.9 doctor; sub-agent trial approved), 1.5 and 1.10 are the owner's (`You-test`).
+1. Owner: approve pushing `phase/01-wave-2` and the PR draft for wave 2 (tickets 1.3, 1.4, 1.5, 1.9, 1.11 and fixes). CI must pass before the merge.
 2. **Owner, S3 (SFace threshold):** the tool is built (`spikes/s3_*.py`, 10 tests pass on synthetic data). Run the 3 steps in `spikes/s3_results.md`: extract, label about 200 faces into folders, sweep. Paste the `S3` lines back. Real faces stay on the owner's machine; the agent never reads them.
 3. **Owner, S5:** review the 24 expected answers in `spikes/test_s5_dates.py` (they are the agent's defaults for product decisions such as "last week = Monday to Sunday").
 4. **Owner, task 0.7:** finalise the ADRs from the drafts at the end of `spikes/s1_results.md` to `s6_results.md`. Main points: S4 adds Hindi (a Devanagari model is needed) and is weak evidence on engine order, so ADR 0009's order stays until a real-card test; S6 prefers `pywebview` only because it can show our HTML (new dependency); S5 keeps own-rules-first and needs `languages=["en","hi"]`; S2 limits the vision budget to 280.
@@ -17,6 +17,8 @@ status: ticket 1.2 not yet committed (waiting for owner approval)
 7. Phase 01: 10 tickets are published in `context/feature-specs/01-foundations.md` (owner approved the breakdown on 2026-12-13). Start with 1.1 (repo, config, CI): the agent plans it and waits for approval. Tickets 1.1 and 1.2 run interactively. Standing approval for the trial: after 1.2, tickets 1.3, 1.4, 1.9 may run as sub-agents via `/implement-spec`; sub-agents may commit on worktree branches and merge into `phase/01-foundations`. Pushes, PRs, and `main` need the owner's yes each time. Tickets 1.5 and 1.10 are the owner's (`You-test`).
 
 ## Blockers
+- Notes from the wave-2 review (not defects): `pp doctor` does not yet check CUDA/bf16, `pillow-heif` or model file hashes (ADR 0010 lists them; they come with the phases that use them). `MIN_FREE_GB = 2` is a start value. The backup-failure test uses `monkeypatch.setattr` (a stub), not a fake (CLAUDE.md §8); a fake needs a new parameter in `backup_database`, owner to decide.
+- Approved dependencies so far: `sqlcipher3-wheels`, `keyring`, `typer`, `pydantic-settings`, `sqlite-vec`, `tzdata` (runtime); `pytest`, `pytest-cov`, `ruff`, `mypy`, `hypothesis` (dev).
 - Known limit (ticket 1.2): `sql/` sits outside `src/`, so a built wheel would not contain it. Run from the repo with `uv run` (editable install). Fix when packaging is decided.
 - Open decision (ticket 1.2): `pp init` refuses when the DB file exists, but if only a key is in the keyring (DB missing), a new `pp init` replaces that key. Safe if the DB was deleted on purpose; unsafe if the DB moved (`PP_DB_PATH`). The owner decides; `pp recover` (ticket 1.11) is related.
 - ADRs 0001–0016 are final. Spike results change or confirm some: S1 (option A passed) ADR 0005; S2, S4 ADR 0009; S5 ADR 0014; S6 ADR 0015. S3 is open.
