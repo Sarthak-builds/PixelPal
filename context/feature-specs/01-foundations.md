@@ -2,26 +2,32 @@
 - status: not started
 - branch: phase/01-foundations
 - arch: architecture.md §3, §4, §5, §6 (time), §10
+- adr: 0002 (CI first), 0004 (SQL, Writer, migrations), 0005 (key, backup), 0006, 0007, 0008 (time), 0010 (ingestion), 0016 (generator)
 
 ## Goal
-Build the repo, config, encrypted DB with migrations and one Writer, the scanner, hashing, EXIF time, thumbnails, the job table, and `pp doctor`. Add a first synthetic generator (500 photos).
+Build the repo, config, CI, encrypted DB with migrations and one Writer, the key and recovery code, the scanner, hashing, EXIF time, thumbnails, the job table, `pp init`, `pp backup`, and `pp doctor`. Add a first synthetic generator (500 photos of injected observations).
 
 ## Concepts
 - One-writer queue for SQLite (SQLite WAL docs) → `db/writer.py`
-- Idempotent jobs keyed by content hash (design) → `ingest/jobs.py`
+- Idempotent jobs keyed by `(content_hash, stage, model_id)` (ADR 0007, 0010) → `ingest/jobs.py`
+- Key in the OS keyring plus a recovery code (ADR 0005) → `security/keys.py`
 - Time resolution order and confidence (EXIF spec, WhatsApp naming) → `perception/exif_time.py`
 - Property-based testing (Hypothesis) → `tests/property/`
 
 ## Scope
-In: `pyproject.toml`, `config.py`, `db/*`, `sql/schema/0001_init.sql`, scanner, hashing, `exif_time.py`, `thumbs.py`, `jobs.py`, `workers.py`, `pp doctor`, `pp scan`, generator v0, CI tier 1.
-Out: embeddings, faces, OCR (phase 02+), UI.
+In: `pyproject.toml`, `config.py`, `db/*`, `security/keys.py`, `sql/schema/0001_init.sql`, scanner, hashing, `exif_time.py`, `thumbs.py`, `jobs.py`, `workers.py`, `pp init`, `pp scan`, `pp index` (stage loop only), `pp backup`, `pp doctor`, generator v0, CI tier 1 (first task), coverage gate (80%, confirmed here).
+Out: embeddings, faces, OCR (phase 02+), UI, file watcher (dropped, ADR 0010).
 
 ## Acceptance criteria
 - Given a folder scanned twice, when `pp scan` runs the second time, then zero new jobs are created.
 - Given a worker killed mid-index, when it restarts, then all jobs finish and no row is duplicated.
 - Given a random aware datetime written to EXIF, when parsed back, then it is exact to 1 s.
 - Given a WhatsApp-named file with no EXIF, when time is resolved, then `time_source = filename` and confidence ≤ 0.4.
-- Given `pp doctor`, when run, then it reports SQLite version, vec version, FTS5, trigram, cipher status, and WAL mode.
+- Given a source folder, when `pp scan` and `pp index` run, then no file in it is written, moved, or deleted.
+- Given a file that disappears, when the next scan runs, then it is marked `missing` and its photo row stays.
+- Given `pp init`, when run, then the key is in the keyring and a recovery code is shown once and never stored.
+- Given `pp backup` run 4 times, when done, then 3 snapshots remain.
+- Given `pp doctor`, when run, then it reports SQLite version, vec version, FTS5, trigram, cipher status, WAL mode, source folders, and free disk space.
 - Given 4 concurrent readers and one Writer, when run, then no `database is locked` error appears.
 
 ## Tasks (one task = one session)
@@ -29,33 +35,33 @@ Mode: AI = AI writes tests + code and explains · You-test = I write tests, AI w
 
 ### 1.1 Repo, config, CI — AI
 Tests (TDD order): 1. test_settings_load_defaults_when_env_empty 2. test_settings_override_when_pp_env_set
-Build: `pyproject.toml`, `config.py`, GitHub Actions tier 1.
+Build: `pyproject.toml`, `config.py`, GitHub Actions tier 1 (ruff, mypy, unit tests, 80% coverage gate; ADR 0002). Dev tools approved: pytest, hypothesis, syrupy, ruff, mypy.
 
 ### 1.2 DB connect, migrate, Writer — AI
 Tests: 1. test_migrate_applies_in_order_when_db_empty 2. test_migrate_rejects_changed_checksum 3. test_writer_serialises_writes_when_called_from_threads
-Build: `db/connection.py`, `migrate.py`, `writer.py`, `0001_init.sql`.
+Build: `db/connection.py`, `migrate.py`, `writer.py`, `security/keys.py`, `0001_init.sql` (with `time_source` and confidence columns, ADR 0008), `pp init`, `pp backup`. The cipher plan follows the spike S1 result.
 
 ### 1.3 Time resolution — You-test
 Tests: 1. test_exif_offset_used_when_present 2. test_home_timezone_used_when_offset_missing 3. test_filename_date_used_when_no_exif 4. test_mtime_used_when_nothing_else 5. property: exif round-trip
 Build: `perception/exif_time.py`, `source_classify.py`.
 
 ### 1.4 Scanner, hashing, jobs — AI
-Tests: 1. test_scan_creates_jobs_once_when_run_twice 2. test_rename_updates_path_only 3. test_stale_running_job_resets_after_timeout
+Tests: 1. test_scan_creates_jobs_once_when_run_twice 2. test_rename_updates_path_only 3. test_stale_running_job_resets_after_timeout 4. test_missing_file_marked_missing_when_removed 5. test_file_waits_until_size_and_mtime_stable
 Build: `ingest/scanner.py`, `hashing.py`, `jobs.py`, `workers.py`.
 
 ### 1.5 Thumbnails and `pp doctor` — AI
 Tests: 1. test_thumbnail_has_no_gps_when_source_has_gps 2. test_doctor_reports_failure_when_extension_loading_off
-Build: `perception/thumbs.py`, `cli.py`.
+Build: `perception/thumbs.py` (256 px JPEG blobs stored in the DB, no EXIF; ADR 0007), `cli.py`.
 
 ### 1.6 Synthetic generator v0 — You-test
 Tests: 1. test_generator_is_deterministic_when_seed_fixed 2. test_ground_truth_lists_every_photo
-Build: `eval/generator/`.
+Build: `eval/generator/`. It injects L0 observations (timeline, EXIF, GPS) with `ground_truth.jsonl`; no models (ADR 0016).
 
 ## Interfaces
-`Writer.submit(fn) -> Future`; `resolve_time(path, exif, tz) -> ResolvedTime`; `enqueue(content_hash, stage, model_version) -> bool`.
+`Writer.submit(fn) -> Future`; `resolve_time(path, exif, tz) -> ResolvedTime`; `enqueue(content_hash, stage, model_id) -> bool`.
 
 ## Security notes
-Photos are served by ID only. Thumbnails drop GPS. Key comes from the keyring, never from a file in the repo.
+Photos are served by ID only. Thumbnails carry no EXIF or GPS. Key comes from the keyring, never from a file in the repo. Logs hold `content_hash` and stage only, never paths.
 
 ## Eval impact
 Generator v0 is the base for all later gates.

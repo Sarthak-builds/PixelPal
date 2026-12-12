@@ -39,7 +39,19 @@ Edges from each output row to the input rows it came from.
 The list of episode, fact, and photo ids behind one answer.
 
 **Consolidation**:
-The background job that recomputes people, episodes, facts, and profile.
+The pass that recomputes people, episodes, and facts. It runs at the end of `pp index` or with `pp consolidate`.
+
+**Derived data**:
+Any row built from observations by rules (layers L1 to L4). It can be thrown away and rebuilt.
+
+**Rebuild**:
+Drop derived tables, make them again from observations, then replay corrections.
+
+**Time source**:
+How a photo's time was found: EXIF with offset, EXIF with GPS offset, EXIF in home timezone, filename, or file mtime. Stored with a confidence.
+
+**Graph search**:
+Search over the memory graph in SQL: neighbourhood expansion from an entity, and fact search over embedded fact text.
 
 ## People and corrections
 
@@ -64,7 +76,7 @@ _Avoid_: edit, override
 Low-confidence items shown to the user as yes/no cards.
 
 **Tombstone**:
-A marker left when a person is merged. It redirects old references.
+A marker left when a person is merged. It redirects old references. After a hard forget, a keyed-HMAC tombstone blocks the same file from being ingested again.
 
 ## Documents and privacy
 
@@ -92,6 +104,9 @@ The kind of question. Each intent has one fixed SQL file.
 
 **Slot**:
 A value found in the question: person, place, place category, document type, or time range.
+
+**Launcher**:
+The small floating window opened by a global hotkey. It sends a question to the local API and shows the answer card.
 
 **Chip**:
 A removable tag that shows how PixelPal parsed the question.

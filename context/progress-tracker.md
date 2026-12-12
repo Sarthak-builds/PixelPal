@@ -11,9 +11,9 @@ status: ADR 0016 not yet committed (waiting for owner approval)
 1. Commit ADR 0016 and this tracker. Push and PR only when the owner says so.
 2. Grill sessions: Android (phase 11, short). Phase 04 grill: documents (Aadhaar legal check). Phase 05 grill: places, home/work, trips.
 3. `architecture.md` drift pass is done (all sections match ADRs 0004–0016). Not yet committed.
-4. Update `context/feature-specs/01-foundations.md` (and 02, 03) to match the ADRs before phase 01 starts.
+4. Specs 01 to 03 now match the ADRs. Glossary has the new terms. Not yet committed.
 5. `/teach` workspace is in `docs/learning/` (lesson 1 done by the owner later). Teach the memory layer before building phases 03 to 06.
-6. Add terms to `context/glossary.md`: rebuild, derived data, tombstone, `time_source`, launcher.
+6. Start phase 00: task 0.1 (spike S1) after the owner approves.
 3. Phase 04 grill: document detection. Phase 05 grill: places.
 3. Confirm the 80% coverage gate in phase 01.
 4. Phase 04 grill: read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001.

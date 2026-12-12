@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 2. Project
 PixelPal is a local, Windows-first memory for a personal photo gallery. It builds typed, versioned data in one encrypted SQLite file and answers who/when/where/document questions with sources. It is also a learning project: the owner learns each concept while building it.
 Build order: layer phases 00→09 (see `context/project-overview.md`). Phases 10–11 come after the MVP.
-Status: no code yet. Architecture choices are **proposed**, not final. ADRs record final choices.
+Status: no code yet. ADRs 0001–0016 record the final choices. A choice with no ADR is still **proposed**. Spikes S1 to S4 and S6 gate some ADRs.
 
 ## 3. Context map
 Session start: read `context/progress-tracker.md` and the active spec only. Read everything else only when the task needs it, and only the relevant section.
@@ -96,7 +96,7 @@ doctor:           uv run pp doctor
 - One behaviour per test. Name: `test_<behaviour>_when_<condition>`.
 - Fakes, not mocks. Unit tests use no network, GPU, or Docker and run in < 10 s. Integration tests carry the `integration` marker.
 - Golden tests: Hindi OCR strings, dateparser table, 100 query-plan snapshots, deletion canary, DB-wide ID-number sweep.
-- Coverage gate: 80% on `src/` (to confirm in a grill).
+- Coverage gate: 80% on `src/` (ADR 0002; set in CI in phase 01).
 
 ## 9. Never do
 - Never execute LLM-generated code. An LLM never writes memory rows or SQL.
