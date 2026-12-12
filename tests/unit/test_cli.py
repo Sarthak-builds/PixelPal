@@ -42,3 +42,14 @@ def test_init_stores_only_the_key_when_run(
     files = b"".join(p.read_bytes() for p in tmp_path.glob("pixelpal.db*"))
     assert code.encode() not in files
     assert key_store.key.encode() not in files  # and the key never sits in the DB file
+
+
+def test_doctor_prints_report_and_exits_zero_when_not_initialised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key_store: FakeKeyStore
+) -> None:
+    monkeypatch.setenv("PP_DB_PATH", str(tmp_path / "pixelpal.db"))
+
+    result = CliRunner().invoke(make_app(lambda: key_store), ["doctor"])
+
+    assert result.exit_code == 0
+    assert "OK  sqlite-vec" in result.output

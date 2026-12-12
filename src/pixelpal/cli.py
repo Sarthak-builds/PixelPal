@@ -10,6 +10,7 @@ from pixelpal.db.backup import backup_database
 from pixelpal.db.connection import WrongKeyError, open_encrypted
 from pixelpal.db.init import AlreadyInitialisedError, init_database
 from pixelpal.db.sql import SQL_DIR
+from pixelpal.doctor import exit_code, format_report, run_doctor
 from pixelpal.security.keys import (
     InvalidRecoveryCodeError,
     KeyringStore,
@@ -42,6 +43,13 @@ def make_app(store_factory: Callable[[], KeyStore]) -> typer.Typer:
             raise typer.Exit(code=1) from error
         typer.echo("Database created. Write down this recovery code. It is shown only once:")
         typer.echo(code)
+
+    @app.command()
+    def doctor() -> None:
+        """Check that this machine can run PixelPal."""
+        results = run_doctor(Settings(), store_factory())
+        typer.echo(format_report(results))
+        raise typer.Exit(code=exit_code(results))
 
     @app.command()
     def backup() -> None:
