@@ -80,8 +80,12 @@ class Writer:
             result = fn(conn)
             # Commit before the caller sees success: a failed commit must fail the future.
             conn.commit()
-        except Exception as error:  # noqa: BLE001 - any failure goes to the caller
-            conn.rollback()
+        except BaseException as error:  # noqa: BLE001 - every failure goes to the caller
+            # Answer the caller first: a failing rollback must never leave the future open.
             future.set_exception(error)
+            try:
+                conn.rollback()
+            except Exception:  # noqa: BLE001 - the caller already has the first error
+                pass
         else:
             future.set_result(result)

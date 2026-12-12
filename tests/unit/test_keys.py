@@ -52,3 +52,11 @@ def test_keyring_store_round_trips_key_when_os_keyring_is_available() -> None:
         # Never hide the real failure if set_key itself failed and nothing was stored.
         with contextlib.suppress(PasswordDeleteError):
             keyring.delete_password("pixelpal-test", KEYRING_USER)
+
+
+def test_key_from_recovery_code_raises_when_spare_bits_of_last_letter_are_not_zero() -> None:
+    # 52 letters carry 260 bits; the last 4 are spare. "B" (=1) sets a spare bit.
+    typo = "-".join(["AAAA"] * 12 + ["AAAB"])
+
+    with pytest.raises(InvalidRecoveryCodeError):
+        key_from_recovery_code(typo)

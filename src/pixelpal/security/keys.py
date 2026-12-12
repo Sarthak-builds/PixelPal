@@ -55,4 +55,8 @@ def key_from_recovery_code(code: str) -> str:
     # 32 bytes in base32 is exactly 52 letters (RFC 4648 alphabet: A-Z and 2-7).
     if not _CODE_LETTERS.fullmatch(text):
         raise InvalidRecoveryCodeError("the recovery code is not valid")
-    return base64.b32decode(text + "====").hex()
+    key_hex = base64.b32decode(text + "====").hex()
+    # 52 letters hold 260 bits for a 256-bit key: a typo in the spare bits must not pass.
+    if recovery_code(key_hex).replace("-", "") != text:
+        raise InvalidRecoveryCodeError("the recovery code is not valid")
+    return key_hex
