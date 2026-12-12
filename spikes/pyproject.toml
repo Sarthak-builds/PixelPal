@@ -1,0 +1,16 @@
+[project]
+name = "pixelpal-spikes"
+version = "0.0.0"
+description = "Throwaway spikes for phase 00. No spike code enters src/."
+requires-python = "==3.12.*"
+dependencies = [
+    "sqlcipher3-wheels>=0.5.7",
+    "sqlite-vec>=0.1.9",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["."]
+python_files = ["test_*.py"]

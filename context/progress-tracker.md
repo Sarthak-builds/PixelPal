@@ -1,34 +1,27 @@
 # Progress Tracker
 
-updated: 2026-12-11
-phase: setup (before phase 00)
-spec: none active
-task: grill sessions 1–8 (setup, storage, perception, ingestion, memory builder, query, interfaces, eval) done; ADRs 0001–0016 written
-branch: chore/grill-session-1 (local, not pushed)
-status: ADR 0016 not yet committed (waiting for owner approval)
+updated: 2026-12-12
+phase: 00 Spikes and ADRs (in progress)
+spec: context/feature-specs/00-spikes.md
+task: 0.1 spike S1 built (4 tests pass; results in `spikes/s1_results.md`). Option A passed.
+branch: phase/00-spikes (local, not pushed; stacked on `chore/specs-and-glossary-sync`)
+status: S1 work not yet committed (waiting for owner approval)
 
 ## Next
-1. Commit ADR 0016 and this tracker. Push and PR only when the owner says so.
-2. Grill sessions: Android (phase 11, short). Phase 04 grill: documents (Aadhaar legal check). Phase 05 grill: places, home/work, trips.
-3. `architecture.md` drift pass is done (all sections match ADRs 0004–0016). Not yet committed.
-4. Specs 01 to 03 now match the ADRs. Glossary has the new terms. Not yet committed.
-5. `/teach` workspace is in `docs/learning/` (lesson 1 done by the owner later). Teach the memory layer before building phases 03 to 06.
-6. Start phase 00: task 0.1 (spike S1) after the owner approves.
-3. Phase 04 grill: document detection. Phase 05 grill: places.
-3. Confirm the 80% coverage gate in phase 01.
-4. Phase 04 grill: read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001.
-5. Read `docs/research/competitors-and-improvements.md` per layer in each grill.
+1. Commit S1 work. Push and PR only when the owner says so. Merge PR for `chore/specs-and-glossary-sync` first.
+2. Task 0.2: spike S2 (EmbeddingGemma 2 throughput on the 4 GB GPU), after the owner approves.
+3. Owner writes ADR 0017 (S1 result) in task 0.7, using the draft in `spikes/s1_results.md`.
+4. Later grills: phase 04 (documents; read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001), phase 05 (places, home/work, trips), phase 11 (Android).
+5. `/teach` workspace is in `docs/learning/`. Lesson 1 waits for the owner. Teach the memory layer before phases 03 to 06.
 
 ## Blockers
-- ADRs 0001–0006 exist. Perception and later layers are still proposed.
-- Spike S1 (sqlite-vec inside SQLCipher) is unverified. It gates ADR 0005.
-- Spikes S2 (EmbeddingGemma 2 on 4 GB VRAM), S3 (SFace threshold) and S4 (OCR on ID cards) are unverified. They gate ADR 0009. Spike S6 (launcher) gates ADR 0015.
-- Framework choices are open (including LangChain and LangGraph). They are decided layer by layer.
+- ADRs 0001–0016 are final. Spikes still gate some of them: S1 (done, option A passed) for ADR 0005; S2, S3, S4 for ADR 0009; S5 for ADR 0014 (dateparser); S6 for ADR 0015.
+- Python 3.12 is installed through uv. The spike environment is in `spikes/` (`sqlcipher3-wheels` 0.5.7, `sqlite-vec` 0.1.9, `pytest`).
 
 ## Phase status
 | Phase | Name | Status |
 |---|---|---|
-| 00 | Spikes and ADRs | not started |
+| 00 | Spikes and ADRs | in progress (S1 built) |
 | 01 | Foundations and L0 | not started |
 | 02 | Search | not started |
 | 03 | People and corrections | not started |
@@ -42,6 +35,7 @@ status: ADR 0016 not yet committed (waiting for owner approval)
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
+- 2026-12-12: phase 00, task 0.1 (S1). 4 tests red to green. Option A (SQLCipher + sqlite-vec) works on Windows; WAL held no plaintext canary. Specs 01–03, glossary, and CLAUDE.md synced with ADRs.
 - 2026-12-12: grill session 8 (eval). ADR 0016. Layers tested apart with injected observations. Own metric code. CI tiers set. Spike S6 added, CLAUDE.md edited for the Telegram/MCP removal.
 - 2026-12-12: grill session 7 (interfaces). ADR 0015. Telegram and MCP dropped. Floating launcher added. Mac and iOS deferred.
 - 2026-12-12: grill session 6 (query). ADR 0014. Added `about_entity` intent and fact-search fallback. Approved `dateparser` and `RapidFuzz`. Dropped OpenTelemetry/Phoenix and `learned_prefs`.

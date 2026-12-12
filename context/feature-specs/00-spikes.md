@@ -18,7 +18,7 @@ In: six throwaway scripts under `spikes/`, a measured result table per spike, on
 Out: product code. No spike code enters `src/`.
 
 ## Acceptance criteria
-- Given a Windows machine, when S1 runs options A, B, and C, then each option reports pass or fail for: SQLCipher key, `sqlite_vec.load`, KNN query, canary grep on the DB file and WAL.
+- Given a Windows machine, when S1 runs options A and C (B is dropped, ADR 0005), then each option reports pass or fail for: SQLCipher key, `sqlite_vec.load`, KNN query, canary grep on the DB file and WAL.
 - Given 100 synthetic images, when S2 runs at budgets 280 and 1120 with batch 8/16/32 in bf16 and fp32, then images per second and NaN count are recorded. bf16 vs fp32 cosine is ≥ 0.99.
 - Given 200 labelled faces, when S3 sweeps the cosine threshold, then the chosen value and its merge and split rates are recorded.
 - Given 20 specimen cards, when S4 runs PaddleOCR (or RapidOCR), then per-card text recall and install steps are recorded.
