@@ -1,34 +1,31 @@
 # Progress Tracker
 
-updated: 2026-12-11
-phase: setup (before phase 00)
-spec: none active
-task: grill sessions 1–8 (setup, storage, perception, ingestion, memory builder, query, interfaces, eval) done; ADRs 0001–0016 written
-branch: chore/grill-session-1 (local, not pushed)
-status: ADR 0016 not yet committed (waiting for owner approval)
+updated: 2026-12-13
+phase: 00 Spikes and ADRs (in progress)
+spec: context/feature-specs/00-spikes.md
+task: S1, S2, S4, S5, S6 committed and pushed. S3 tool built, not yet committed; its real run waits for the owner's labelled faces (`not measured`). ADRs wait for the owner.
+branch: phase/00-spikes (pushed up to S6)
+status: S3 tool not yet committed (waiting for owner approval)
 
 ## Next
-1. Commit ADR 0016 and this tracker. Push and PR only when the owner says so.
-2. Grill sessions: Android (phase 11, short). Phase 04 grill: documents (Aadhaar legal check). Phase 05 grill: places, home/work, trips.
-3. `architecture.md` drift pass is done (all sections match ADRs 0004–0016). Not yet committed.
-4. Specs 01 to 03 now match the ADRs. Glossary has the new terms. Not yet committed.
-5. `/teach` workspace is in `docs/learning/` (lesson 1 done by the owner later). Teach the memory layer before building phases 03 to 06.
-6. Start phase 00: task 0.1 (spike S1) after the owner approves.
-3. Phase 04 grill: document detection. Phase 05 grill: places.
-3. Confirm the 80% coverage gate in phase 01.
-4. Phase 04 grill: read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001.
-5. Read `docs/research/competitors-and-improvements.md` per layer in each grill.
+1. Commit the S3 tool (owner approves files and message). Merge the PR for `chore/specs-and-glossary-sync` first, then open the PR for `phase/00-spikes`.
+2. **Owner, S3 (SFace threshold):** the tool is built (`spikes/s3_*.py`, 10 tests pass on synthetic data). Run the 3 steps in `spikes/s3_results.md`: extract, label about 200 faces into folders, sweep. Paste the `S3` lines back. Real faces stay on the owner's machine; the agent never reads them.
+3. **Owner, S5:** review the 24 expected answers in `spikes/test_s5_dates.py` (they are the agent's defaults for product decisions such as "last week = Monday to Sunday").
+4. **Owner, task 0.7:** finalise the ADRs from the drafts at the end of `spikes/s1_results.md` to `s6_results.md`. Main points: S4 adds Hindi (a Devanagari model is needed) and is weak evidence on engine order, so ADR 0009's order stays until a real-card test; S6 prefers `pywebview` only because it can show our HTML (new dependency); S5 keeps own-rules-first and needs `languages=["en","hi"]`; S2 limits the vision budget to 280.
+5. Later grills: phase 04 (documents; read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001), phase 05 (places, home/work, trips), phase 11 (Android).
+6. `/teach` workspace is in `docs/learning/`. Lesson 1 waits for the owner. Teach the memory layer before phases 03 to 06.
+7. Idea under discussion: `/to-tickets` and `/implement-spec` after phase 00 (AI-mode tickets only). Needs CLAUDE.md §6 and §7 changes.
 
 ## Blockers
-- ADRs 0001–0006 exist. Perception and later layers are still proposed.
-- Spike S1 (sqlite-vec inside SQLCipher) is unverified. It gates ADR 0005.
-- Spikes S2 (EmbeddingGemma 2 on 4 GB VRAM), S3 (SFace threshold) and S4 (OCR on ID cards) are unverified. They gate ADR 0009. Spike S6 (launcher) gates ADR 0015.
-- Framework choices are open (including LangChain and LangGraph). They are decided layer by layer.
+- ADRs 0001–0016 are final. Spike results change or confirm some: S1 (option A passed) ADR 0005; S2, S4 ADR 0009; S5 ADR 0014; S6 ADR 0015. S3 is open.
+- The 4 GB GPU and C: space: never run GPU jobs in parallel or at large batch sizes. S2 filled the page file on C:. Models and venv live on D: (`D:\pixelpal-cache`).
+- Task modes changed by the owner: S4, S5, S6 were run in mode AI on 2026-12-13 (S5 was `You-test`). The owner also approved in chat: `paddlepaddle`, `paddleocr`, `rapidocr`, `onnxruntime`, `pywebview` (spike only), and `dateparser` (ADR 0014).
+- S4 results are weak evidence for ADR 0009 (easy generated cards; engines tie on accuracy). S6 timings for A and B are not comparable. S5 has 12 rows red by design until phase 07.
 
 ## Phase status
 | Phase | Name | Status |
 |---|---|---|
-| 00 | Spikes and ADRs | not started |
+| 00 | Spikes and ADRs | in progress (S1, S2, S4, S5, S6 built; S3 and ADRs open) |
 | 01 | Foundations and L0 | not started |
 | 02 | Search | not started |
 | 03 | People and corrections | not started |
@@ -42,6 +39,9 @@ status: ADR 0016 not yet committed (waiting for owner approval)
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
+- 2026-12-13: phase 00, tasks 0.4, 0.5, 0.6 in mode AI. OCR: RapidOCR and PaddleOCR mobile read all fields on 20 fake cards; RapidOCR faster; Hindi needs a Devanagari model. dateparser alone passes 12 of 24 phrases (gives days, not ranges). Launcher: hotkey Ctrl+Alt+Space is taken here; tkinter 145 ms start, pywebview 3.2 s start.
+- 2026-12-13: phase 00, task 0.2 (S2). bf16 budget 280 runs at 2.7 img/s and fits 4 GB; budget 1120 does not. Benchmark grid cut after memory spill filled the page file on C:. Model data and venv live on D: (`D:\pixelpal-cache`).
+- 2026-12-12: phase 00, task 0.1 (S1). 4 tests red to green. Option A (SQLCipher + sqlite-vec) works on Windows; WAL held no plaintext canary. Specs 01–03, glossary, and CLAUDE.md synced with ADRs.
 - 2026-12-12: grill session 8 (eval). ADR 0016. Layers tested apart with injected observations. Own metric code. CI tiers set. Spike S6 added, CLAUDE.md edited for the Telegram/MCP removal.
 - 2026-12-12: grill session 7 (interfaces). ADR 0015. Telegram and MCP dropped. Floating launcher added. Mac and iOS deferred.
 - 2026-12-12: grill session 6 (query). ADR 0014. Added `about_entity` intent and fact-search fallback. Approved `dateparser` and `RapidFuzz`. Dropped OpenTelemetry/Phoenix and `learned_prefs`.

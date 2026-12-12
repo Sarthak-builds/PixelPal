@@ -1,0 +1,30 @@
+[project]
+name = "pixelpal-spikes"
+version = "0.0.0"
+description = "Throwaway spikes for phase 00. No spike code enters src/."
+requires-python = "==3.12.*"
+dependencies = [
+    "sqlcipher3-wheels>=0.5.7",
+    "sqlite-vec>=0.1.9",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+s2 = ["torch", "torchvision", "sentence-transformers", "pillow"]
+s6 = ["pywebview"]
+s5 = ["dateparser"]
+s4 = ["paddlepaddle", "paddleocr", "rapidocr", "onnxruntime", "pillow", "numpy"]
+
+[tool.pytest.ini_options]
+testpaths = ["."]
+python_files = ["test_*.py"]
+markers = ["integration: needs a model download, a GPU, or a Windows desktop"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

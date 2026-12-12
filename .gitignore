@@ -51,3 +51,7 @@ Thumbs.db
 # Test data: only fixtures are tracked
 !tests/fixtures/
 !tests/fixtures/**
+
+# Real faces: never in the repo (S3)
+*.npz
+spikes/**/crops/
