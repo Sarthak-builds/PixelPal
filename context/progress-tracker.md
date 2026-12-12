@@ -1,16 +1,16 @@
 # Progress Tracker
 
-updated: 2026-12-12
+updated: 2026-12-13
 phase: 00 Spikes and ADRs (in progress)
 spec: context/feature-specs/00-spikes.md
-task: 0.1 spike S1 built (4 tests pass; results in `spikes/s1_results.md`). Option A passed.
+task: 0.2 spike S2 built (2 tests pass; results in `spikes/s2_results.md`). 0.1 (S1) is committed.
 branch: phase/00-spikes (local, not pushed; stacked on `chore/specs-and-glossary-sync`)
-status: S1 work not yet committed (waiting for owner approval)
+status: S2 work not yet committed (waiting for owner approval)
 
 ## Next
-1. Commit S1 work. Push and PR only when the owner says so. Merge PR for `chore/specs-and-glossary-sync` first.
-2. Task 0.2: spike S2 (EmbeddingGemma 2 throughput on the 4 GB GPU), after the owner approves.
-3. Owner writes ADR 0017 (S1 result) in task 0.7, using the draft in `spikes/s1_results.md`.
+1. Commit S2 work. Push and PR only when the owner says so. Merge the PR for `chore/specs-and-glossary-sync` first.
+2. Next task after the owner approves: 0.3 (S3, SFace threshold; needs the owner's labelled faces) or 0.5 (S5, dateparser; light) or 0.4 / 0.6.
+3. Owner writes the ADRs in task 0.7 from the drafts in `spikes/s1_results.md` and `spikes/s2_results.md`.
 4. Later grills: phase 04 (documents; read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001), phase 05 (places, home/work, trips), phase 11 (Android).
 5. `/teach` workspace is in `docs/learning/`. Lesson 1 waits for the owner. Teach the memory layer before phases 03 to 06.
 
@@ -21,7 +21,7 @@ status: S1 work not yet committed (waiting for owner approval)
 ## Phase status
 | Phase | Name | Status |
 |---|---|---|
-| 00 | Spikes and ADRs | in progress (S1 built) |
+| 00 | Spikes and ADRs | in progress (S1, S2 built) |
 | 01 | Foundations and L0 | not started |
 | 02 | Search | not started |
 | 03 | People and corrections | not started |
@@ -35,6 +35,7 @@ status: S1 work not yet committed (waiting for owner approval)
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
+- 2026-12-13: phase 00, task 0.2 (S2). bf16 budget 280 runs at 2.7 img/s and fits 4 GB; budget 1120 does not. Benchmark grid cut after memory spill filled the page file on C:. Model data and venv live on D: (`D:\pixelpal-cache`).
 - 2026-12-12: phase 00, task 0.1 (S1). 4 tests red to green. Option A (SQLCipher + sqlite-vec) works on Windows; WAL held no plaintext canary. Specs 01–03, glossary, and CLAUDE.md synced with ADRs.
 - 2026-12-12: grill session 8 (eval). ADR 0016. Layers tested apart with injected observations. Own metric code. CI tiers set. Spike S6 added, CLAUDE.md edited for the Telegram/MCP removal.
 - 2026-12-12: grill session 7 (interfaces). ADR 0015. Telegram and MCP dropped. Floating launcher added. Mac and iOS deferred.
