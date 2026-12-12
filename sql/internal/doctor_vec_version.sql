@@ -1,0 +1,1 @@
+select vec_version();

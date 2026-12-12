@@ -7,7 +7,9 @@ dependencies = [
     "keyring>=25.7.0",
     "pydantic-settings",
     "sqlcipher3-wheels>=0.5.7",
+    "sqlite-vec>=0.1.9",
     "typer>=0.29.3",
+    "tzdata>=2026.6",
 ]
 
 [project.scripts]
@@ -15,6 +17,7 @@ pp = "pixelpal.cli:app"
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.173.2",
     "mypy",
     "pytest",
     "pytest-cov",
@@ -50,3 +53,7 @@ select = ["E", "F", "I", "B", "UP", "BLE", "T20", "SIM"]
 strict = true
 files = ["src"]
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = "sqlite_vec"
+ignore_missing_imports = true

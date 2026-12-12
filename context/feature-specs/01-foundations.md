@@ -59,10 +59,10 @@ Tests: 1. test_backup_keeps_three_snapshots_when_run_four_times 2. test_backup_o
 Build: `pp backup` (SQLite backup API; ADR 0005).
 Delivers: a consistent snapshot per run; only the last 3 stay.
 
-### 1.5 Time resolution — You-test
+### 1.5 Time resolution — AI (was You-test; owner changed the mode on 2026-12-13)
 **Blocked by:** 1.1.
-Tests: 1. test_exif_offset_used_when_present 2. test_home_timezone_used_when_offset_missing 3. test_filename_date_used_when_no_exif 4. test_mtime_used_when_nothing_else 5. property: exif round-trip
-Build: `perception/exif_time.py`, `source_classify.py` (ADR 0008).
+Tests: 1. test_exif_offset_used_when_present 2. test_gps_offset_used_when_exif_has_no_offset 3. test_home_timezone_used_when_offset_missing 4. test_filename_date_used_when_no_exif 5. test_filename_confidence_is_at_most_0_4_when_name_is_whatsapp 6. test_mtime_used_when_nothing_else 7. bad data (zero placeholder, malformed or impossible offset, impossible or implausible dates, spaces, lower-case names) falls to the next source; a naive `mtime_utc` or an unknown home timezone raises `ValueError`; daylight-saving fold and gap choices are fixed by tests 8. property: test_exif_round_trip_is_exact_when_written_with_an_offset (Hypothesis).
+Build: `perception/exif_time.py` (ADR 0008). `source_classify.py` is dropped from this ticket: no test needs it, and "camera photo" is decided in the episodes work (ADR 0011). New dependencies approved by the owner: `tzdata` (runtime; Windows has no timezone database) and `hypothesis` (dev).
 Delivers: `resolve_time` with the 5-step order, `time_source`, and confidence. It needs no DB.
 
 ### 1.6 `pp scan`: photos and files — AI
@@ -102,7 +102,7 @@ Build: `pp recover` (types the recovery code back into the keyring; ADR 0005).
 Delivers: a lost keyring entry can be restored from the written recovery code. Added on 2026-12-13 (owner decision: separate ticket, not part of 1.2).
 
 ## Interfaces
-`Writer.submit(fn) -> Future`; `resolve_time(path, exif, tz) -> ResolvedTime`; `enqueue(content_hash, stage, model_id) -> bool`.
+`Writer.submit(fn) -> Future`; `resolve_time(*, filename, exif, mtime_utc, home_tz) -> ResolvedTime`; `enqueue(content_hash, stage, model_id) -> bool`.
 
 ## Security notes
 Photos are served by ID only. Thumbnails carry no EXIF or GPS. Key comes from the keyring, never from a file in the repo. Logs hold `content_hash` and stage only, never paths.

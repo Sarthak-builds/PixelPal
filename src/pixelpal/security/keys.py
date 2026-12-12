@@ -1,6 +1,7 @@
 """The database key: where it lives and how the owner can write it down (ADR 0005)."""
 
 import base64
+import re
 import secrets
 from typing import Protocol
 
@@ -8,6 +9,12 @@ import keyring
 
 KEYRING_SERVICE = "pixelpal"
 KEYRING_USER = "db-key"
+
+_CODE_LETTERS = re.compile(r"[A-Z2-7]{52}")
+
+
+class InvalidRecoveryCodeError(ValueError):
+    """The typed recovery code is not a base32 form of a 32-byte key."""
 
 
 class KeyStore(Protocol):
@@ -40,3 +47,16 @@ def recovery_code(key_hex: str) -> str:
     """The same key in base32 groups of 4, so a person can write it down and type it."""
     text = base64.b32encode(bytes.fromhex(key_hex)).decode("ascii").rstrip("=")
     return "-".join(text[i : i + 4] for i in range(0, len(text), 4))
+
+
+def key_from_recovery_code(code: str) -> str:
+    """The reverse of `recovery_code`: the 64-character hex key."""
+    text = "".join(code.split()).replace("-", "").upper()
+    # 32 bytes in base32 is exactly 52 letters (RFC 4648 alphabet: A-Z and 2-7).
+    if not _CODE_LETTERS.fullmatch(text):
+        raise InvalidRecoveryCodeError("the recovery code is not valid")
+    key_hex = base64.b32decode(text + "====").hex()
+    # 52 letters hold 260 bits for a 256-bit key: a typo in the spare bits must not pass.
+    if recovery_code(key_hex).replace("-", "") != text:
+        raise InvalidRecoveryCodeError("the recovery code is not valid")
+    return key_hex

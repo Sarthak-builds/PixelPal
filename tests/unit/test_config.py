@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -30,3 +31,15 @@ def test_default_db_path_uses_home_when_localappdata_missing(
     settings = Settings()
 
     assert settings.db_path == Path.home() / ".local" / "share" / "PixelPal" / "pixelpal.db"
+
+
+def test_source_folders_are_empty_when_env_empty() -> None:
+    assert Settings().source_folders == []
+
+
+def test_source_folders_load_from_json_list_when_pp_env_set(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("PP_SOURCE_FOLDERS", json.dumps([str(tmp_path / "a"), str(tmp_path / "b")]))
+
+    assert Settings().source_folders == [tmp_path / "a", tmp_path / "b"]
