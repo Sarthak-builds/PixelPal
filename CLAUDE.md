@@ -24,7 +24,7 @@ Session start: read `context/progress-tracker.md` and the active spec only. Read
 | `context/adr/` | final decisions and reasons | before changing an earlier decision |
 | `docs/agents/` | where skills find work items and domain docs | a skill asks |
 | `docs/eval-reports/` | measured results | writing results |
-| `docs/learning/` | owner's notes. **Do not load.** | never |
+| `docs/learning/` | `/teach` workspace (mission, lessons, records) and owner's notes | a `/teach` session only |
 
 ## 4. Stack
 Python 3.12 with uv. SQLite with SQLCipher, sqlite-vec, FTS5. EmbeddingGemma 2, YuNet + SFace, PaddleOCR. FastAPI + Jinja2 + HTMX. Details and fallbacks: `architecture.md` §1. All proposed until an ADR says otherwise.

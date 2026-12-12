@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rebuildable layers</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+<nav class="lesson-nav">Lesson 1 · <a href="../reference/glossary.html">Glossary</a> · <a href="../MISSION.md">Mission</a></nav>
+<h1>Rebuildable layers</h1>
+<p class="sub">Why PixelPal never edits derived data, and what that costs.</p>
+
+<div class="win"><strong>Your win today:</strong> for any row in the memory, you can say if it is L0 or derived, and what happens to it when a model changes. Time: about 10 minutes.</div>
+
+<h2>Before you read</h2>
+<p>Write one line from memory. Do not look anything up. <em>"Twenty photos from one gym visit. Why is the photo count not the visit count?"</em></p>
+<textarea class="recall" aria-label="Your one-line answer (not saved)"></textarea>
+<p class="note">This text is not saved. Trying to recall first makes the lesson stick better.</p>
+
+<h2>1. The problem</h2>
+<p>You ask: "How many times did I go to the gym in November?" A gallery search returns the best matching photos. One visit can make twenty photos. So the photo count is wrong. The answer needs a thing called a <strong>visit</strong>. In PixelPal that thing is an <strong>episode</strong>. The count is then <code>COUNT(episodes)</code> in SQL. <span class="source">Source: <a href="../../../context/project-overview.md">project overview, Problem</a>.</span></p>
+
+<h2>2. The layers</h2>
+<p>PixelPal builds the visit in steps. Each step is a layer. A layer reads only from the layers below it.</p>
+<table>
+<tr><th>Layer</th><th>Holds</th><th>Made by</th></tr>
+<tr><td>L0 Observations</td><td>What a model or reader said about one photo: EXIF time, a face vector, OCR text</td><td>Perception. A pure function of file bytes, model, and parameters</td></tr>
+<tr><td>L1 Entities</td><td>People, places, documents</td><td>Clustering and matching rules</td></tr>
+<tr><td>L2 Episodes</td><td>A run of photos from one real event</td><td>The segmenter</td></tr>
+<tr><td>L3 Facts</td><td>Claims with two timelines</td><td>Rules in a predicate registry</td></tr>
+<tr><td>L4 Profile</td><td>A SQL view over confirmed facts</td><td>No table of its own (ADR 0013)</td></tr>
+</table>
+<p class="source">Source: <a href="../../../context/architecture.md">architecture.md §4.1</a> and <a href="../../../context/adr/0013-facts-corrections-deletion-provenance.md">ADR 0013</a>. Section §4 of the architecture file still shows the older L4 tables. We fix it in the drift pass.</p>
+
+<h2>3. The rule</h2>
+<p><strong>Everything above L0 can be thrown away and rebuilt from L0 plus the corrections you made.</strong></p>
+<p>L0 is special. A row in L0 depends only on the file bytes, the model id, and the parameters. If you run the same stage with the same model id, you get the same row. PixelPal then writes zero new rows (<a href="../../../context/adr/0007-perception-contract.md">ADR 0007</a>).</p>
+<p>A similar idea exists in event sourcing: the state is discarded and rebuilt by replaying a log (<a href="https://martinfowler.com/eaaDev/EventSourcing.html">Fowler, "Complete Rebuild"</a>). PixelPal is not event sourced. We take only this idea: derived state is disposable, the base data is not.</p>
+
+<h2>4. Why we pay for this</h2>
+<ul>
+<li><strong>Models change.</strong> A better face model gives new L0 rows beside the old ones. Everything above is rebuilt. No hand-written migration is needed.</li>
+<li><strong>Numbers change.</strong> Thresholds are start values. We tune them and rebuild.</li>
+<li><strong>Trust.</strong> Every derived row records which run made it (a <em>derivation</em>). You can find out why a row exists.</li>
+</ul>
+<p><strong>The cost:</strong> you cannot fix a derived row by editing it. A rebuild would erase the fix. So every edit you make is stored as a <em>correction</em> row (merge two people, rename, "not this person"). The rebuild replays the corrections in order. Corrections point to stable L0 keys, such as a content hash and a face index, because auto-made ids can change (<a href="../../../context/adr/0013-facts-corrections-deletion-provenance.md">ADR 0013</a>).</p>
+
+<h2>5. Practice</h2>
+<p>Answer each question. You see feedback at once.</p>
+<div class="quiz" data-quiz></div>
+<script type="application/json" id="quiz-data">
+[
+ {"q":"Which one of these is an L0 observation?",
+  "options":["An episode that groups twenty gym photos into one visit","A face vector that a model computed from one photo","A fact saying Asha is often a companion of me","A home place guessed from many nights in one area"],
+  "correct":1,
+  "why":"L0 is a pure function of file bytes, model, and parameters. The other three are built from L0 by rules."},
+ {"q":"A better face model arrives. What does PixelPal do with its data?",
+  "options":["Edit each old person row by hand to match it","Keep the old rows and mix them with new rows","Delete every photo and then import the whole gallery again","Write new L0 rows, then rebuild every layer above them"],
+  "correct":3,
+  "why":"A new model id writes new L0 rows beside the old ones. Derived layers are rebuilt and your corrections are replayed."},
+ {"q":"You merge two people by hand. How does the merge survive a rebuild?",
+  "options":["It is stored as a correction row and replayed afterwards","The rebuild notices the merge by comparing the face vectors","The merge is lost, so you must repeat it often","A copy of the old database is restored after rebuild"],
+  "correct":0,
+  "why":"Corrections are append-only rows. They point to stable L0 keys and are replayed in id order after a rebuild."},
+ {"q":"Why is the question about gym visits hard for plain vector search?",
+  "options":["Vectors cannot be stored in an encrypted SQLite database file","Vector search is always too slow for a laptop gallery","One visit has many photos, so photo count is wrong","Gym photos lack EXIF time, so none can be counted"],
+  "correct":2,
+  "why":"The answer needs the idea of a visit. An episode is that idea, and the count is COUNT(episodes)."},
+ {"q":"What is the price of rebuildable derived data?",
+  "options":["Every query becomes slower, because it must rebuild data first","Every user edit must be kept as a replayable row","The database file grows larger than the original photo files","You must give up the single encrypted file design entirely"],
+  "correct":1,
+  "why":"A rebuild erases in-place edits. So each edit must be a stored correction that the rebuild can replay."}
+]
+</script>
+<script src="../assets/quiz.js"></script>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://martinfowler.com/eaaDev/EventSourcing.html">Martin Fowler, "Event Sourcing"</a>. Read only the part on "Complete Rebuild" (5 minutes).</p>
+<p class="note">You are in charge of this course. If something is unclear, ask me. I am your teacher. Next lesson (proposed): <em>two timelines for one fact</em> (valid time and record time).</p>
+</main>
+</body>
+</html>
