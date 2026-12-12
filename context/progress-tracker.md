@@ -3,13 +3,13 @@
 updated: 2026-12-11
 phase: setup (before phase 00)
 spec: none active
-task: grill sessions 1–3 (setup, storage, perception) done; ADRs 0001–0009 written
+task: grill sessions 1–4 (setup, storage, perception, ingestion) done; ADRs 0001–0010 written
 branch: chore/grill-session-1 (local, not pushed)
-status: ADRs 0007–0009 not yet committed (waiting for owner approval)
+status: ADR 0010 not yet committed (waiting for owner approval)
 
 ## Next
-1. Commit ADRs 0007–0009, the ADR 0006 edit, and this tracker. Push and PR only when the owner says so.
-2. Grill sessions per layer: ingestion → memory builder → query → interfaces → eval → Android.
+1. Commit ADR 0010 and this tracker. Push and PR only when the owner says so.
+2. Grill sessions per layer: memory builder → query → interfaces → eval → Android.
 3. Phase 04 grill: document detection. Phase 05 grill: places.
 3. Confirm the 80% coverage gate in phase 01.
 4. Phase 04 grill: read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001.
@@ -38,6 +38,7 @@ status: ADRs 0007–0009 not yet committed (waiting for owner approval)
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
+- 2026-12-12: grill session 4 (ingestion). No watcher, read-only sources, job rules, one-worker loop. ADR 0010.
 - 2026-12-12: grill session 3 (perception). Pure-function contract, hardware rules, time source, model plan. ADRs 0007–0009. ADR 0006 time paragraph changed.
 - 2026-12-12: grill session 2 (storage). No ORM. Plan A encryption with plan C fallback. ADRs 0004–0006 written. Competitor research file added.
 - 2026-12-11: grill session 1. Goals, metrics, non-goals, learning modes, security, tests, naming, git/CI confirmed. ADRs 0001–0003 written.
