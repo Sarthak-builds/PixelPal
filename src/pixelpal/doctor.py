@@ -5,7 +5,7 @@ import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import sqlcipher3
 import sqlite_vec
@@ -15,7 +15,20 @@ from pixelpal.db.connection import InvalidKeyError, WrongKeyError, open_encrypte
 from pixelpal.db.sql import load_sql
 from pixelpal.security.keys import KeyStore
 
-MemoryFactory = Callable[[], Any]
+
+class MemoryConnection(Protocol):
+    """The small part of a SQLite connection the checks use."""
+
+    def execute(self, sql: str, /) -> Any: ...
+
+    def executescript(self, sql: str, /) -> Any: ...
+
+    def enable_load_extension(self, enabled: bool, /) -> None: ...
+
+    def close(self) -> None: ...
+
+
+MemoryFactory = Callable[[], MemoryConnection]
 DiskFree = Callable[[Path], int]
 
 # Start value: room for the database, its backups and thumbnails. Tune after real runs.
@@ -43,7 +56,7 @@ def check_vec(factory: MemoryFactory) -> CheckResult:
         sqlite_vec.load(conn)
         conn.enable_load_extension(False)
         version = conn.execute(load_sql("internal/doctor_vec_version.sql")).fetchone()[0]
-    except (sqlcipher3.Error, AttributeError) as error:
+    except (sqlcipher3.Error, AttributeError, OSError, ImportError) as error:
         return CheckResult("sqlite-vec", False, f"cannot load: {error}")
     finally:
         conn.close()

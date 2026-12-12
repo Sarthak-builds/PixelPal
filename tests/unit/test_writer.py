@@ -1,8 +1,11 @@
 import threading
 import time
+from concurrent.futures import Future
 from pathlib import Path
+from typing import cast
 
 import pytest
+import sqlcipher3
 
 from pixelpal.db.connection import open_encrypted
 from pixelpal.db.writer import Writer
@@ -25,7 +28,7 @@ def test_writer_serialises_writes_when_called_from_threads(db_path: Path) -> Non
     lock = threading.Lock()
     state = {"active": 0, "max_active": 0}
 
-    def write(conn, n):  # type: ignore[no-untyped-def]
+    def write(conn: sqlcipher3.Connection, n: int) -> None:
         with lock:
             state["active"] += 1
             state["max_active"] = max(state["max_active"], state["active"])
@@ -93,7 +96,7 @@ def test_no_database_locked_error_when_four_readers_and_one_writer(db_path: Path
 
 
 def test_error_reaches_future_and_next_write_works_when_fn_raises(db_path: Path) -> None:
-    def failing(conn):  # type: ignore[no-untyped-def]
+    def failing(conn: sqlcipher3.Connection) -> None:
         conn.execute("insert into notes (body) values ('half done')")
         raise ValueError("boom")
 
@@ -121,3 +124,40 @@ def test_submit_raises_when_writer_is_closed(db_path: Path) -> None:
     writer.close()
     with pytest.raises(RuntimeError, match="closed"):
         writer.submit(lambda c: None)
+
+
+class FailingRollbackConnection:
+    """A fake connection whose rollback fails, as a broken connection would."""
+
+    def commit(self) -> None:
+        pass
+
+    def rollback(self) -> None:
+        raise RuntimeError("rollback failed")
+
+    def close(self) -> None:
+        pass
+
+
+def test_future_gets_exception_when_rollback_raises() -> None:
+    def failing(conn: sqlcipher3.Connection) -> None:
+        raise ValueError("boom")
+
+    future: Future[None] = Future()
+    conn = cast(sqlcipher3.Connection, FailingRollbackConnection())
+    Writer._run_one(conn, failing, future)
+
+    with pytest.raises(ValueError, match="boom"):
+        future.result(timeout=2)
+
+
+def test_future_gets_exception_when_fn_raises_base_exception(db_path: Path) -> None:
+    def failing(conn: sqlcipher3.Connection) -> None:
+        raise KeyboardInterrupt
+
+    with Writer(db_path, KEY) as writer:
+        bad = writer.submit(failing)
+        good = writer.submit(lambda c: 1)
+        with pytest.raises(KeyboardInterrupt):
+            bad.result(timeout=2)
+        assert good.result(timeout=2) == 1

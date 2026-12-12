@@ -1,5 +1,6 @@
 """One writer thread owns the one write connection (ADR 0004)."""
 
+import contextlib
 import queue
 import threading
 from collections.abc import Callable
@@ -80,8 +81,11 @@ class Writer:
             result = fn(conn)
             # Commit before the caller sees success: a failed commit must fail the future.
             conn.commit()
-        except Exception as error:  # noqa: BLE001 - any failure goes to the caller
-            conn.rollback()
+        except BaseException as error:  # noqa: BLE001 - every failure goes to the caller
+            # Answer the caller first: a failing rollback must never leave the future open.
             future.set_exception(error)
+            # The caller already has the first error; a failing rollback adds nothing.
+            with contextlib.suppress(Exception):
+                conn.rollback()
         else:
             future.set_result(result)
