@@ -63,6 +63,7 @@ doctor:           uv run pp doctor
 10. A mistake becomes a rule: propose one line for this file.
 11. Spec drift: stop and ask, then update the doc in the same branch.
 12. Keep `context/progress-tracker.md` current. Update it at every phase, task, and session change.
+13. Never overwrite an existing file with a full write. Read it first, change only the lines needed, and check that `git diff` shows only the intended lines.
 
 ## 7. Git
 - One branch per phase: `phase/NN-name`. Many commits and many PRs per branch are allowed.
