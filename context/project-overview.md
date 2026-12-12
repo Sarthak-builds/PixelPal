@@ -71,6 +71,8 @@ Build order: **layer phases**, in the order above (learning project). Phases 10 
 | P0 | Face people, corrections, review queue | 03 |
 | P0 | Episodes, places, facts, provenance, hard forget | 05–06 |
 | P0 | Query pipeline with fixed SQL per intent | 07 |
+| P0 | Graph search in SQLite (neighbourhood expansion, hybrid retrieval, fact search) | 07 |
+| P1 | Graph explore view in the UI | 08 |
 | P0 | Synthetic gallery with exact ground truth | 01–09 |
 | P1 | Document detection, HMAC dedup, PIN reveal | 04 |
 | P1 | Local web UI (FastAPI + HTMX) | 08 |

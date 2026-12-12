@@ -3,13 +3,14 @@
 updated: 2026-12-11
 phase: setup (before phase 00)
 spec: none active
-task: grill sessions 1–4 (setup, storage, perception, ingestion) done; ADRs 0001–0010 written
+task: grill sessions 1–5a (setup, storage, perception, ingestion, memory builder part 1) done; ADRs 0001–0012 written
 branch: chore/grill-session-1 (local, not pushed)
-status: ADR 0010 not yet committed (waiting for owner approval)
+status: ADRs 0011–0012 not yet committed (waiting for owner approval)
 
 ## Next
-1. Commit ADR 0010 and this tracker. Push and PR only when the owner says so.
-2. Grill sessions per layer: memory builder → query → interfaces → eval → Android.
+1. Commit ADRs 0011–0012, the overview change, and this tracker. Push and PR only when the owner says so.
+2. Grill 5b: facts, corrections, deletion (§7.4–7.9). Then: query (include graph search, ADR 0012) → interfaces → eval → Android.
+3. `architecture.md` §8 and §2 need a graph-search note when the query grill runs (spec drift, rule 11).
 3. Phase 04 grill: document detection. Phase 05 grill: places.
 3. Confirm the 80% coverage gate in phase 01.
 4. Phase 04 grill: read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001.
@@ -38,6 +39,7 @@ status: ADR 0010 not yet committed (waiting for owner approval)
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
+- 2026-12-12: grill session 5a (faces, episodes). ADR 0011. Graph search added to scope: graph stays in SQLite, no graph database (ADR 0012).
 - 2026-12-12: grill session 4 (ingestion). No watcher, read-only sources, job rules, one-worker loop. ADR 0010.
 - 2026-12-12: grill session 3 (perception). Pure-function contract, hardware rules, time source, model plan. ADRs 0007–0009. ADR 0006 time paragraph changed.
 - 2026-12-12: grill session 2 (storage). No ORM. Plan A encryption with plan C fallback. ADRs 0004–0006 written. Competitor research file added.
