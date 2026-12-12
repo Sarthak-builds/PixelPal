@@ -3,16 +3,15 @@
 updated: 2026-12-11
 phase: setup (before phase 00)
 spec: none active
-task: grill sessions 1–7 (setup, storage, perception, ingestion, memory builder, query, interfaces) done; ADRs 0001–0015 written
+task: grill sessions 1–8 (setup, storage, perception, ingestion, memory builder, query, interfaces, eval) done; ADRs 0001–0016 written
 branch: chore/grill-session-1 (local, not pushed)
-status: ADR 0015 and doc edits not yet committed (waiting for owner approval)
+status: ADR 0016 not yet committed (waiting for owner approval)
 
 ## Next
-1. Commit ADR 0015, overview and architecture edits, and this tracker. Push and PR only when the owner says so.
-2. Grill sessions: eval → Android. Phase 04 grill: documents (Aadhaar legal check). Phase 05 grill: places, home/work, trips.
-3. `architecture.md` §2, §4, §6, §7, §8, §10, §11, §12 differ from ADRs 0004–0015 and need updating (spec drift, rule 11). Do it in one pass after the eval grill. Done already: Telegram and MCP removed from §1 and §9.
-4. Propose edits to CLAUDE.md for the Telegram/MCP removal (§8 Protocols, §10 egress, §4 stack). Needs owner approval.
-5. Spike S6 (floating launcher) is added to `context/feature-specs/00-spikes.md`.
+1. Commit ADR 0016 and this tracker. Push and PR only when the owner says so.
+2. Grill sessions: Android (phase 11, short). Phase 04 grill: documents (Aadhaar legal check). Phase 05 grill: places, home/work, trips.
+3. `architecture.md` §2, §3, §4, §6, §7, §8, §10, §11, §12, §14 differ from ADRs 0004–0016 and need updating (spec drift, rule 11). Do it in one pass now that the main grills are done.
+4. Update `context/feature-specs/01-foundations.md` (and 02, 03) to match the ADRs before phase 01 starts.
 3. Phase 04 grill: document detection. Phase 05 grill: places.
 3. Confirm the 80% coverage gate in phase 01.
 4. Phase 04 grill: read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001.
@@ -41,6 +40,7 @@ status: ADR 0015 and doc edits not yet committed (waiting for owner approval)
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
+- 2026-12-12: grill session 8 (eval). ADR 0016. Layers tested apart with injected observations. Own metric code. CI tiers set. Spike S6 added, CLAUDE.md edited for the Telegram/MCP removal.
 - 2026-12-12: grill session 7 (interfaces). ADR 0015. Telegram and MCP dropped. Floating launcher added. Mac and iOS deferred.
 - 2026-12-12: grill session 6 (query). ADR 0014. Added `about_entity` intent and fact-search fallback. Approved `dateparser` and `RapidFuzz`. Dropped OpenTelemetry/Phoenix and `learned_prefs`.
 - 2026-12-12: grill session 5b (facts, corrections, deletion, provenance). ADR 0013. Dropped `routine`, decay mode, profile and procedural tables from the MVP.

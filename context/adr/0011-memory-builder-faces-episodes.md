@@ -19,6 +19,6 @@ status: accepted
 
 **Re-segmentation.** Full re-segmentation of all camera photos at each consolidation. Episode ids stay stable by photo-set Jaccard ≥ 0.5. An incremental tail version is built only if a measurement shows the full run is slow.
 
-**Ground truth.** Episode F1 and `who_with` are measured on a synthetic gallery (fake images, EXIF, and GPS; no real faces). The face merge rate is measured on the owner's labelled set of about 200 faces, kept outside the repo. Real faces never enter tests.
+**Ground truth.** Episode F1 and `who_with` are measured on a synthetic gallery of injected L0 observations (fake EXIF, GPS, and face vectors; see ADR 0016). The face merge rate is measured on the owner's labelled set of about 200 faces, kept outside the repo. Real faces never enter tests.
 
 **Deferred.** Home and work detection, trips, and POI matching go to the phase 05 grill. Document entities (`number_hmac`) go to the phase 04 grill.
