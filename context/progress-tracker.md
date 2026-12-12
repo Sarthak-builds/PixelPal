@@ -3,13 +3,13 @@
 updated: 2026-12-13
 phase: 00 Spikes and ADRs (in progress)
 spec: context/feature-specs/00-spikes.md
-task: S1, S2 committed. S4, S5, S6 built and not yet committed (results in `spikes/s4_results.md`, `s5_results.md`, `s6_results.md`). S3 and the ADRs wait for the owner.
-branch: phase/00-spikes (pushed up to S2; later work local)
-status: S4, S5, S6 not yet committed (waiting for owner approval)
+task: S1, S2, S4, S5, S6 committed and pushed. S3 tool built, not yet committed; its real run waits for the owner's labelled faces (`not measured`). ADRs wait for the owner.
+branch: phase/00-spikes (pushed up to S6)
+status: S3 tool not yet committed (waiting for owner approval)
 
 ## Next
-1. Commit S4, S5, S6 work (owner approves files and message). Merge PR for `chore/specs-and-glossary-sync` first, then open the PR for `phase/00-spikes`.
-2. **Owner, S3 (SFace threshold):** label about 200 faces from the owner's own photos with the local tool (to be built; real faces stay on the owner's machine and the agent never reads them). Then the agent runs the sweep on the numbers.
+1. Commit the S3 tool (owner approves files and message). Merge the PR for `chore/specs-and-glossary-sync` first, then open the PR for `phase/00-spikes`.
+2. **Owner, S3 (SFace threshold):** the tool is built (`spikes/s3_*.py`, 10 tests pass on synthetic data). Run the 3 steps in `spikes/s3_results.md`: extract, label about 200 faces into folders, sweep. Paste the `S3` lines back. Real faces stay on the owner's machine; the agent never reads them.
 3. **Owner, S5:** review the 24 expected answers in `spikes/test_s5_dates.py` (they are the agent's defaults for product decisions such as "last week = Monday to Sunday").
 4. **Owner, task 0.7:** finalise the ADRs from the drafts at the end of `spikes/s1_results.md` to `s6_results.md`. Main points: S4 adds Hindi (a Devanagari model is needed) and is weak evidence on engine order, so ADR 0009's order stays until a real-card test; S6 prefers `pywebview` only because it can show our HTML (new dependency); S5 keeps own-rules-first and needs `languages=["en","hi"]`; S2 limits the vision budget to 280.
 5. Later grills: phase 04 (documents; read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001), phase 05 (places, home/work, trips), phase 11 (Android).
