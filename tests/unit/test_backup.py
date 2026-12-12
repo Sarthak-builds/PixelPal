@@ -1,6 +1,10 @@
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
+import pytest
+
+import pixelpal.db.backup as backup_module
 from pixelpal.db.backup import backup_database
 from pixelpal.db.connection import open_encrypted
 from pixelpal.security.keys import generate_key
@@ -37,7 +41,14 @@ def test_backup_opens_with_key_when_restored(tmp_path: Path) -> None:
     finally:
         restored.close()
     assert rows == [("before backup",)]
-    assert b"before backup" not in snapshot.read_bytes()  # still encrypted
+
+
+def test_backup_is_encrypted_when_snapshot_is_read_as_bytes(tmp_path: Path) -> None:
+    db, key = _make_db(tmp_path)
+
+    snapshot = backup_database(db, key)
+
+    assert b"before backup" not in snapshot.read_bytes()
 
 
 def test_backup_keeps_neighbour_files_when_pruning(tmp_path: Path) -> None:
@@ -67,3 +78,39 @@ def test_backup_names_stay_unique_when_clock_does_not_move(tmp_path: Path) -> No
     assert first.exists()
     assert second.exists()
     assert second.name > first.name  # name order is time order, so pruning removes the oldest
+
+
+class _BrokenSource:
+    """A source connection whose page copy fails half way."""
+
+    def __init__(self, real: Any) -> None:
+        self._real = real
+
+    def backup(self, target: Any) -> None:
+        raise OSError("disk full")
+
+    def close(self) -> None:
+        self._real.close()
+
+
+def test_backup_leaves_no_partial_file_when_copy_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db, key = _make_db(tmp_path)
+    good = backup_database(db, key)
+    before = sorted((tmp_path / "backups").iterdir())
+    real_open = backup_module.open_encrypted
+    calls: list[Path] = []
+
+    def open_with_broken_source(path: Path, key_hex: str) -> Any:
+        calls.append(path)
+        conn = real_open(path, key_hex)
+        return _BrokenSource(conn) if path == db else conn
+
+    monkeypatch.setattr(backup_module, "open_encrypted", open_with_broken_source)
+
+    with pytest.raises(OSError, match="disk full"):
+        backup_database(db, key, keep=1)
+
+    assert sorted((tmp_path / "backups").iterdir()) == before
+    assert good.exists()

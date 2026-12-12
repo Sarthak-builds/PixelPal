@@ -35,19 +35,36 @@ def backup_database(
     The snapshot is a page copy, so it stays encrypted with the same key.
     """
     folder = db_path.parent / BACKUP_DIR_NAME
-    folder.mkdir(parents=True, exist_ok=True)
     target = _free_name(folder, now())
+    # The copy gets a name that is not a snapshot name, so a failed copy is never pruned or listed.
+    partial = target.with_name(target.name + ".part")
+    try:
+        _copy(db_path, partial, key_hex)
+        partial.replace(target)
+    except BaseException:
+        _remove_partial(partial)
+        raise
+    _prune(folder, keep)
+    return target
+
+
+def _copy(db_path: Path, destination: Path, key_hex: str) -> None:
     source = open_encrypted(db_path, key_hex)
     try:
-        copy = open_encrypted(target, key_hex)
+        # Made only after the key opened the database: a bad key leaves nothing behind.
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        copy = open_encrypted(destination, key_hex)
         try:
             source.backup(copy)
         finally:
             copy.close()
     finally:
         source.close()
-    _prune(folder, keep)
-    return target
+
+
+def _remove_partial(partial: Path) -> None:
+    for suffix in ("", "-wal", "-shm", "-journal"):
+        partial.with_name(partial.name + suffix).unlink(missing_ok=True)
 
 
 def _prune(folder: Path, keep: int) -> None:
