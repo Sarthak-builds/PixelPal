@@ -1,13 +1,25 @@
 """The `pp` command line. No business logic here: commands call into the library."""
 
 from collections.abc import Callable
+from typing import NoReturn
 
 import typer
 
 from pixelpal.config import Settings
+from pixelpal.db.connection import WrongKeyError, open_encrypted
 from pixelpal.db.init import AlreadyInitialisedError, init_database
 from pixelpal.db.sql import SQL_DIR
-from pixelpal.security.keys import KeyringStore, KeyStore
+from pixelpal.security.keys import (
+    InvalidRecoveryCodeError,
+    KeyringStore,
+    KeyStore,
+    key_from_recovery_code,
+)
+
+
+def _refuse(message: str) -> NoReturn:
+    typer.echo(f"Not changed: {message}", err=True)
+    raise typer.Exit(code=1)
 
 
 def make_app(store_factory: Callable[[], KeyStore]) -> typer.Typer:
@@ -29,6 +41,23 @@ def make_app(store_factory: Callable[[], KeyStore]) -> typer.Typer:
             raise typer.Exit(code=1) from error
         typer.echo("Database created. Write down this recovery code. It is shown only once:")
         typer.echo(code)
+
+    @app.command()
+    def recover() -> None:
+        """Put the key back in the key store from the recovery code."""
+        db_path = Settings().db_path
+        if not db_path.exists():
+            _refuse("there is no database to recover. Run `pp init` first.")
+        code = typer.prompt("Recovery code", hide_input=True)
+        try:
+            key = key_from_recovery_code(code)
+            open_encrypted(db_path, key).close()
+        except InvalidRecoveryCodeError:
+            _refuse("the recovery code is not valid.")
+        except WrongKeyError:
+            _refuse("this code does not open the database.")
+        store_factory().set_key(key)
+        typer.echo("Key restored.")
 
     return app
 

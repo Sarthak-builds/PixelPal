@@ -4,7 +4,14 @@ import keyring
 import pytest
 from keyring.errors import PasswordDeleteError
 
-from pixelpal.security.keys import KEYRING_USER, KeyringStore, generate_key, recovery_code
+from pixelpal.security.keys import (
+    KEYRING_USER,
+    InvalidRecoveryCodeError,
+    KeyringStore,
+    generate_key,
+    key_from_recovery_code,
+    recovery_code,
+)
 
 
 def test_generate_key_returns_64_hex_characters_when_called() -> None:
@@ -19,6 +26,19 @@ def test_recovery_code_has_groups_of_four_when_key_is_encoded() -> None:
     code = recovery_code("00" * 32)
 
     assert code == "-".join(["AAAA"] * 13)
+
+
+def test_key_from_recovery_code_returns_key_when_typed_in_lower_case_with_spaces() -> None:
+    key = "0123456789abcdef" * 4
+    typed = recovery_code(key).lower().replace("-", " ")
+
+    assert key_from_recovery_code(typed) == key
+
+
+@pytest.mark.parametrize("bad", ["", "not a code!", "AAAA-AAAA", "1111-1111"])
+def test_key_from_recovery_code_raises_clear_error_when_code_is_not_valid(bad: str) -> None:
+    with pytest.raises(InvalidRecoveryCodeError):
+        key_from_recovery_code(bad)
 
 
 @pytest.mark.integration
