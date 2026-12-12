@@ -34,8 +34,6 @@ Reasons for choices go to `adr/`. Acceptance criteria go to `feature-specs/`. UI
 | Slot matching | RapidFuzz, `indic-transliteration` | — |
 | Config / CLI | pydantic-settings (`PP_` prefix), typer | — |
 | UI | FastAPI + Jinja2 + HTMX, bound to `127.0.0.1` | NiceGUI |
-| Telegram | python-telegram-bot 22.x, long polling | — |
-| MCP | official `mcp` Python SDK v2, stdio | — |
 | Tests | pytest, Hypothesis, syrupy, segeval, scikit-learn | — |
 | Dev tracing | `query_log` table + OpenTelemetry → Arize Phoenix | — |
 | Later (phase 10) | LangGraph, Ollama planner | — |
@@ -175,7 +173,7 @@ FastAPI on `127.0.0.1` with a random per-launch session token.
 | `POST /reveal` | PIN → 5-minute in-memory token; backoff and lockout; audit row |
 | `POST /forget` | hard forget with confirmation and report |
 | `GET /jobs` | stage and status counts |
-Never mount `StaticFiles` on the photo root. Telegram: opt-in, long polling, owner ID allowlist, masked text only, no document images, `callback_data` holds opaque keys. MCP over stdio, read-only by default: `search_memory`, `get_photo` (thumbnail only), `explain`, `list_people`, `timeline`. Write tools behind a config flag, off by default. Every MCP and Telegram call goes to `audit_log`.
+Never mount `StaticFiles` on the photo root. No Telegram and no MCP in the MVP (ADR 0015). The floating launcher calls the same routes. `audit_log` records reveals, forgets, and failed PIN tries. Full interface rules: ADR 0015.
 
 ## 10. Ingestion and jobs
 - Discovery: `watchdog` events feed a debounced set. A path is processed when size and mtime are stable for 8 s. Full rescan at start and every 6 h. Ignore Syncthing temp files.
