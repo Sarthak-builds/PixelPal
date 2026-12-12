@@ -5,7 +5,7 @@ status: accepted
 
 **Scope change.** Telegram and MCP are out. No egress channel exists in the MVP. The egress rules in ADR 0001 stay in force for any future channel, and a new channel needs a new ADR.
 
-**Floating launcher.** A small app for laptops: a global hotkey opens a floating search box that calls the local API and shows the answer card and photos. It is our own window, not a plug-in of Windows Search or Spotlight. Spike S4 picks the libraries (each needs owner approval) and tests the hotkey and popup on Windows. Native integration (Windows Search, PowerToys Command Palette, Core Spotlight) is out of the MVP and is revisited after phase 09 with a measured need. Not verified: Windows Search providers appear limited to web providers, and Core Spotlight needs a native Swift app.
+**Floating launcher.** A small app for laptops: a global hotkey opens a floating search box that calls the local API and shows the answer card and photos. It is our own window, not a plug-in of Windows Search or Spotlight. Spike S6 picks the libraries (each needs owner approval) and tests the hotkey and popup on Windows. Native integration (Windows Search, PowerToys Command Palette, Core Spotlight) is out of the MVP and is revisited after phase 09 with a measured need. Not verified: Windows Search providers appear limited to web providers, and Core Spotlight needs a native Swift app.
 
 **Local web UI.** FastAPI, Jinja2, and HTMX, with no frontend build and no TypeScript. HTMX is a vendored file, not from a CDN. The launcher and the browser pages load the same HTML. A small JS library is added only if the graph view ships. Runs on `127.0.0.1:8000` (config); it fails to start if the port is busy. New dependencies approved: `fastapi`, `uvicorn`, `jinja2`.
 

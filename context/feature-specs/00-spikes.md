@@ -14,7 +14,7 @@ Answer the five unverified risks with measured numbers. Each spike ends in one A
 - Date parsing under a fixed relative base (dateparser docs) → `spikes/s5_*`
 
 ## Scope
-In: five throwaway scripts under `spikes/`, a measured result table per spike, five ADRs.
+In: six throwaway scripts under `spikes/`, a measured result table per spike, one ADR per result.
 Out: product code. No spike code enters `src/`.
 
 ## Acceptance criteria
@@ -23,6 +23,7 @@ Out: product code. No spike code enters `src/`.
 - Given 200 labelled faces, when S3 sweeps the cosine threshold, then the chosen value and its merge and split rates are recorded.
 - Given 20 specimen cards, when S4 runs PaddleOCR (or RapidOCR), then per-card text recall and install steps are recorded.
 - Given a fixed `RELATIVE_BASE`, when S5 parses a golden table of date phrases, then the pass count and the failing phrases are recorded.
+- Given a Windows laptop, when S6 runs each launcher option, then hotkey conflicts, time to show the window, and focus behaviour are recorded.
 - Given all spikes done, when this phase closes, then five ADRs exist with measured numbers.
 
 ## Tasks (one task = one session)
@@ -48,8 +49,12 @@ Build: `spikes/s4_ocr.py`. Cards are fake and watermarked.
 Tests: 1. test_phrase_resolves_to_expected_range_when_base_is_fixed (one row per phrase)
 Build: `spikes/s5_dates.py`.
 
-### 0.6 ADR write-up — You
-Write the five ADRs from the numbers. AI hints and reviews only.
+### 0.6 S6 Floating launcher on Windows — AI
+Tests: 1. test_hotkey_opens_window_when_pressed 2. test_window_shows_answer_when_api_returns_result
+Build: `spikes/s6_launcher.py`. Compare library options (each new dependency needs owner approval). Records hotkey conflicts, start time, and focus behaviour.
+
+### 0.7 ADR write-up — You
+Write the ADRs from the numbers. AI hints and reviews only.
 
 ## Interfaces
 None.

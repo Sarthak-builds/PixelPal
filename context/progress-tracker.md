@@ -12,7 +12,7 @@ status: ADR 0015 and doc edits not yet committed (waiting for owner approval)
 2. Grill sessions: eval → Android. Phase 04 grill: documents (Aadhaar legal check). Phase 05 grill: places, home/work, trips.
 3. `architecture.md` §2, §4, §6, §7, §8, §10, §11, §12 differ from ADRs 0004–0015 and need updating (spec drift, rule 11). Do it in one pass after the eval grill. Done already: Telegram and MCP removed from §1 and §9.
 4. Propose edits to CLAUDE.md for the Telegram/MCP removal (§8 Protocols, §10 egress, §4 stack). Needs owner approval.
-5. Add spike S4 (floating launcher) to `context/feature-specs/00-spikes.md`.
+5. Spike S6 (floating launcher) is added to `context/feature-specs/00-spikes.md`.
 3. Phase 04 grill: document detection. Phase 05 grill: places.
 3. Confirm the 80% coverage gate in phase 01.
 4. Phase 04 grill: read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001.
@@ -21,7 +21,7 @@ status: ADR 0015 and doc edits not yet committed (waiting for owner approval)
 ## Blockers
 - ADRs 0001–0006 exist. Perception and later layers are still proposed.
 - Spike S1 (sqlite-vec inside SQLCipher) is unverified. It gates ADR 0005.
-- Spike S2 (EmbeddingGemma 2 on 4 GB VRAM) and S3 (OCR on Indian ID photos) are unverified. They gate ADR 0009.
+- Spikes S2 (EmbeddingGemma 2 on 4 GB VRAM), S3 (SFace threshold) and S4 (OCR on ID cards) are unverified. They gate ADR 0009. Spike S6 (launcher) gates ADR 0015.
 - Framework choices are open (including LangChain and LangGraph). They are decided layer by layer.
 
 ## Phase status
