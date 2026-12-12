@@ -55,7 +55,7 @@ Targets come from the research report. **Values are filled in only from real run
 | 05 | Places and episodes | not written yet |
 | 06 | Facts, provenance, consolidation, deletion | not written yet |
 | 07 | Query pipeline | not written yet |
-| 08 | Interfaces (UI, Telegram, MCP) | not written yet |
+| 08 | Interfaces (web UI, floating launcher) | not written yet |
 | 09 | Evaluation release | not written yet |
 | 10 | Optional LLM layer | not written yet |
 | 11 | Android spike | not written yet |
@@ -71,10 +71,12 @@ Build order: **layer phases**, in the order above (learning project). Phases 10 
 | P0 | Face people, corrections, review queue | 03 |
 | P0 | Episodes, places, facts, provenance, hard forget | 05–06 |
 | P0 | Query pipeline with fixed SQL per intent | 07 |
+| P0 | Graph search in SQLite (neighbourhood expansion, hybrid retrieval, fact search) | 07 |
+| P1 | Graph explore view in the UI | 08 |
 | P0 | Synthetic gallery with exact ground truth | 01–09 |
 | P1 | Document detection, HMAC dedup, PIN reveal | 04 |
 | P1 | Local web UI (FastAPI + HTMX) | 08 |
-| P1 | Telegram bot, MCP server (opt-in, masked) | 08 |
+| P1 | Floating launcher (global hotkey search box) | 08 |
 | P1 | Evaluation arms A0–A5, private real set | 09 |
 | P2 | LLM planner, optional captions | 10 |
 | P2 | Android port | 11 |
@@ -85,7 +87,7 @@ Build order: **layer phases**, in the order above (learning project). Phases 10 
 - Perception: EmbeddingGemma 2, YuNet + SFace, PaddleOCR (RapidOCR fallback).
 - Memory builder: plain Python and SQL.
 - Query: rules, embedding intent classifier, fixed SQL per intent, templates.
-- Interfaces: FastAPI + Jinja2 + HTMX; Telegram and MCP opt-in.
+- Interfaces: FastAPI + Jinja2 + HTMX; floating launcher on a global hotkey (ADR 0015).
 
 ## Scope
 In: everything in phases 00–09.
@@ -99,3 +101,5 @@ Out until phases 10–11: LLM planner, captions, Android.
 - No video or audio.
 - No photo editing.
 - No Android code before phase 11.
+- No Telegram bot and no MCP server (ADR 0015).
+- No Windows Search or Spotlight plug-in in the MVP. No Mac support before a post-MVP phase.

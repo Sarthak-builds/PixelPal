@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory layer glossary</title>
+<link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+<main>
+<nav class="lesson-nav"><a href="../lessons/0001-rebuildable-layers.html">Lesson 1</a></nav>
+<h1>Memory layer glossary</h1>
+<p class="sub">Terms taught so far. The project glossary is the source of truth: <a href="../../../context/glossary.md">context/glossary.md</a>. This page only lists what the lessons use.</p>
+<table>
+<tr><th>Term</th><th>Short meaning</th><th>Lesson</th></tr>
+<tr><td>Observation (L0)</td><td>Typed output of one perception stage for one photo. A pure function of file bytes, model id, and parameters.</td><td><a href="../lessons/0001-rebuildable-layers.html">1</a></td></tr>
+<tr><td>Derived data (L1 to L4)</td><td>Any row built from L0 by rules. It can be thrown away and rebuilt.</td><td><a href="../lessons/0001-rebuildable-layers.html">1</a></td></tr>
+<tr><td>Rebuild</td><td>Drop derived tables, make them again from L0, then replay corrections.</td><td><a href="../lessons/0001-rebuildable-layers.html">1</a></td></tr>
+<tr><td>Correction</td><td>An append-only row that records a user edit. It points to stable L0 keys and is replayed in id order.</td><td><a href="../lessons/0001-rebuildable-layers.html">1</a></td></tr>
+<tr><td>Derivation</td><td>One recorded run of a process that writes rows: process, version, parameters, input hash.</td><td><a href="../lessons/0001-rebuildable-layers.html">1</a></td></tr>
+<tr><td>Episode (L2)</td><td>A run of camera photos from one real-world event.</td><td><a href="../lessons/0001-rebuildable-layers.html">1</a></td></tr>
+<tr><td>model_id</td><td>The name and version of the model that made an L0 row. A new id writes new rows beside the old ones.</td><td><a href="../lessons/0001-rebuildable-layers.html">1</a></td></tr>
+</table>
+</main>
+</body>
+</html>
