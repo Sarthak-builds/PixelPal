@@ -4,8 +4,14 @@ version = "0.0.0"
 description = "A local, Windows-first memory for a personal photo gallery."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "keyring>=25.7.0",
     "pydantic-settings",
+    "sqlcipher3-wheels>=0.5.7",
+    "typer>=0.29.3",
 ]
+
+[project.scripts]
+pp = "pixelpal.cli:app"
 
 [dependency-groups]
 dev = [

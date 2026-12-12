@@ -101,7 +101,7 @@ Arrows mean "may import".
 - File: `%LOCALAPPDATA%\PixelPal\pixelpal.db` (`PP_DB_PATH`). `pp backup` writes a snapshot with the SQLite backup API and keeps the last 3.
 - Pragmas: `journal_mode=WAL`, `foreign_keys=ON`, `secure_delete=ON`, `busy_timeout=5000`; FTS5 `secure-delete` on.
 - One writer thread serialises writes through a queue. Readers open their own connections. SQL access is plain SQL in `sql/` with no ORM (ADR 0004).
-- `schema_migrations(version, applied_at, checksum)`. Forward-only files `sql/schema/NNNN_*.sql`, never edited after applied. A derived-table migration = drop, rebuild, replay corrections.
+- `schema_migrations(version, name, applied_at_utc, checksum)`. Forward-only files `sql/schema/NNNN_*.sql`, never edited after applied. A derived-table migration = drop, rebuild, replay corrections.
 - Photo identity: SHA-256 of file bytes (`content_hash`). Time is UTC ISO 8601 text (ADR 0006).
 - KNN is brute force. 100k × ≤1024-d is under 75 ms on the library author's M1 benchmark. No ANN index in the MVP.
 - Public reference data (POI, GeoNames) lives in a separate read-only attached file. It needs no encryption.

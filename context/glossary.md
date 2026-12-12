@@ -90,6 +90,15 @@ Replacing an ID number with its masked form before any write.
 **Sensitive tier**:
 Data that needs a PIN reveal: document text and document images.
 
+**Migration**:
+A numbered SQL file (`sql/schema/NNNN_name.sql`) that changes the schema one step. It is applied once, in order, and never edited afterwards.
+
+**Key store**:
+Where the database key lives: the OS keyring. Tests use a fake one.
+
+**Recovery code**:
+The database key written in groups of base32 letters. `pp init` shows it once, and nothing stores it.
+
 **Hard forget**:
 Deletion of a target and everything derived from it, with a physical check.
 _Avoid_: delete, purge

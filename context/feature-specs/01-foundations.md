@@ -32,7 +32,7 @@ Out: embeddings, faces, OCR (phase 02+), UI, file watcher (dropped, ADR 0010).
 
 ## Tasks (one task = one ticket = one session)
 Mode: AI = AI writes tests + code and explains · You-test = I write tests, AI writes code · You = I write both, AI hints + reviews
-Order (blocking edges): 1.1 → 1.2 → {1.3, 1.4, 1.9} → 1.6 → 1.7 → 1.8. Also 1.1 → 1.5 (joins at 1.7) and 1.1 → 1.10.
+Order (blocking edges): 1.1 → 1.2 → {1.3, 1.4, 1.9, 1.11} → 1.6 → 1.7 → 1.8. Also 1.1 → 1.5 (joins at 1.7) and 1.1 → 1.10.
 Parallel trial: after 1.2, tickets 1.3, 1.4, 1.9 may run as sub-agents (`/implement-spec`). Owner approval, 2026-12-13: sub-agents may commit on their own worktree branches and merge into `phase/01-foundations`. Every push, PR, and any change to `main` still needs the owner's yes. Tickets 1.5 and 1.10 are the owner's (`You-test`). Tickets 1.1 and 1.2 run interactively.
 
 ### 1.1 Repo skeleton, config, CI — AI
@@ -43,8 +43,8 @@ Delivers: `uv sync`, `pytest`, `ruff`, `mypy` run green on a PR in CI.
 
 ### 1.2 Encrypted DB, migration, `pp init` — AI
 **Blocked by:** 1.1.
-Tests: 1. test_migrate_applies_in_order_when_db_empty 2. test_migrate_rejects_changed_checksum 3. test_open_fails_when_key_is_wrong 4. test_init_shows_recovery_code_once_and_never_stores_it (fake keyring)
-Build: `db/connection.py`, `db/migrate.py`, `security/keys.py`, `sql/schema/0001_init.sql` (with `time_source` and confidence columns, ADR 0008), `pp init`. Cipher plan A with a 64-char hex key (spike S1, ADR 0005).
+Tests: 1. test_migrate_applies_in_order_when_db_empty 2. test_migrate_rejects_file_when_checksum_changed 3. test_open_fails_when_key_is_wrong 4. test_init_shows_recovery_code_once_when_run_twice and test_init_stores_only_the_key_when_run (fake key store). Also written: rollback of a failed migration, duplicate versions, key validation, safety pragmas, init refuses an existing DB and cleans up after a failure, `photos` table columns, recovery code format, keyring round trip (integration).
+Build: `db/connection.py`, `db/migrate.py`, `db/init.py`, `security/keys.py`, `sql/schema/0001_init.sql` (`photos` only, with `time_source` and confidence columns, ADR 0008), `pp init`. Cipher plan A with a 64-char hex key (spike S1, ADR 0005).
 Delivers: `pp init` creates an encrypted `pixelpal.db` and the key sits in the keyring.
 
 ### 1.3 Single Writer — AI
@@ -94,6 +94,12 @@ Delivers: one report of SQLite version, vec version, FTS5, trigram, cipher statu
 Tests: 1. test_generator_is_deterministic_when_seed_fixed 2. test_ground_truth_lists_every_photo
 Build: `eval/generator/`. It injects L0 observations (timeline, EXIF, GPS) with `ground_truth.jsonl`; no models (ADR 0016).
 Delivers: 500 photos of seeded observations with exact ground truth.
+
+### 1.11 `pp recover` — AI
+**Blocked by:** 1.2.
+Tests: 1. test_recover_stores_key_when_recovery_code_is_valid 2. test_recover_refuses_when_code_does_not_open_the_database
+Build: `pp recover` (types the recovery code back into the keyring; ADR 0005).
+Delivers: a lost keyring entry can be restored from the written recovery code. Added on 2026-12-13 (owner decision: separate ticket, not part of 1.2).
 
 ## Interfaces
 `Writer.submit(fn) -> Future`; `resolve_time(path, exif, tz) -> ResolvedTime`; `enqueue(content_hash, stage, model_id) -> bool`.
