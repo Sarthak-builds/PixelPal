@@ -1,20 +1,20 @@
 # Progress Tracker
 
 updated: 2026-12-13
-phase: 00 Spikes and ADRs (in progress)
+phase: 00 Spikes and ADRs (code done; S3 real run and ADRs wait for the owner)
 spec: context/feature-specs/00-spikes.md
-task: S1, S2, S4, S5, S6 committed and pushed. S3 tool built, not yet committed; its real run waits for the owner's labelled faces (`not measured`). ADRs wait for the owner.
-branch: phase/00-spikes (pushed up to S6)
-status: S3 tool not yet committed (waiting for owner approval)
+task: spikes S1–S6 are merged into `main` (PR #3, PR #4, merge commit 45f53a8). The S3 real run is `not measured`: it waits for the owner's labelled faces. The ADRs wait for the owner.
+branch: chore/tracker-phase-00 (this tracker fix). Next work branch: `phase/01-foundations`.
+status: this tracker fix is not yet committed (waiting for owner approval)
 
 ## Next
-1. Commit the S3 tool (owner approves files and message). Merge the PR for `chore/specs-and-glossary-sync` first, then open the PR for `phase/00-spikes`.
+1. Commit this tracker fix (owner approves), then PR and merge it.
 2. **Owner, S3 (SFace threshold):** the tool is built (`spikes/s3_*.py`, 10 tests pass on synthetic data). Run the 3 steps in `spikes/s3_results.md`: extract, label about 200 faces into folders, sweep. Paste the `S3` lines back. Real faces stay on the owner's machine; the agent never reads them.
 3. **Owner, S5:** review the 24 expected answers in `spikes/test_s5_dates.py` (they are the agent's defaults for product decisions such as "last week = Monday to Sunday").
 4. **Owner, task 0.7:** finalise the ADRs from the drafts at the end of `spikes/s1_results.md` to `s6_results.md`. Main points: S4 adds Hindi (a Devanagari model is needed) and is weak evidence on engine order, so ADR 0009's order stays until a real-card test; S6 prefers `pywebview` only because it can show our HTML (new dependency); S5 keeps own-rules-first and needs `languages=["en","hi"]`; S2 limits the vision budget to 280.
 5. Later grills: phase 04 (documents; read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001), phase 05 (places, home/work, trips), phase 11 (Android).
 6. `/teach` workspace is in `docs/learning/`. Lesson 1 waits for the owner. Teach the memory layer before phases 03 to 06.
-7. Idea under discussion: `/to-tickets` and `/implement-spec` after phase 00 (AI-mode tickets only). Needs CLAUDE.md §6 and §7 changes.
+7. Phase 01 start: the owner runs `/to-tickets` on `context/feature-specs/01-foundations.md` (the agent cannot invoke it). Then the agent plans task 1.1 (repo, config, CI) on `phase/01-foundations` and waits for approval. `/implement-spec` for AI-mode tickets is a later trial and needs CLAUDE.md §6 and §7 changes.
 
 ## Blockers
 - ADRs 0001–0016 are final. Spike results change or confirm some: S1 (option A passed) ADR 0005; S2, S4 ADR 0009; S5 ADR 0014; S6 ADR 0015. S3 is open.
@@ -25,7 +25,7 @@ status: S3 tool not yet committed (waiting for owner approval)
 ## Phase status
 | Phase | Name | Status |
 |---|---|---|
-| 00 | Spikes and ADRs | in progress (S1, S2, S4, S5, S6 built; S3 and ADRs open) |
+| 00 | Spikes and ADRs | code merged (S1–S6); S3 real run and ADRs open |
 | 01 | Foundations and L0 | not started |
 | 02 | Search | not started |
 | 03 | People and corrections | not started |
@@ -39,6 +39,7 @@ status: S3 tool not yet committed (waiting for owner approval)
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
+- 2026-12-13: phase 00 closed on the code side. PR #3 (specs sync) and PR #4 (spikes S1–S6) merged. S3 tool built (real run waits for the owner). Mistake: S1 overwrote `.gitattributes`; restored, and rule 13 added to CLAUDE.md.
 - 2026-12-13: phase 00, tasks 0.4, 0.5, 0.6 in mode AI. OCR: RapidOCR and PaddleOCR mobile read all fields on 20 fake cards; RapidOCR faster; Hindi needs a Devanagari model. dateparser alone passes 12 of 24 phrases (gives days, not ranges). Launcher: hotkey Ctrl+Alt+Space is taken here; tkinter 145 ms start, pywebview 3.2 s start.
 - 2026-12-13: phase 00, task 0.2 (S2). bf16 budget 280 runs at 2.7 img/s and fits 4 GB; budget 1120 does not. Benchmark grid cut after memory spill filled the page file on C:. Model data and venv live on D: (`D:\pixelpal-cache`).
 - 2026-12-12: phase 00, task 0.1 (S1). 4 tests red to green. Option A (SQLCipher + sqlite-vec) works on Windows; WAL held no plaintext canary. Specs 01–03, glossary, and CLAUDE.md synced with ADRs.
