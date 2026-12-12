@@ -1,0 +1,46 @@
+[project]
+name = "pixelpal"
+version = "0.0.0"
+description = "A local, Windows-first memory for a personal photo gallery."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic-settings",
+]
+
+[dependency-groups]
+dev = [
+    "mypy",
+    "pytest",
+    "pytest-cov",
+    "ruff",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.18,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["integration: needs a model, a GPU, Docker, or a desktop"]
+
+[tool.coverage.run]
+source = ["src"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+# spikes/ holds throwaway scripts (own project); .claude/ holds the agent hooks. Neither is product code.
+extend-exclude = ["spikes", ".claude"]
+
+[tool.ruff.lint]
+# T20 forbids print in src/ (CLAUDE.md section 8); BLE forbids a bare except.
+select = ["E", "F", "I", "B", "UP", "BLE", "T20", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["T20"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+plugins = ["pydantic.mypy"]
