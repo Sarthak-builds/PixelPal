@@ -5,6 +5,8 @@ description = "A local, Windows-first memory for a personal photo gallery."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "keyring>=25.7.0",
+    "pillow>=13.0.0",
+    "pillow-heif>=1.9.0",
     "pydantic-settings",
     "sqlcipher3-wheels>=0.5.7",
     "sqlite-vec>=0.1.9",

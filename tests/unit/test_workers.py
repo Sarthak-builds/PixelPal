@@ -1,0 +1,137 @@
+import asyncio
+import logging
+import os
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from conftest import FakeKeyStore, make_jpeg
+
+from pixelpal.db.connection import open_encrypted
+from pixelpal.db.init import init_database
+from pixelpal.db.sql import SQL_DIR
+from pixelpal.db.writer import Writer
+from pixelpal.ingest.jobs import EXIF_MODEL_ID, STAGE_EXIF, claim
+from pixelpal.ingest.scanner import scan_folders
+from pixelpal.ingest.stages import ExifStage
+from pixelpal.ingest.workers import SourceFile, run_stage
+
+NOW = datetime(2026, 12, 13, 12, 0, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def db(tmp_path: Path) -> tuple[Path, str]:
+    db_path = tmp_path / "data" / "pixelpal.db"
+    store = FakeKeyStore()
+    init_database(db_path, SQL_DIR / "schema", store)
+    assert store.key is not None
+    return db_path, store.key
+
+
+@pytest.fixture
+def writer(db: tuple[Path, str]) -> Iterator[Writer]:
+    with Writer(*db) as active:
+        yield active
+
+
+def add_photo(folder: Path, name: str, content: bytes) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / name
+    path.write_bytes(content)
+    old = NOW.timestamp() - 3600
+    os.utime(path, (old, old))
+    return path
+
+
+def query(db: tuple[Path, str], sql: str) -> list[tuple[object, ...]]:
+    conn = open_encrypted(*db)
+    try:
+        return [tuple(row) for row in conn.execute(sql).fetchall()]
+    finally:
+        conn.close()
+
+
+def test_exif_stage_writes_taken_at_utc_and_time_source_when_job_runs(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    source = tmp_path / "photos"
+    add_photo(source, "beach.jpg", make_jpeg(taken="2026:11:14 18:30:05", offset="+05:30"))
+    scan_folders([source], writer, NOW)
+
+    report = asyncio.run(run_stage(writer, ExifStage(home_tz="Asia/Kolkata"), lambda: NOW))
+
+    assert report.done == 1
+    # 18:30:05 at +05:30 is 13:00:05 UTC (worked by hand, as in the time-resolution tests).
+    assert query(db, "select taken_at_utc, time_source, time_confidence from photos") == [
+        ("2026-11-14T13:00:05Z", "exif_offset", 1.0)
+    ]
+    assert query(db, "select status from jobs") == [("done",)]
+
+
+def test_killed_worker_resumes_without_duplicate_rows(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    source = tmp_path / "photos"
+    add_photo(source, "beach.jpg", make_jpeg(taken="2026:11:14 18:30:05", offset="+05:30"))
+    scan_folders([source], writer, NOW)
+    # A worker takes the job and is killed before it saves anything: the job stays `running`.
+    died_at = NOW - timedelta(minutes=30)
+    writer.submit(lambda conn: claim(conn, STAGE_EXIF, EXIF_MODEL_ID, 32, died_at)).result()
+    assert query(db, "select status from jobs") == [("running",)]
+
+    first = asyncio.run(run_stage(writer, ExifStage(home_tz="Asia/Kolkata"), lambda: NOW))
+    second = asyncio.run(run_stage(writer, ExifStage(home_tz="Asia/Kolkata"), lambda: NOW))
+
+    assert (first.done, second.done) == (1, 0)  # finished once, and not again
+    assert query(db, "select count(*) from photos") == [(1,)]
+    assert query(db, "select count(*) from jobs") == [(1,)]
+    assert query(db, "select status from jobs") == [("done",)]
+
+
+class ExplodingStage:
+    """A fake stage that always fails, with the file name inside the error text."""
+
+    name = STAGE_EXIF
+    model_id = EXIF_MODEL_ID
+
+    def compute(self, source: SourceFile) -> None:
+        raise ValueError(f"cannot read {source.path}")
+
+    def save(self, conn: object, content_hash: str, result: None) -> None:
+        raise AssertionError("save must not run when compute fails")
+
+
+def test_job_gives_up_and_log_has_no_path_when_stage_fails_three_times(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer, caplog: pytest.LogCaptureFixture
+) -> None:
+    source = tmp_path / "private holiday photos"
+    add_photo(source, "secret beach.jpg", make_jpeg())
+    scan_folders([source], writer, NOW)
+
+    with caplog.at_level(logging.WARNING, logger="pixelpal.worker"):
+        runs = [asyncio.run(run_stage(writer, ExplodingStage(), lambda: NOW)) for _ in range(4)]
+
+    assert [(r.retry_later, r.gave_up) for r in runs] == [(1, 0), (1, 0), (0, 1), (0, 0)]
+    assert query(db, "select status, attempts from jobs") == [("failed", 3)]
+    record = caplog.records[0]
+    assert (record.stage, record.error) == (STAGE_EXIF, "ValueError")  # type and stage are logged
+    assert len(record.content_hash) == 64  # and the photo's hash
+    everything = caplog.text + " ".join(str(v) for r in caplog.records for v in vars(r).values())
+    for private in ("secret beach", "private holiday", str(tmp_path)):
+        assert private not in everything  # the path is in no field of any record
+
+
+def test_job_waits_unchanged_when_photo_has_no_present_file(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    source = tmp_path / "photos"
+    gone = add_photo(source, "beach.jpg", make_jpeg(taken="2026:11:14 18:30:05"))
+    scan_folders([source], writer, NOW)
+    gone.unlink()
+    scan_folders([source], writer, NOW)  # the file is marked missing
+
+    report = asyncio.run(run_stage(writer, ExifStage(home_tz="Asia/Kolkata"), lambda: NOW))
+
+    assert (report.no_file, report.done) == (1, 0)
+    assert query(db, "select status, attempts from jobs") == [("pending", 0)]  # it did not fail
