@@ -184,31 +184,9 @@ async def _run_all_stages(writer: Writer, settings: Settings, factories: Factori
     )
 
 
-def make_app(
-    store_factory: Callable[[], KeyStore],
-    *,
-    text_embedder_factory: Callable[[], Embedder] | None = None,
-    image_embedder_factory: Callable[[], Embedder] | None = None,
-    face_engine_factory: Callable[[], FaceEngine] | None = None,
-    ocr_engine_factory: Callable[[], OcrEngine] | None = None,
-    hmac_store_factory: Callable[[], KeyStore] | None = None,
-    disk_free: DiskFree | None = None,
-) -> typer.Typer:
-    """Build the app. Tests pass a fake key store and fakes; the real app passes the OS keyring."""
-    real = _real_factories()
-    factories = Factories(
-        text_embedder=text_embedder_factory or real.text_embedder,
-        image_embedder=image_embedder_factory or real.image_embedder,
-        face_engine=face_engine_factory or real.face_engine,
-        ocr_engine=ocr_engine_factory or real.ocr_engine,
-        hmac_store=hmac_store_factory or real.hmac_store,
-    )
-    app = typer.Typer(no_args_is_help=True, add_completion=False)
-
-    @app.callback()
-    def main() -> None:
-        """PixelPal: a local memory for your photo gallery."""
-
+def _register_init_doctor(
+    app: typer.Typer, store_factory: Callable[[], KeyStore], disk_free: DiskFree | None
+) -> None:
     @app.command()
     def init() -> None:
         """Create the encrypted database and show the recovery code once."""
@@ -232,6 +210,8 @@ def make_app(
         typer.echo(format_report(results))
         raise typer.Exit(code=exit_code(results))
 
+
+def _register_backup_recover(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
     @app.command()
     def backup() -> None:
         """Save an encrypted snapshot of the database. The last 3 are kept."""
@@ -248,19 +228,31 @@ def make_app(
         typer.echo(f"Backup saved: {saved}")
 
     @app.command()
+    def recover() -> None:
+        """Put the key back in the key store from the recovery code."""
+        db_path = Settings().db_path
+        if not db_path.exists():
+            _refuse("there is no database to recover. Run `pp init` first.")
+        code = typer.prompt("Recovery code", hide_input=True)
+        try:
+            key = key_from_recovery_code(code)
+            open_encrypted(db_path, key).close()
+        except InvalidRecoveryCodeError:
+            _refuse("the recovery code is not valid.")
+        except WrongKeyError:
+            _refuse("this code does not open the database.")
+        store_factory().set_key(key)
+        typer.echo("Key restored.")
+
+
+def _register_scan(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
+    @app.command()
     def scan() -> None:
         """Look for new, moved and missing photos in your source folders."""
         settings = Settings()
         if not settings.source_folders:
             _refuse("no source folders. Set PP_SOURCE_FOLDERS.", "Scan failed")
-        key = store_factory().get_key()
-        if key is None or not settings.db_path.exists():
-            _refuse("no key in the key store, or no database. Run `pp init` first.", "Scan failed")
-        try:
-            writer = Writer(settings.db_path, key)
-        except (WrongKeyError, InvalidKeyError):
-            _refuse("the stored key does not open the database.", "Scan failed")
-        with writer:
+        with _open_writer(store_factory, "Scan failed") as writer:
             report = scan_folders(settings.source_folders, writer, datetime.now(UTC))
         # Counts only: paths and file names are private and never printed (ADR 0010).
         typer.echo(
@@ -270,17 +262,15 @@ def make_app(
             f"{report.folders_not_found} folders not found."
         )
 
+
+def _register_index(
+    app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories
+) -> None:
     @app.command()
     def index() -> None:
         """Run the pending jobs (photo time) and stop when none are left."""
         settings = Settings()
-        key = store_factory().get_key()
-        if key is None or not settings.db_path.exists():
-            _refuse("no key in the key store, or no database. Run `pp init` first.", "Index failed")
-        try:
-            writer = Writer(settings.db_path, key)
-        except (WrongKeyError, InvalidKeyError):
-            _refuse("the stored key does not open the database.", "Index failed")
+        writer = _open_writer(store_factory, "Index failed")
         configure_logging()
         with writer:
             report = asyncio.run(_run_all_stages(writer, settings, factories))
@@ -300,21 +290,16 @@ def make_app(
     def consolidate_command() -> None:
         """Assign faces, refresh exemplars, and queue merge, low-margin and self items."""
         settings = Settings()
-        key = store_factory().get_key()
-        if key is None or not settings.db_path.exists():
-            _refuse(
-                "no key in the key store, or no database. Run `pp init` first.",
-                "Consolidate failed",
-            )
-        try:
-            writer = Writer(settings.db_path, key)
-        except (WrongKeyError, InvalidKeyError):
-            _refuse("the stored key does not open the database.", "Consolidate failed")
+        writer = _open_writer(store_factory, "Consolidate failed")
         configure_logging()
         with writer:
             report = consolidate(writer, _consolidate_params(settings))
         typer.echo(_consolidate_line(report))
 
+
+def _register_ask(
+    app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories
+) -> None:
     @app.command()
     def ask(
         query: str = typer.Argument(..., help="What to look for."),
@@ -344,6 +329,8 @@ def make_app(
             )
             typer.echo(f"{result.content_hash[:HASH_PREFIX_LENGTH]}  {result.score:.4f}  {where}")
 
+
+def _register_people_review(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
     @app.command()
     def people(
         all_: bool = typer.Option(False, "--all", help="Include hidden persons."),
@@ -373,6 +360,8 @@ def make_app(
                 if choice != "s":
                     answer_item(writer, item, yes=choice == "y")
 
+
+def _register_correct(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
     correct_app = typer.Typer(no_args_is_help=True, help="Change people directly.")
     app.add_typer(correct_app, name="correct")
 
@@ -421,23 +410,39 @@ def make_app(
         """Say that this person is you."""
         run_correction("confirm_self", person_id=person)
 
-    @app.command()
-    def recover() -> None:
-        """Put the key back in the key store from the recovery code."""
-        db_path = Settings().db_path
-        if not db_path.exists():
-            _refuse("there is no database to recover. Run `pp init` first.")
-        code = typer.prompt("Recovery code", hide_input=True)
-        try:
-            key = key_from_recovery_code(code)
-            open_encrypted(db_path, key).close()
-        except InvalidRecoveryCodeError:
-            _refuse("the recovery code is not valid.")
-        except WrongKeyError:
-            _refuse("this code does not open the database.")
-        store_factory().set_key(key)
-        typer.echo("Key restored.")
 
+def make_app(
+    store_factory: Callable[[], KeyStore],
+    *,
+    text_embedder_factory: Callable[[], Embedder] | None = None,
+    image_embedder_factory: Callable[[], Embedder] | None = None,
+    face_engine_factory: Callable[[], FaceEngine] | None = None,
+    ocr_engine_factory: Callable[[], OcrEngine] | None = None,
+    hmac_store_factory: Callable[[], KeyStore] | None = None,
+    disk_free: DiskFree | None = None,
+) -> typer.Typer:
+    """Build the app. Tests pass a fake key store and fakes; the real app passes the OS keyring."""
+    real = _real_factories()
+    factories = Factories(
+        text_embedder=text_embedder_factory or real.text_embedder,
+        image_embedder=image_embedder_factory or real.image_embedder,
+        face_engine=face_engine_factory or real.face_engine,
+        ocr_engine=ocr_engine_factory or real.ocr_engine,
+        hmac_store=hmac_store_factory or real.hmac_store,
+    )
+    app = typer.Typer(no_args_is_help=True, add_completion=False)
+
+    @app.callback()
+    def main() -> None:
+        """PixelPal: a local memory for your photo gallery."""
+
+    _register_init_doctor(app, store_factory, disk_free)
+    _register_backup_recover(app, store_factory)
+    _register_scan(app, store_factory)
+    _register_index(app, store_factory, factories)
+    _register_ask(app, store_factory, factories)
+    _register_people_review(app, store_factory)
+    _register_correct(app, store_factory)
     return app
 
 
