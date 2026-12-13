@@ -1,9 +1,10 @@
 """The consolidation pass for people (ADR 0011; architecture.md section 7.5).
 
 Order: assign deferred and new faces, refresh exemplars, re-segment episodes (they read the new
-assignments), propose home, group trips (they read episodes and the confirmed home), propose merges, queue
-low-margin faces, propose "self". Every step is idempotent: a second run on the same data adds
-nothing. The pass never merges persons and never confirms "self": it only writes `review_items` for the owner.
+assignments), rebuild place rows (they read the episodes), propose home, group trips (they read
+episodes and the confirmed home), propose merges, queue low-margin faces, propose "self". Every step
+is idempotent: a second run on the same data adds nothing. The pass never merges persons and never
+confirms "self": it only writes `review_items` for the owner.
 """
 
 import json
@@ -22,6 +23,7 @@ from pixelpal.memory.episodes_persist import resegment
 from pixelpal.memory.faces_assign import AssignParams, FaceId, assign_faces
 from pixelpal.memory.home import HomeConfig
 from pixelpal.memory.home_persist import queue_home
+from pixelpal.memory.places_rows import rebuild_places
 from pixelpal.memory.trips import TripConfig
 from pixelpal.memory.trips_persist import regroup_trips
 from pixelpal.times import utc_text
@@ -48,6 +50,7 @@ class ConsolidateReport:
     episodes: int = 0
     home_proposed: int = 0
     trips: int = 0
+    places: int = 0
 
 
 def farthest_point_indexes(vectors: list[Vector], limit: int) -> list[int]:
@@ -168,6 +171,7 @@ def consolidate_connection(
     results = assign_faces(conn, _deferred_faces(conn), params.assign, now=now)
     refresh_exemplars(conn, params, now)
     episodes = resegment(conn, params.segment, now)
+    places = rebuild_places(conn, now)  # reads the new episodes
     home_proposed = queue_home(conn, params.home, now)
     trips = regroup_trips(conn, params.trip, now)  # after episodes and home
     return ConsolidateReport(
@@ -179,6 +183,7 @@ def consolidate_connection(
         episodes=episodes,
         home_proposed=home_proposed,
         trips=trips,
+        places=places,
     )
 
 
