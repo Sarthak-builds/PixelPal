@@ -1,5 +1,5 @@
 # 02 — Search
-- status: built (2026-12-13); CI and real-model runs open
+- status: done on the code side (PR #13 merged 2026-12-13); real-model runs open
 - branch: phase/02-search
 - arch: architecture.md §6 (embedder, OCR, masking), §8 (`find_photos`)
 - adr: 0007, 0009 (models, gated by spikes S2 and S4), 0014 (`find_photos`), 0016
@@ -73,6 +73,6 @@ First recall@k numbers for arms A1 and A2.
 Built notes (2026-12-13): `photo_text` schema (0005) moved into 2.4; 0007 adds `vec_txt_eg2_768`; 2.6 also wired the stages `embed_img`, `ocr`, `embed_txt` and `pp index`. Valid 12-digit numbers inside longer digit runs are masked. Not measured: real-model recall, Hindi OCR with a real Devanagari model, KNN p95 on 100k, the 10k FTS run on CI, the spaced-run mask case (`1234 5678 9012 3`).
 
 ## Done
-- [ ] Criteria pass, CI green
+- [x] Criteria pass, CI green (real-model criteria `not measured`)
 - [x] Coverage gate met (95%)
 - [x] Tracker updated

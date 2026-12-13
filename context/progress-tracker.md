@@ -1,10 +1,10 @@
 # Progress Tracker
 
 updated: 2026-12-13
-phase: 02 Search (built, review open)
+phase: 02 Search (merged; real-model runs open)
 spec: context/feature-specs/02-search.md
 task: tickets 2.1 to 2.6 are built and merged on `phase/02-search` (sub-agents, modes switched to AI by the owner). 193 unit tests pass, coverage 95%. Not pushed. Open: code review, owner decisions below, real-model runs.
-branch: phase/02-search (from `main`)
+branch: phase/03-people-corrections (from `main`; no work yet)
 status: phase 02 code complete; Done list open (CI on a PR; real-model numbers `not measured`).
 
 ## Next
@@ -33,7 +33,7 @@ status: phase 02 code complete; Done list open (CI on a PR; real-model numbers `
 |---|---|---|
 | 00 | Spikes and ADRs | code merged (S1–S6); S3 real run and ADRs open |
 | 01 | Foundations and L0 | done (PR #12) |
-| 02 | Search | built; review and CI open |
+| 02 | Search | done (PR #13); real-model runs open |
 | 03 | People and corrections | not started |
 | 04 | Documents and sensitive tier | not started |
 | 05 | Places and episodes | not started |
