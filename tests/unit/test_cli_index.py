@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 from pixelpal.cli import make_app
 from pixelpal.db.connection import open_encrypted
 from pixelpal.perception.embedder import FakeEmbedder
+from pixelpal.perception.faces import FakeFaceEngine
 from pixelpal.perception.ocr import FakeOcrEngine
 
 LONG_AGO = 1_577_836_800  # 1 January 2020: any file this old is stable
@@ -24,6 +25,7 @@ def setup_app(
         lambda: key_store,
         text_embedder_factory=lambda: FakeEmbedder(),
         image_embedder_factory=lambda: FakeEmbedder(),
+        face_engine_factory=lambda: FakeFaceEngine({}),
         ocr_engine_factory=lambda: FakeOcrEngine({}),
         hmac_store_factory=lambda: FakeKeyStore(),
     )
@@ -45,7 +47,7 @@ def test_index_fills_photo_time_and_prints_counts_when_jobs_are_pending(
     result = runner.invoke(app, ["index"])
 
     assert result.exit_code == 0
-    assert "4 done" in result.output  # exif, thumb, embed_img, ocr
+    assert "5 done" in result.output  # exif, thumb, embed_img, faces, ocr
     for private in ("secret beach", "private holiday", str(tmp_path)):
         assert private not in result.output  # counts only
     assert key_store.key is not None

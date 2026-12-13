@@ -32,6 +32,11 @@ ocr = [
     "rapidocr>=3.10.1",
 ]
 
+# Real face engine only (ADR 0009): YuNet + SFace through OpenCV. uv sync --extra faces
+faces = [
+    "opencv-python-headless>=4.10.0",
+]
+
 [dependency-groups]
 dev = [
     "hypothesis>=6.173.2",
