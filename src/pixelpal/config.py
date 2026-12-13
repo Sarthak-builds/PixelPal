@@ -20,3 +20,12 @@ class Settings(BaseSettings):
     home_tz: str = "Asia/Kolkata"
     # PP_SOURCE_FOLDERS is a JSON list of folder paths.
     source_folders: list[Path] = Field(default_factory=list)
+
+    # Embedder (ADR 0007, 0009). Values follow spike S2: bf16, vision budget 280, batch <= 8 on
+    # the 4 GB GPU. Change them with PP_EMBEDDER_* variables; never edit code.
+    embedder_model_id: str = "google/embeddinggemma-2"
+    embedder_device: str = "cuda"  # images
+    embedder_text_device: str = "cpu"  # query text (about 75 ms on CPU, spike S2)
+    embedder_dtype: str = "bf16"  # "bf16" or "fp32"; fp16 is refused (silent NaN)
+    embedder_vision_budget: int = 280
+    embedder_batch_size: int = 8
