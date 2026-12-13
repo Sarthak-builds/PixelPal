@@ -151,3 +151,15 @@ def test_deferred_faces_are_retried_when_consolidating(conn: sqlcipher3.Connecti
 
     assert report.assigned == 3
     assert conn.execute("select count(*) from face_assignments").fetchone()[0] == 3
+
+
+def test_consolidate_skips_visible_person_with_no_exemplars_when_proposing_merges(
+    conn: sqlcipher3.Connection,
+) -> None:
+    conn.execute(
+        "insert into persons (origin, visible, recorded_at) values ('user', 1, ?)", (NOW,)
+    )  # the owner made this person; it has no face yet, so no exemplar
+
+    report = consolidate_connection(conn, PARAMS, NOW)
+
+    assert report.merges_proposed == 0
