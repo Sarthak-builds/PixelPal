@@ -79,7 +79,7 @@ def rows(db: tuple[Path, str], sql: str) -> list[tuple[object, ...]]:
         conn.close()
 
 
-def test_place_candidates_stored_best_first(
+def test_place_candidates_stored_best_first_when_several_pois_are_near(
     tmp_path: Path, db: tuple[Path, str], writer: Writer
 ) -> None:
     add_photo(tmp_path, writer, NEAR_CAFE)
@@ -128,7 +128,7 @@ def test_no_place_when_no_gps(tmp_path: Path, db: tuple[Path, str], writer: Writ
     assert PLACES_MODEL_ID == "places-v1"
 
 
-def test_places_rows_are_not_created_yet(
+def test_places_rows_are_not_created_when_only_stage_runs(
     tmp_path: Path, db: tuple[Path, str], writer: Writer
 ) -> None:
     add_photo(tmp_path, writer, NEAR_CAFE)
@@ -174,7 +174,7 @@ def test_locality_only_photo_stored_when_no_poi_in_range(
     assert rows(db, "select count(*) from places") == [(0,)]
 
 
-def test_scoring_settings_override_choice(
+def test_scoring_settings_override_choice_when_settings_change(
     tmp_path: Path, db: tuple[Path, str], writer: Writer
 ) -> None:
     add_photo(tmp_path, writer, NEAR_CAFE)  # cafe score is about 0.61: a POI with defaults

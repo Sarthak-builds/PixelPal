@@ -27,7 +27,7 @@ def test_no_locality_returned_when_point_outside_radius() -> None:
     assert lookup_locality(FAR_AWAY, fake_reference(), settings=Settings()) is None
 
 
-def test_poi_query_returns_sorted_by_distance() -> None:
+def test_poi_query_returns_sorted_by_distance_when_several_pois_are_near() -> None:
     found = lookup_places(NEAR_CAFE, fake_reference(), settings=Settings())
 
     assert [c.name for c in found] == ["Fake Cafe", "Fake Diner", "Fake Park"]
@@ -61,7 +61,9 @@ def test_lookup_works_when_reference_is_empty() -> None:
     assert lookup_locality(NEAR_CAFE, empty, settings=Settings()) is None
 
 
-def test_lookup_makes_no_network_call(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_lookup_makes_no_network_call_when_socket_is_blocked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     def refuse(*args: object, **kwargs: object) -> None:
         raise AssertionError("network access in place lookup")
 

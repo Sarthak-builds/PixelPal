@@ -84,7 +84,7 @@ def test_area_place_created_from_locality_when_no_poi(conn: sqlcipher3.Connectio
     assert linked == 6
 
 
-def test_user_place_untouched_by_rebuild(conn: sqlcipher3.Connection) -> None:
+def test_user_place_untouched_when_places_are_rebuilt(conn: sqlcipher3.Connection) -> None:
     conn.execute(
         "insert into places (id, kind, poi_key, name, category, trust_tier, created_at_utc)"
         " values (7, 'poi', 'node/9', 'My Gym', 'gym', 'user', ?)",
@@ -98,7 +98,7 @@ def test_user_place_untouched_by_rebuild(conn: sqlcipher3.Connection) -> None:
     assert conn.execute("select count(*) from photo_places where place_id = 7").fetchone()[0] == 3
 
 
-def test_consolidate_twice_gives_same_places(conn: sqlcipher3.Connection) -> None:
+def test_consolidate_gives_same_places_when_run_twice(conn: sqlcipher3.Connection) -> None:
     visit(conn, "a", 0, "node/1", "Fakeville")
     visit(conn, "b", 3, "node/1", "Fakeville")
     visit(conn, "c", 6, None, "Farton")

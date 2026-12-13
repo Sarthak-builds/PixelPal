@@ -52,7 +52,7 @@ def _sizes(drafts: list[EpisodeDraft]) -> list[int]:
     return [len(d.photo_hashes) for d in drafts]
 
 
-def test_screenshot_excluded_from_episodes() -> None:
+def test_screenshot_excluded_from_episodes_when_photo_is_a_screenshot() -> None:
     photos = _burst(0, timedelta(0), 3, timedelta(minutes=1))
     photos.append(_photo(10, timedelta(seconds=30), camera=False))
     photos.append(_photo(11, timedelta(seconds=90), time_source="filename"))
@@ -74,14 +74,14 @@ def test_gap_rule_splits_when_gap_far_above_local_mean() -> None:
     assert drafts[1].start == T0 + timedelta(minutes=24)
 
 
-def test_never_split_under_five_minutes() -> None:
+def test_never_split_when_gap_is_under_five_minutes() -> None:
     a = _burst(0, timedelta(0), 8, timedelta(seconds=5))
     b = _burst(8, timedelta(seconds=35 + 240), 8, timedelta(seconds=5))  # 4 min gap, 48x mean
 
     assert _sizes(segment(a + b, CONFIG)) == [16]
 
 
-def test_always_split_over_six_hours() -> None:
+def test_always_split_when_gap_is_over_six_hours() -> None:
     photos = _burst(0, timedelta(0), 4, timedelta(hours=7))  # every gap equals the mean
 
     assert _sizes(segment(photos, CONFIG)) == [1, 1, 1, 1]
@@ -94,7 +94,7 @@ def test_split_when_gps_jump_over_1_5_km() -> None:
     assert _sizes(segment(a + b, CONFIG)) == [4, 4]
 
 
-def test_adjacent_same_place_merged_under_two_hours() -> None:
+def test_adjacent_segments_merged_when_same_place_and_gap_under_two_hours() -> None:
     a = _burst(0, timedelta(0), 4, timedelta(minutes=1), point=_NEAR)
     b = _burst(4, timedelta(minutes=93), 4, timedelta(minutes=1), point=_NORTH_100M)
 
@@ -122,7 +122,7 @@ def test_no_merge_when_gap_is_two_hours_or_more() -> None:
     assert _sizes(segment(a + b, CONFIG)) == [4, 4]
 
 
-def test_gap_floor_keeps_identical_timestamps_in_one_episode() -> None:
+def test_identical_timestamps_stay_in_one_episode_when_gap_floor_applies() -> None:
     photos = [_photo(i, timedelta(0)) for i in range(5)]
 
     assert _sizes(segment(photos, CONFIG)) == [5]
@@ -148,7 +148,7 @@ def test_episode_id_used_once_when_two_new_episodes_overlap_one_old() -> None:
     assert stable_ids(old, new) == [None, 7]
 
 
-def test_boundary_f1_at_least_target_on_synthetic_gallery() -> None:
+def test_boundary_f1_at_least_target_when_run_on_synthetic_gallery() -> None:
     for seed in (1, 2, 3):
         gallery = generate_gallery(seed)
         photos = [
