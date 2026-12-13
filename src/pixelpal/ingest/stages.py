@@ -49,7 +49,12 @@ from pixelpal.perception.geo_tags import GeoTags, read_geo_tags
 from pixelpal.perception.id_docs import DocParams, IdDetection, classify_document
 from pixelpal.perception.masking import MaskedText, mask_ids
 from pixelpal.perception.ocr import OcrEngine, read_text
-from pixelpal.perception.places import PlaceCandidate, ReferenceData, lookup_places
+from pixelpal.perception.places import (
+    PlaceCandidate,
+    ReferenceData,
+    lookup_locality,
+    lookup_places,
+)
 from pixelpal.perception.thumbs import THUMB_SIZE, make_thumbnail
 from pixelpal.times import utc_text
 
@@ -448,7 +453,15 @@ class PlaceStage:
             )
             for c in candidates
         ]
-        return PlaceResult(candidates, choose_place(scored, self.config))
+        choice = choose_place(scored, self.config)
+        if choice is None and not candidates:
+            # No POI in range: ADR 0018 still gives the photo its locality, if one is near.
+            locality = lookup_locality(
+                GeoPoint(lat=lat, lon=lon), self.reference, settings=self.settings
+            )
+            if locality is not None:
+                choice = PlaceChoice(locality=locality.name, score=0.0)
+        return PlaceResult(candidates, choice)
 
     def save(self, conn: sqlcipher3.Connection, content_hash: str, result: PlaceResult) -> None:
         conn.execute(load_sql("internal/delete_place_candidates.sql"), (content_hash,))

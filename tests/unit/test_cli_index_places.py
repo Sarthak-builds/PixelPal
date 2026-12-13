@@ -108,3 +108,21 @@ def test_index_logs_no_coordinate_when_run(
     captured = capfd.readouterr()
     text = "\n".join([result.output, captured.out, captured.err, caplog.text])
     assert not re.search(r"0\.5000|0\.5001|50018|30\.648|\blat\b|\blon\b", text, re.IGNORECASE)
+
+
+def test_skip_logged_once_when_reference_missing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    key_store: FakeKeyStore,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    runner, app = prepare(tmp_path, monkeypatch, key_store, reference=False)
+    caplog.set_level(logging.INFO)
+
+    runner.invoke(app, ["index"])  # type: ignore[arg-type]
+
+    skips = [r for r in caplog.records if getattr(r, "stage", None) == "places"]
+    assert len(skips) == 1
+    assert "skipped" in skips[0].getMessage()
+    assert skips[0].reason == "places_reference_path"
+    assert str(tmp_path) not in caplog.text
