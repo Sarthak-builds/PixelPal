@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 
 from pydantic import BaseModel, ConfigDict
 
+from pixelpal.config import Settings
 from pixelpal.perception.geo import GeoPoint, haversine_m
 
 MONTHS = (
@@ -63,6 +64,15 @@ class TripConfig(BaseModel):
     max_gap: timedelta = timedelta(days=2)
     min_episodes: int = 2
     min_span: timedelta = timedelta(days=1)
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> "TripConfig":
+        return cls(
+            min_distance_km=settings.trip_min_distance_km,
+            max_gap=timedelta(days=settings.trip_max_gap_days),
+            min_episodes=settings.trip_min_episodes,
+            min_span=timedelta(days=settings.trip_min_span_days),
+        )
 
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

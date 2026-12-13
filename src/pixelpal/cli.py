@@ -62,6 +62,7 @@ from pixelpal.memory.places_fuse import PlaceScoringConfig
 from pixelpal.memory.reveal import reveal_document
 from pixelpal.memory.review import answer_item, card, open_items
 from pixelpal.memory.service import search_photos
+from pixelpal.memory.trips import TripConfig
 from pixelpal.perception.embedder import Embedder, SentenceEmbedder
 from pixelpal.perception.faces import FaceEngine, FaceParams, OpenCvFaceEngine
 from pixelpal.perception.id_docs import DocParams
@@ -119,6 +120,7 @@ def _consolidate_params(settings: Settings) -> ConsolidateParams:
         merge_dist=1.0 - settings.faces_merge_cosine_min,
         segment=SegmenterConfig.from_settings(settings),
         home=HomeConfig(home_tz=settings.home_tz),
+        trip=TripConfig.from_settings(settings),
     )
 
 
@@ -127,7 +129,8 @@ def _consolidate_line(report: ConsolidateReport) -> str:
     return (
         f"Consolidate done: {report.assigned} faces assigned, {report.deferred} deferred, "
         f"{report.merges_proposed} merges proposed, {report.low_margin_queued} low-margin "
-        f"queued, {report.self_proposed} self proposed, {report.episodes} episodes."
+        f"queued, {report.self_proposed} self proposed, {report.episodes} episodes, "
+        f"{report.trips} trips."
     )
 
 
