@@ -1,11 +1,11 @@
 # Progress Tracker
 
 updated: 2026-12-14
-phase: 09 Evaluation release (built on branch; not committed)
+phase: 09 Evaluation release (built; PR #22 open)
 spec: context/feature-specs/09-evaluation-release.md
-task: phase 08 is merged (PR #21). Phase 09 tickets 9.1 to 9.12 are built on `phase/09-evaluation-release` (spec and hypotheses committed first in 69b5850; the rest uncommitted). Haiku sub-agents built metrics, run record, generator, 8 question categories, arms, runner, `pp eval`, scale and safety scripts. Tier-2 CI job added to `ci.yml` (owner approved). Next: owner reviews; commit and PR need the owner's yes.
+task: phase 08 is merged (PR #21). Phase 09 tickets 9.1 to 9.12 are built and committed on `phase/09-evaluation-release` (spec and hypotheses first in `69b5850`, work in `b1df232`). PR #22 is open; CI jobs `tier1` and `tier2` are running (the first `tier2` run on GitHub). Next: the owner reviews and merges PR #22. After that: your real-gallery runs, then follow-ups (abstention gap, before/after and state-fact answers, phase 08 UI gaps).
 branch: phase/09-evaluation-release
-status: phases 00 to 08 merged; phase 09 built. Owner runs open: real faces (S3), real models, real cards, real UI and launcher, tier 3 and 50k/100k scale on the real machine. Owner decisions open: abstention gap (H5); a query answerer for before/after and state facts (temporal_order, knowledge_update); `GET /card` writes the query log; UI for split, assign, not-this-person, set-place and undo.
+status: phases 00 to 08 merged; phase 09 built, PR #22 open. Owner runs open: real faces (S3), real models, real cards, real UI and launcher, tier 3 and 50k/100k scale on the real machine. Owner decisions open: which follow-up first (abstention gap H5; a query answerer for before/after and state facts; temporal_order split; phase 08 UI gaps); `GET /card` writes the query log (make it a POST?).
 
 ## Next
 1. **Owner:** (a) on your machine: `uv sync --extra faces --extra embed --extra ocr`, then the integration tests, S3, the local merge-rate check on your labelled faces, and a local test on real ID cards (phase 04; real-card results are `not measured`); (b) decisions open: recall fix for face fragmentation (second merge-proposal pass in `pp consolidate`; synthetic recall is 0.38 to 0.45), `other`-type photos blurred but not revealable, passport and licence patterns mask all OCR text; (c) free space on C: and move the page file to D: (user variables point temp, uv cache, venv and `PP_DB_PATH` to D:); delete `C:\Workspace\PixelPal\.venv` (a hook blocks the agent). Phase 02 items spaced-run masking and stale text vector are done (ticket 4.1).
@@ -41,13 +41,13 @@ status: phases 00 to 08 merged; phase 09 built. Owner runs open: real faces (S3)
 | 05 | Places and episodes | done (PR #16); real-gallery runs open |
 | 06 | Facts, provenance, consolidation, deletion | done (PR #18); report `docs/eval-reports/06-facts-provenance-deletion.md` |
 | 07 | Query pipeline | done (PR #19); report `docs/eval-reports/07-query-pipeline.md` |
-| 08 | Interfaces | built (8.1 to 8.12), PR #21 open; report `docs/eval-reports/08-interfaces.md` |
-| 09 | Evaluation release | built on branch; report `docs/eval-reports/09-evaluation.md` |
+| 08 | Interfaces | done (PR #21); report `docs/eval-reports/08-interfaces.md` |
+| 09 | Evaluation release | built, PR #22 open; report `docs/eval-reports/09-evaluation.md` |
 | 10 | Optional LLM layer | not started |
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
-- 2026-12-14: phase 09 built by Haiku sub-agents (9.1 to 9.12) on `phase/09-evaluation-release`. 1159 unit tests pass, coverage 94.5%. Synthetic result: H1, H3, H4 hold; H2, H5, H6 fail (reasons in the report); temporal_order test split has 4 questions. Review fixes: overview junk link, doc tests. Mistakes: `pp eval` first made mypy follow `eval/` and `tests/` (15 errors; fixed with a Protocol and a lazy import); first-N sampling left a category with no test questions (now spread); about_entity answers were unreadable by the arm adapter (fixed).
+- 2026-12-14: phase 09 built by Haiku sub-agents (9.1 to 9.12) on `phase/09-evaluation-release`, PR #22 (tier-2 CI job included). 1159 unit tests pass, coverage 94.5%. Synthetic result: H1, H3, H4 hold; H2, H5, H6 fail (reasons in the report); temporal_order test split has 4 questions. Review fixes: overview junk link, doc tests. Mistakes: `pp eval` first made mypy follow `eval/` and `tests/` (15 errors; fixed with a Protocol and a lazy import); first-N sampling left a category with no test questions (now spread); about_entity answers were unreadable by the arm adapter (fixed).
 - 2026-12-14: phase 08 built (8.1 to 8.12) on `phase/08-interfaces`, PR #21. CI fix `56233d8`: mypy override for the optional `webview` module. Haiku sub-agents built screens 8.4 to 8.8 and documents; main agent built auth, photos, PIN, reveal, forget, launcher, graph. New deps: `fastapi`, `uvicorn`, `jinja2`, `httpx` (dev), `pywebview` (extra `launcher`). ADR 0021, 0022. 1039 unit tests pass. Review fixed 6 issues. Open: undo and 4 correction routes, real launcher run, accessibility audit, `GET /card` writes. Mistake: API tests with the same file name as existing tests broke collection (renamed `test_api_*`).
 - 2026-12-14: grill on phase 08. Spec `08-interfaces.md` (12 tickets, waves A/B/C) and ADR 0021 written (0019 and 0020 were taken). Haiku sub-agents only for screens 8.4 to 8.8; security tickets use a stronger model.
 - 2026-12-14: phase 07 built (7.1 to 7.14) on `phase/07-query-pipeline`. Grill: ADR 0020. Opencode (deepseek) built 7.2, 7.4, 7.5, 7.6, 7.9 and 7.13; its agents stalled on 7.7, 7.8, 7.10, 7.11, so Claude agents built 7.7, 7.8, 7.10 and I built 7.11, 7.3 hook, 7.12, 7.14. Migrations 0026 to 0029. Fixes: `propose_merges` crash for a person with no exemplars; intent rules; centroids built once. Review found a copied SQL block in 7 files (now one shared file). Synthetic gallery: pipeline p95 about 6 ms with a fake embedder; held-out intent accuracy 0.94 with a fake embedder; real values `not measured`. Mistake: a fake embedder that hashed the shared prefix made gibberish look like a confident intent; fixed in the test fake.
