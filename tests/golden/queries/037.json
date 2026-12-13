@@ -1,0 +1,17 @@
+{
+  "query": "when did I last see Asha last year",
+  "text": "when did i last see asha last year",
+  "time": [
+    "2025-01-01T00:00:00+05:30",
+    "2026-01-01T00:00:00+05:30"
+  ],
+  "people": [
+    3
+  ],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "when did i last see last year",
+  "intent": "last_seen_person",
+  "intent_source": "rule"
+}

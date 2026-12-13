@@ -1,0 +1,14 @@
+{
+  "query": "how many times with Meera",
+  "text": "how many times with meera",
+  "time": null,
+  "people": [
+    4
+  ],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "how many times with",
+  "intent": "count_events",
+  "intent_source": "rule"
+}

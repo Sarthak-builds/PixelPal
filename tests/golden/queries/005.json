@@ -1,0 +1,14 @@
+{
+  "query": "mere saath kaun tha Cubbon Park",
+  "text": "my with who tha cubbon park",
+  "time": null,
+  "people": [],
+  "places": [
+    2
+  ],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "my with who tha",
+  "intent": "who_with",
+  "intent_source": "centroid"
+}

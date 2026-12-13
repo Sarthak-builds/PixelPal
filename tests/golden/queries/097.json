@@ -1,0 +1,12 @@
+{
+  "query": "what is the weather",
+  "text": "what is the weather",
+  "time": null,
+  "people": [],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "what is the weather",
+  "intent": "find_photos",
+  "intent_source": "fallback"
+}

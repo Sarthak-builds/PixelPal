@@ -1,0 +1,14 @@
+{
+  "query": "tell me about Phoenix Mall",
+  "text": "tell me about phoenix mall",
+  "time": null,
+  "people": [],
+  "places": [
+    3
+  ],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "tell me about",
+  "intent": "about_entity",
+  "intent_source": "rule"
+}

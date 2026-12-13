@@ -148,6 +148,8 @@ def _queue(
 
 def _exemplar_vectors(conn: sqlcipher3.Connection, person_id: int) -> NDArray[np.float32]:
     rows = conn.execute(load_sql("internal/select_exemplar_vectors.sql"), (person_id,)).fetchall()
+    if not rows:  # a person the owner made, with no face yet: nothing to compare
+        return np.empty((0, 0), dtype=np.float32)
     return np.stack([np.frombuffer(r[0], dtype=np.float32) for r in rows])
 
 

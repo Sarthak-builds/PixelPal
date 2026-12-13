@@ -1,0 +1,14 @@
+{
+  "query": "tell me about Blue Tokai Cafe",
+  "text": "tell me about blue tokai cafe",
+  "time": null,
+  "people": [],
+  "places": [
+    1
+  ],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "tell me about",
+  "intent": "about_entity",
+  "intent_source": "rule"
+}

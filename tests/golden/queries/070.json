@@ -1,0 +1,12 @@
+{
+  "query": "find documents",
+  "text": "find documents",
+  "time": null,
+  "people": [],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "find documents",
+  "intent": "find_document",
+  "intent_source": "rule"
+}

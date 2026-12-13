@@ -1,0 +1,14 @@
+{
+  "query": "show my driving licence",
+  "text": "show my driving licence",
+  "time": null,
+  "people": [],
+  "places": [],
+  "document_types": [
+    "driving_licence"
+  ],
+  "ambiguous": [],
+  "leftover": "show",
+  "intent": "find_document",
+  "intent_source": "rule"
+}

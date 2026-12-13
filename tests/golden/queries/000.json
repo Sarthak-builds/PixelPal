@@ -1,0 +1,14 @@
+{
+  "query": "who was with me at Blue Tokai Cafe",
+  "text": "who was with me at blue tokai cafe",
+  "time": null,
+  "people": [],
+  "places": [
+    1
+  ],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "who was with me at",
+  "intent": "who_with",
+  "intent_source": "rule"
+}

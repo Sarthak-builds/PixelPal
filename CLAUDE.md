@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 2. Project
 PixelPal is a local, Windows-first memory for a personal photo gallery. It builds typed, versioned data in one encrypted SQLite file and answers who/when/where/document questions with sources. It is also a learning project: the owner learns each concept while building it.
 Build order: layer phases 00→09 (see `context/project-overview.md`). Phases 10–11 come after the MVP.
-Status: code is built phase by phase (see the tracker). ADRs 0001–0019 record the final choices. A choice with no ADR is still **proposed**. Spikes S1 to S4 and S6 gate some ADRs.
+Status: code is built phase by phase (see the tracker). ADRs 0001–0020 record the final choices. A choice with no ADR is still **proposed**. Spikes S1 to S4 and S6 gate some ADRs.
 
 ## 3. Context map
 Session start: read `context/progress-tracker.md` and the active spec only. Read everything else only when the task needs it, and only the relevant section.
@@ -35,8 +35,8 @@ Python 3.12 with uv. SQLite with SQLCipher, sqlite-vec, FTS5. EmbeddingGemma 2, 
 setup:            uv sync
 run stack:        (none; one process)
 run API/UI:       uv run pp serve            # http://127.0.0.1:8000
-run worker:       uv run pp scan && uv run pp index   # index runs exif, thumb, embed_img, faces, ocr, docs, places, embed_txt, then consolidate (people, episodes, places in one step; each fact step alone, stops at the first failure); places waits when PP_PLACES_REFERENCE_PATH has no file; stops when no job is pending
-ask:              uv run pp ask "<query>" [--year N] [--limit N]   # photo ids, score, provenance
+run worker:       uv run pp scan && uv run pp index   # index runs exif, thumb, embed_img, faces, ocr, docs, places, embed_txt, then consolidate (people, episodes, places in one step; each fact step alone, stops at the first failure), then embeds changed fact texts into `vec_txt_fact`; places waits when PP_PLACES_REFERENCE_PATH has no file; stops when no job is pending
+ask:              uv run pp ask "<question>" [--year N] [--limit N] [--new]   # English or Hinglish; answer text, photo ids, chips, "Sources: pp explain answer <id>"
 people:           uv run pp people [--all]   # persons: id, name, face count, self, aliases (counts only)
 review:           uv run pp review [--limit N]   # answer open review items; no answer, no change
 correct:          uv run pp correct rename|add-alias|merge|split|assign|not-this-person|confirm-self|set-place|rename-place|confirm-fact|reject-fact|retract-fact|state ...

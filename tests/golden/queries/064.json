@@ -1,0 +1,14 @@
+{
+  "query": "where is my passport",
+  "text": "where is my passport",
+  "time": null,
+  "people": [],
+  "places": [],
+  "document_types": [
+    "passport"
+  ],
+  "ambiguous": [],
+  "leftover": "where is my",
+  "intent": "find_document",
+  "intent_source": "rule"
+}

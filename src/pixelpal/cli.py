@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, NoReturn
+from zoneinfo import ZoneInfo
 
 import sqlcipher3
 import typer
@@ -77,14 +78,15 @@ from pixelpal.memory.places_fuse import PlaceScoringConfig
 from pixelpal.memory.provenance import explain, render_tree
 from pixelpal.memory.reveal import reveal_document
 from pixelpal.memory.review import answer_item, card, open_items
-from pixelpal.memory.service import search_photos
 from pixelpal.memory.trips import TripConfig
 from pixelpal.perception.embedder import Embedder, SentenceEmbedder
 from pixelpal.perception.faces import FaceEngine, FaceParams, OpenCvFaceEngine
 from pixelpal.perception.id_docs import DocParams
 from pixelpal.perception.ocr import OcrEngine, RapidOcrEngine
 from pixelpal.perception.places import ReferenceData
-from pixelpal.query.find_photos import SearchFilters
+from pixelpal.query.fact_text import embed_fact_texts, pending_fact_texts
+from pixelpal.query.pipeline import AskOutcome, PipelineDeps
+from pixelpal.query.pipeline import ask as pipeline_ask
 from pixelpal.security.keys import (
     KEYRING_HMAC_USER,
     InvalidRecoveryCodeError,
@@ -193,6 +195,16 @@ def _build[T](factory: Callable[[], T], extra: str, prefix: str = "Index failed"
         return factory()
     except ModuleNotFoundError:
         _refuse(f"the optional extra is not installed. Run `uv sync --extra {extra}`.", prefix)
+
+
+def _embed_fact_texts(writer: Writer, factories: Factories) -> int:
+    """Embed the fact texts that changed. The model is built only when some text changed."""
+    now = datetime.now(UTC)
+    pending = writer.submit(lambda conn: pending_fact_texts(conn, now)).result()
+    if not pending:
+        return 0
+    embedder = _build(factories.text_embedder, "embed")
+    return writer.submit(lambda conn: embed_fact_texts(conn, embedder, now)).result()
 
 
 async def _run_if_pending[R](
@@ -477,9 +489,11 @@ def _register_index(
                 if writer.submit(tables_exist).result()
                 else None
             )
+            embedded = _embed_fact_texts(writer, factories)
         typer.echo(
             f"Index done: {report.done} done, {report.retry_later} to retry, "
-            f"{report.gave_up} gave up, {report.no_file} waiting for input."
+            f"{report.gave_up} gave up, {report.no_file} waiting for input, "
+            f"{embedded} fact texts embedded."
         )
         if people is not None:
             typer.echo(_consolidate_line(people))
@@ -497,37 +511,47 @@ def _register_index(
         typer.echo(_consolidate_line(report))
 
 
+def _print_answer(outcome: AskOutcome, limit: int) -> None:
+    """Text, photo lines, chips, and the source id. Ids and counts only: no path, no OCR text."""
+    typer.echo(outcome.answer.text)
+    rows = {r["content_hash"]: r for r in outcome.plan.rows if "content_hash" in r}
+    for content_hash in outcome.answer.photo_ids[:limit]:
+        row = rows.get(content_hash)
+        extra = f"  {row['score']:.4f}  {row['hits']}" if row is not None else ""
+        typer.echo(f"{content_hash[:HASH_PREFIX_LENGTH]}{extra}")
+    if outcome.answer.chips:
+        typer.echo("Chips: " + ", ".join(f"[{c.kind}: {c.label}]" for c in outcome.answer.chips))
+    if outcome.answer.provenance_id is not None:
+        typer.echo(f"Sources: pp explain answer {outcome.answer.provenance_id}")
+
+
 def _register_ask(
     app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories
 ) -> None:
     @app.command()
     def ask(
-        query: str = typer.Argument(..., help="What to look for."),
+        query: str = typer.Argument(..., help="Your question, in English or Hinglish."),
         year: int | None = typer.Option(None, help="Keep only photos taken in this year."),
         limit: int | None = typer.Option(None, min=1, help="Show at most this many photos."),
+        new: bool = typer.Option(False, "--new", help="Ignore your last question."),
     ) -> None:
-        """Find photos. Prints photo ids, score and which search found each one."""
+        """Answer a question about your photos. Prints the answer, photo ids, chips, and sources."""
         settings = Settings()
-        key = store_factory().get_key()
-        if key is None or not settings.db_path.exists():
-            _refuse("no key in the key store, or no database. Run `pp init` first.", "Ask failed")
         if limit is not None:
             settings = settings.model_copy(update={"search_limit": limit})
-        try:
-            conn = open_encrypted(settings.db_path, key)
-        except (WrongKeyError, InvalidKeyError):
-            _refuse("the stored key does not open the database.", "Ask failed")
-        try:
-            embedder = _build(factories.text_embedder, "embed", "Ask failed")
-            results = search_photos(conn, embedder, query, SearchFilters(year=year), settings)
-        finally:
-            conn.close()
-        # Ids and provenance only: never a path, never OCR text (ADR 0010, CLAUDE.md section 10).
-        for result in results:
-            where = " ".join(
-                f"{h.retriever}#{h.rank}" + ("*" if h.exact else "") for h in result.hits
+        key = get_or_create_hmac_key(factories.hmac_store())
+        now = datetime.now(UTC)
+        with _open_writer(store_factory, "Ask failed") as writer:
+            deps = PipelineDeps(
+                embedder=_build(factories.text_embedder, "embed", "Ask failed"),
+                settings=settings,
+                hmac_key=key,
+                home_tz=ZoneInfo(settings.home_tz),
             )
-            typer.echo(f"{result.content_hash[:HASH_PREFIX_LENGTH]}  {result.score:.4f}  {where}")
+            outcome = writer.submit(
+                lambda conn: pipeline_ask(conn, deps, query, now=now, new=new, year=year)
+            ).result()
+        _print_answer(outcome, limit or settings.search_limit)
 
 
 def _register_people_review(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
@@ -740,7 +764,10 @@ def _register_explain(app: typer.Typer, store_factory: Callable[[], KeyStore]) -
         with _open_writer(store_factory, "Explain failed") as writer:
             tree = writer.submit(lambda c: explain(c, kind, id_)).result()
         if tree.root.gap:
-            _refuse(f"no lineage for {kind} {id_}.", "Explain failed")
+            _refuse(
+                f"unknown answer {id_}." if kind == "answer" else f"no lineage for {kind} {id_}.",
+                "Explain failed",
+            )
         for line in render_tree(tree, id_width=HASH_PREFIX_LENGTH):
             typer.echo(line)
 

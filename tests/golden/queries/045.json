@@ -1,0 +1,15 @@
+{
+  "query": "where was I last night",
+  "text": "where was i last night",
+  "time": [
+    "2026-12-12T20:00:00+05:30",
+    "2026-12-13T05:00:00+05:30"
+  ],
+  "people": [],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "where was i last night",
+  "intent": "where_was_i",
+  "intent_source": "rule"
+}

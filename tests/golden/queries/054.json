@@ -1,0 +1,15 @@
+{
+  "query": "what happened last weekend",
+  "text": "what happened last weekend",
+  "time": [
+    "2026-12-05T00:00:00+05:30",
+    "2026-12-07T00:00:00+05:30"
+  ],
+  "people": [],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "what happened last weekend",
+  "intent": "timeline",
+  "intent_source": "rule"
+}

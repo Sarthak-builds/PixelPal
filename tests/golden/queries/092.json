@@ -1,0 +1,14 @@
+{
+  "query": "tell me about Meera",
+  "text": "tell me about meera",
+  "time": null,
+  "people": [
+    4
+  ],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "tell me about",
+  "intent": "about_entity",
+  "intent_source": "rule"
+}

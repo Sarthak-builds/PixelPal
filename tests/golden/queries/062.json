@@ -1,0 +1,14 @@
+{
+  "query": "show my aadhaar card",
+  "text": "show my aadhaar card",
+  "time": null,
+  "people": [],
+  "places": [],
+  "document_types": [
+    "aadhaar"
+  ],
+  "ambiguous": [],
+  "leftover": "show",
+  "intent": "find_document",
+  "intent_source": "rule"
+}

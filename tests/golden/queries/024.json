@@ -1,0 +1,15 @@
+{
+  "query": "how many events last weekend",
+  "text": "how many events last weekend",
+  "time": [
+    "2026-12-05T00:00:00+05:30",
+    "2026-12-07T00:00:00+05:30"
+  ],
+  "people": [],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "how many events last weekend",
+  "intent": "count_events",
+  "intent_source": "rule"
+}

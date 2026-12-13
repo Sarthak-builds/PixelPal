@@ -1,0 +1,14 @@
+{
+  "query": "how many times did I meet Ravi",
+  "text": "how many times did i meet ravi",
+  "time": null,
+  "people": [
+    2
+  ],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "how many times did i meet",
+  "intent": "count_events",
+  "intent_source": "rule"
+}

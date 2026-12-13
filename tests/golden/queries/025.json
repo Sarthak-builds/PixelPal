@@ -1,0 +1,15 @@
+{
+  "query": "how many days did I go out last month",
+  "text": "how many days did i go out last month",
+  "time": [
+    "2026-11-01T00:00:00+05:30",
+    "2026-12-01T00:00:00+05:30"
+  ],
+  "people": [],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "how many days did i go out last month",
+  "intent": "count_events",
+  "intent_source": "rule"
+}

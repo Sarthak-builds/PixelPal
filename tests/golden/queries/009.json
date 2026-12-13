@@ -1,0 +1,17 @@
+{
+  "query": "who was with Meera last friday",
+  "text": "who was with meera last friday",
+  "time": [
+    "2026-12-11T00:00:00+05:30",
+    "2026-12-12T00:00:00+05:30"
+  ],
+  "people": [
+    4
+  ],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "who was with last friday",
+  "intent": "who_with",
+  "intent_source": "rule"
+}

@@ -1,0 +1,12 @@
+{
+  "query": "sunset photos",
+  "text": "sunset photos",
+  "time": null,
+  "people": [],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "sunset photos",
+  "intent": "find_photos",
+  "intent_source": "fallback"
+}
