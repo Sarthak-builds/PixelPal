@@ -1,0 +1,98 @@
+from pathlib import Path
+
+import numpy as np
+import pytest
+import typer
+from conftest import FakeKeyStore
+from typer.testing import CliRunner
+
+from pixelpal.cli import make_app
+from pixelpal.db.connection import open_encrypted
+from pixelpal.perception.embedder import FakeEmbedder
+
+EMBEDDER = FakeEmbedder()
+SECRET_TEXT = "invoice for the blue kayak"
+
+
+def setup_db(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key_store: FakeKeyStore
+) -> tuple[CliRunner, typer.Typer]:
+    monkeypatch.setenv("PP_DB_PATH", str(tmp_path / "data" / "pixelpal.db"))
+    runner = CliRunner()
+    app = make_app(lambda: key_store, text_embedder_factory=lambda: EMBEDDER)
+    runner.invoke(app, ["init"])
+    assert key_store.key is not None
+    conn = open_encrypted(tmp_path / "data" / "pixelpal.db", key_store.key)
+    try:
+        for name, year, text in (("a" * 64, 2023, SECRET_TEXT), ("b" * 64, 2024, "goa beach")):
+            conn.execute(
+                "insert into photos (content_hash, taken_at_utc, recorded_at)"
+                " values (?, ?, '2026-01-01T00:00:00Z')",
+                (name, f"{year}-06-01T10:00:00Z"),
+            )
+            vector = EMBEDDER.embed_text([text])[0].astype(np.float32).tobytes()
+            conn.execute(
+                "insert into vec_img_eg2_768 (content_hash, taken_year, embedding)"
+                " values (?, ?, ?)",
+                (name, year, vector),
+            )
+            conn.execute(
+                "insert into photo_text (content_hash, text_masked, language, engine, model_id,"
+                " recorded_at) values (?, ?, 'en', 'fake', 'fake-1', '2026-01-01T00:00:00Z')",
+                (name, text),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    return runner, app
+
+
+def test_ask_returns_photo_ids_and_provenance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key_store: FakeKeyStore
+) -> None:
+    runner, app = setup_db(tmp_path, monkeypatch, key_store)
+
+    result = runner.invoke(app, ["ask", "kayak"])
+
+    assert result.exit_code == 0
+    first = result.output.splitlines()[0]
+    assert first.startswith("a" * 12)
+    assert "fts#1" in first  # provenance: which retriever found it, at which rank
+    assert "a" * 13 not in result.output  # a prefix, not the full hash
+    assert SECRET_TEXT not in result.output  # OCR text is never printed
+    assert str(tmp_path) not in result.output
+
+
+def test_ask_keeps_only_the_year_when_year_option_is_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key_store: FakeKeyStore
+) -> None:
+    runner, app = setup_db(tmp_path, monkeypatch, key_store)
+
+    result = runner.invoke(app, ["ask", "kayak", "--year", "2024"])
+
+    assert result.exit_code == 0
+    assert "b" * 12 in result.output
+    assert "a" * 12 not in result.output
+
+
+def test_ask_prints_at_most_limit_results_when_limit_option_is_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key_store: FakeKeyStore
+) -> None:
+    runner, app = setup_db(tmp_path, monkeypatch, key_store)
+
+    result = runner.invoke(app, ["ask", "kayak", "--limit", "1"])
+
+    assert result.exit_code == 0
+    assert len(result.output.strip().splitlines()) == 1
+
+
+def test_ask_refuses_when_database_does_not_exist(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key_store: FakeKeyStore
+) -> None:
+    monkeypatch.setenv("PP_DB_PATH", str(tmp_path / "data" / "pixelpal.db"))
+    app = make_app(lambda: key_store, text_embedder_factory=lambda: EMBEDDER)
+
+    result = CliRunner().invoke(app, ["ask", "kayak"])
+
+    assert result.exit_code == 1
+    assert "pp init" in result.output
