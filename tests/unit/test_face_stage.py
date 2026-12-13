@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import sqlcipher3
 from conftest import FakeKeyStore, make_jpeg
 
 from pixelpal.db.connection import open_encrypted
@@ -109,4 +110,55 @@ def test_faces_job_is_queued_when_photo_is_scanned(
 
     assert rows(db, f"select stage, model_id from jobs where stage = '{STAGE_FACES}'") == [
         (STAGE_FACES, FACES_MODEL_ID)
+    ]
+
+
+def assign(writer: Writer, content_hash: str, face_index: int, source: str) -> None:
+    def work(conn: sqlcipher3.Connection) -> None:
+        person = conn.execute(
+            "insert into persons (visible, origin, recorded_at) values (1, 'model', ?)", (str(NOW),)
+        ).lastrowid
+        conn.execute(
+            "insert into face_assignments (content_hash, face_index, person_id, assign_source,"
+            " assigned_at) values (?, ?, ?, ?, ?)",
+            (content_hash, face_index, person, source, str(NOW)),
+        )
+        conn.execute(
+            "insert into person_exemplars (person_id, face_key, added_at) values (?, ?, ?)",
+            (person, f"{content_hash}:{face_index}", str(NOW)),
+        )
+
+    writer.submit(work).result()
+
+
+def test_user_assignment_stays_when_rerun_finds_the_same_faces(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    add_photo(tmp_path, writer)
+    content_hash = str(rows(db, "select content_hash from photos")[0][0])
+    result = stage().compute(SourceFile(Path("a.jpg"), IMAGE, NOW))
+    writer.submit(lambda conn: stage().save(conn, content_hash, result)).result()
+    assign(writer, content_hash, 1, "user")
+
+    writer.submit(lambda conn: stage().save(conn, content_hash, result)).result()
+
+    assert rows(db, "select face_index, assign_source from face_assignments") == [(1, "user")]
+
+
+def test_assignment_is_dropped_when_rerun_no_longer_finds_the_face(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    add_photo(tmp_path, writer)
+    content_hash = str(rows(db, "select content_hash from photos")[0][0])
+    result = stage().compute(SourceFile(Path("a.jpg"), IMAGE, NOW))
+    writer.submit(lambda conn: stage().save(conn, content_hash, result)).result()
+    assign(writer, content_hash, 0, "model")
+    assign(writer, content_hash, 1, "user")
+
+    writer.submit(lambda conn: stage().save(conn, content_hash, result[:1])).result()
+
+    assert rows(db, "select face_index from faces") == [(0,)]
+    assert rows(db, "select face_index, assign_source from face_assignments") == [(0, "model")]
+    assert rows(db, "select face_key from person_exemplars order by face_key") == [
+        (f"{content_hash}:0",)
     ]
