@@ -1,5 +1,5 @@
 # 04 — Documents and sensitive tier
-- status: built (2026-12-13); review fixes, CI, PR, and owner's real-card runs open
+- status: done on the code side (PR #15 merged 2026-12-13); owner's real-card runs open
 - branch: phase/04-documents
 - arch: architecture.md §6 (OCR, masking), §9 (security), §5 (L0, L1), ADR 0015 (PIN, audit)
 - adr: 0001, 0017 (masked text, keyed HMAC), 0009 (OCR), 0015, 0016 (eval)
@@ -67,6 +67,6 @@ First per-type document F1 (arm A2 documents) for the evaluation report.
 Built notes (2026-12-13): migrations are `0012` `id_detections`, `0013` documents, `0014` `pin_state` and `audit_log`, `0015` `thumbnails.blurred` (sensitivity is derived from `doc_detections`, no flag column). Passport and licence patterns are masked in all OCR text. A photo of type `other` is blurred but has no `documents` entity, so `pp doc reveal` cannot open it (owner decision open). Old sharp thumbnail pages may stay in the DB file until a vacuum: phase 06 sweep must check. Measured (synthetic SPECIMEN cards, easy noise, seed 1; `docs/eval-reports/phase-04-documents.md`): F1 1.000 for all four types with the fake engine (40 entities) and the real RapidOCR engine (8 entities); hard noise and real cards `not measured`.
 
 ## Done
-- [ ] Criteria pass, CI green
+- [x] Criteria pass, CI green (real-card results `not measured`)
 - [ ] Coverage gate met
 - [ ] Tracker updated

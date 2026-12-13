@@ -1,0 +1,8 @@
+{"type": "Feature", "id": "node/9001", "properties": {"name": "Fake Hotel", "tourism": "hotel"}, "geometry": {"type": "Point", "coordinates": [0.5, 0.502]}}
+{"type": "Feature", "id": "node/9002", "properties": {"name": "Fake Gym", "leisure": "fitness_centre"}, "geometry": {"type": "Point", "coordinates": [0.50099, 0.5]}}
+{"type": "Feature", "id": "node/9003", "properties": {"name": "Fake Cafe", "amenity": "cafe"}, "geometry": {"type": "Point", "coordinates": [0.5, 0.5]}}
+{"type": "Feature", "id": "node/9004", "properties": {"name": "Fake Park", "leisure": "park"}, "geometry": {"type": "Point", "coordinates": [0.4995, 0.5]}}
+{"type": "Feature", "id": "node/9005", "properties": {"name": "Fake Diner", "amenity": "restaurant"}, "geometry": {"type": "Point", "coordinates": [0.50078, 0.5]}}
+{"type": "Feature", "id": "node/9006", "properties": {"amenity": "cafe"}, "geometry": {"type": "Point", "coordinates": [0.5001, 0.5001]}}
+{"type": "Feature", "id": "node/9007", "properties": {"name": "Fake Shop", "shop": "bakery"}, "geometry": {"type": "Point", "coordinates": [0.5002, 0.5002]}}
+{"type": "Feature", "id": "way/9008", "properties": {"name": "Fake Plaza", "leisure": "park"}, "geometry": {"type": "Polygon", "coordinates": [[[0.5, 0.5], [0.5, 0.51], [0.51, 0.51], [0.5, 0.5]]]}}

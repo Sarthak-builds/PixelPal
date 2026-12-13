@@ -2,6 +2,7 @@ import asyncio
 import io
 import logging
 import os
+import re
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -15,7 +16,7 @@ from pixelpal.db.connection import open_encrypted
 from pixelpal.db.init import init_database
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
-from pixelpal.ingest.jobs import EXIF_MODEL_ID, STAGE_EXIF, claim
+from pixelpal.ingest.jobs import EXIF_MODEL_ID, STAGE_EXIF, STAGE_PLACES, claim, enqueue
 from pixelpal.ingest.scanner import scan_folders
 from pixelpal.ingest.stages import ExifStage, ThumbStage
 from pixelpal.ingest.workers import SourceFile, run_stage
@@ -194,3 +195,49 @@ def test_source_folder_is_unchanged_when_scan_and_index_run(tmp_path: Path, writ
         if p.is_file()
     ]
     assert after == before  # same names, sizes, times and bytes: nothing was written
+
+
+class GpsExplodingStage:
+    """A fake stage whose error text carries a coordinate, as a careless stage might write."""
+
+    model_id = "fake-v1"
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def compute(self, source: SourceFile) -> None:
+        raise ValueError("bad point lat=18.520430 lon=73.856744")
+
+    def save(self, conn: object, content_hash: str, result: None) -> None:
+        raise AssertionError("save must not run when compute fails")
+
+
+@pytest.mark.parametrize("stage_name", [STAGE_EXIF, STAGE_PLACES])
+def test_no_coordinate_in_log_or_job_row_when_stage_error_text_has_gps(
+    tmp_path: Path,
+    db: tuple[Path, str],
+    writer: Writer,
+    caplog: pytest.LogCaptureFixture,
+    stage_name: str,
+) -> None:
+    add_photo(tmp_path / "photos", "a.jpg", make_jpeg())
+    scan_folders([tmp_path / "photos"], writer, NOW)
+    stage = GpsExplodingStage(stage_name)
+    conn = open_encrypted(*db)
+    try:
+        (content_hash,) = conn.execute("select content_hash from photos").fetchone()
+        enqueue(conn, content_hash, stage_name, stage.model_id, NOW)
+        conn.commit()
+    finally:
+        conn.close()
+    with caplog.at_level(logging.DEBUG):
+        for _ in range(3):
+            asyncio.run(run_stage(writer, stage, lambda: NOW))
+
+    stored = repr(query(db, "select * from jobs where model_id = 'fake-v1'"))
+    fields = ("content_hash", "stage", "error", "exc_text")  # not `created`: a float timestamp
+    everything = caplog.text + " ".join(
+        str(getattr(r, name, "")) for r in caplog.records for name in fields
+    )
+    assert caplog.records  # the failure was logged ...
+    assert not re.search(r"\d{1,3}\.\d{4,}", everything + stored)  # ... without the point

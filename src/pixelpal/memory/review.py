@@ -24,7 +24,7 @@ ANSWER_YES, ANSWER_NO, ANSWER_STALE = "yes", "no", "stale"
 @dataclass(frozen=True)
 class ReviewItem:
     id: int
-    kind: str  # 'merge' | 'low_margin' | 'self'
+    kind: str  # 'merge' | 'low_margin' | 'self' | 'home'
     payload: dict[str, Any]
 
 
@@ -46,12 +46,19 @@ def card(item: ReviewItem) -> str:
             f"[low_margin] Is face {face} person {p['person_id']}? "
             f"The model margin was only {float(p['margin']):.3f}."
         )
+    if item.kind == "home":
+        return (
+            f"[home] Is your home the place where you took {p['photo_count']} night photos "
+            f"on {p['distinct_nights']} different nights?"
+        )
     return f"[self] Is person {p['person_id']} you? It has {p['faces']} faces."
 
 
 def _is_current(conn: sqlcipher3.Connection, item: ReviewItem) -> bool:
     """The persons an item names must still be live and different (a later merge can change it)."""
     p = item.payload
+    if item.kind == "home":
+        return True  # tied to L0 photo keys, not to a person
     if item.kind == "merge":
         return (
             person_is_live(conn, p["person_a"])
@@ -74,6 +81,17 @@ def _write_answer(conn: sqlcipher3.Connection, item: ReviewItem, yes: bool, now:
         face = (p["content_hash"], p["face_index"])
         op = "assign_face" if yes else "not_this_person"
         apply_correction_conn(conn, op, now=now, face=face, person_id=p["person_id"])
+    elif item.kind == "home":
+        op = "confirm_home" if yes else "reject_home"
+        apply_correction_conn(
+            conn,
+            op,
+            now=now,
+            key=p["key"],
+            lat=p["lat"],
+            lon=p["lon"],
+            evidence=p["evidence"],
+        )
     elif item.kind == "self" and yes:
         apply_correction_conn(conn, "confirm_self", now=now, person_id=p["person_id"])
     # A merge "no" and a self "no" only close the item: no op fits, and the row is not asked twice.

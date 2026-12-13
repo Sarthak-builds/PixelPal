@@ -9,6 +9,7 @@ dependencies = [
     "pillow>=13.0.0",
     "pillow-heif>=1.9.0",
     "pydantic-settings",
+    "scipy>=1.18.1",
     "sqlcipher3-wheels>=0.5.7",
     "sqlite-vec>=0.1.9",
     "typer>=0.29.3",
@@ -89,4 +90,8 @@ plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
 module = "sqlite_vec"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "scipy.*"
 ignore_missing_imports = true

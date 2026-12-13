@@ -1,22 +1,23 @@
 # Progress Tracker
 
 updated: 2026-12-13
-phase: 04 Documents and sensitive tier (needs a grill; not started)
-spec: none yet (phase 04 spec comes from the grill)
-task: phase 03 is merged (PR #14). Next: the phase 04 grill (read UIDAI Aadhaar Data Vault FAQ v10 first; it may change ADR 0001 and ADR 0017).
-branch: phase/04-documents (from `main`; no work yet)
-status: phase 03 closed on the code side; real-face runs (S3, merge rate) and phase 02 real-model runs are the owner's.
+phase: 05 Places and episodes (done; merged as PR #16)
+spec: context/feature-specs/05-places-episodes.md
+task: phase 05 is merged into `main` (PR #16, CI green: 2 checks). Next: the phase 06 grill and code (facts, provenance, consolidation, deletion). Another session already works on `phase/06-facts-provenance-deletion`; check its state first.
+branch: main (docs branch `chore/tracker-phase-05-closed`)
+status: phases 00 to 05 closed on the code side. Owner runs open: real faces (S3, merge rate), real models (phase 02), real cards (phase 04). Owner decisions open: `other`-type photos cannot be revealed; passport and licence patterns mask all OCR text.
 
 ## Next
-1. **Owner:** (a) on your machine: `uv sync --extra faces --extra embed --extra ocr`, run the integration tests, S3 and the local merge-rate check on your labelled faces; (b) decisions open: spaced-run masking, stale text vector on OCR change, recall fix for face fragmentation (second merge-proposal pass in `pp consolidate`; synthetic recall is 0.38 to 0.45); (c) free space on C: and move the page file to D: (user variables now point temp, uv cache, venv and `PP_DB_PATH` to D:); delete `C:\Workspace\PixelPal\.venv` (a hook blocks the agent).
+1. **Owner:** (a) on your machine: `uv sync --extra faces --extra embed --extra ocr`, then the integration tests, S3, the local merge-rate check on your labelled faces, and a local test on real ID cards (phase 04; real-card results are `not measured`); (b) decisions open: recall fix for face fragmentation (second merge-proposal pass in `pp consolidate`; synthetic recall is 0.38 to 0.45), `other`-type photos blurred but not revealable, passport and licence patterns mask all OCR text; (c) free space on C: and move the page file to D: (user variables point temp, uv cache, venv and `PP_DB_PATH` to D:); delete `C:\Workspace\PixelPal\.venv` (a hook blocks the agent). Phase 02 items spaced-run masking and stale text vector are done (ticket 4.1).
 2. **Owner, S3 (SFace threshold):** the tool is built (`spikes/s3_*.py`, 10 tests pass on synthetic data). Run the 3 steps in `spikes/s3_results.md`: extract, label about 200 faces into folders, sweep. Paste the `S3` lines back. Real faces stay on the owner's machine; the agent never reads them.
 3. **Owner, S5:** review the 24 expected answers in `spikes/test_s5_dates.py` (they are the agent's defaults for product decisions such as "last week = Monday to Sunday").
 4. **Owner, task 0.7:** finalise the ADRs from the drafts at the end of `spikes/s1_results.md` to `s6_results.md`. Main points: S4 adds Hindi (a Devanagari model is needed) and is weak evidence on engine order, so ADR 0009's order stays until a real-card test; S6 prefers `pywebview` only because it can show our HTML (new dependency); S5 keeps own-rules-first and needs `languages=["en","hi"]`; S2 limits the vision budget to 280.
-5. Later grills: phase 04 (documents; read UIDAI Aadhaar Data Vault FAQ v10; may change ADR 0001), phase 05 (places, home/work, trips), phase 11 (Android).
+5. Phase 05 is merged (spec `context/feature-specs/05-places-episodes.md`, ADR 0018, report `docs/eval-reports/05-places-episodes.md`). **Owner:** (a) download GeoNames and OSM dumps, build the reference file with `scripts/build_reference.py`, set `PP_PLACES_REFERENCE_PATH`, and run `pp scan`, `pp index`, `pp episodes`, `pp places` on your gallery (real numbers are `not measured`); (b) decide: OSM polygon centroids in the reference build (parks and many cafes are polygons; today only Points are kept; recommended as a small follow-up ticket); (c) answer the home card in `pp review` when it appears. Later grill: phase 11 (Android).
 6. `/teach` workspace is in `docs/learning/`. Lesson 1 waits for the owner. Teach the memory layer before phases 03 to 06.
 7. Phase 01: 10 tickets are published in `context/feature-specs/01-foundations.md` (owner approved the breakdown on 2026-12-13). Start with 1.1 (repo, config, CI): the agent plans it and waits for approval. Tickets 1.1 and 1.2 run interactively. Standing approval for the trial: after 1.2, tickets 1.3, 1.4, 1.9 may run as sub-agents via `/implement-spec`; sub-agents may commit on worktree branches and merge into `phase/01-foundations`. Pushes, PRs, and `main` need the owner's yes each time. Tickets 1.5 and 1.10 are the owner's (`You-test`).
 
 ## Blockers
+- Phase 05 known limits (not defects): the home card key is the earliest night photo, so an older photo scanned later can change the key and ask again; undoing `set_place` brings the derived place back at the next `pp index`, not at once; the `0021` rebuild of `review_items` resets its id counter to the max id; `mypy eval` has an old error at `eval/recall.py:105` (outside the `mypy src` gate); the locality radius (5000 m) and `home` `min_samples` (3) are unmeasured start values; the segmenter misses one gallery boundary by design (gap ratio about 5, rule needs 17).
 - Notes from the wave-2 review (not defects): `pp doctor` does not yet check CUDA/bf16, `pillow-heif` or model file hashes (ADR 0010 lists them; they come with the phases that use them). `MIN_FREE_GB = 2` is a start value. The backup-failure test uses `monkeypatch.setattr` (a stub), not a fake (CLAUDE.md §8); a fake needs a new parameter in `backup_database`, owner to decide.
 - Ticket 1.7 must know: an edited file leaves its old photo with a `pending` job and no present file. The worker leaves such a job `pending`; it does not fail it (spec 1.7). A file with a future modified time waits until the clock catches up (accepted).
 - Another project on this machine (ExcelRAG) has a `pytest` run that has been going for hours and slows ours. Not ours; the owner may want to check it.
@@ -35,8 +36,8 @@ status: phase 03 closed on the code side; real-face runs (S3, merge rate) and ph
 | 01 | Foundations and L0 | done (PR #12) |
 | 02 | Search | done (PR #13); real-model runs open |
 | 03 | People and corrections | done (PR #14); real-face runs open |
-| 04 | Documents and sensitive tier | not started |
-| 05 | Places and episodes | not started |
+| 04 | Documents and sensitive tier | done (PR #15); real-card runs open |
+| 05 | Places and episodes | done (PR #16); real-gallery runs open |
 | 06 | Facts, provenance, consolidation, deletion | not started |
 | 07 | Query pipeline | not started |
 | 08 | Interfaces | not started |
@@ -45,6 +46,9 @@ status: phase 03 closed on the code side; real-face runs (S3, merge rate) and ph
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
+- 2026-12-13: phase 05 built by sub-agents (all tickets mode AI by owner decision). Migrations 0016 to 0021 (0022 unused). New dependency `scipy`. Boundary F1 0.909 and place top-1 1.000 on the synthetic gallery (`docs/eval-reports/05-places-episodes.md`); real results `not measured`. Code review found and fixed a layer breach (`memory/` imported `ingest/`), a locality merge that undid the GPS split, test names, and a loader in `perception/`. Mistake: a merge was committed before its tests ran (fixed in `4381dc3`).
+- 2026-12-13: phase 04 built by sub-agents (4.1 to 4.5, migrations 0012 to 0015). UIDAI reading added to ADR 0017. Owner decisions open: `other`-type photos are blurred but cannot be revealed; passport and licence patterns mask all OCR text. Disk: C: nearly full; user variables point temp, uv cache, venv and `PP_DB_PATH` to D:.
+- 2026-12-13: grill on phase 05. Two waves; local-only place lookup; GPS and camera columns; home is a confirmed proposal; work dropped; trips need confirmed home; phase 06 owns facts. ADR 0018 and spec 05 written.
 - 2026-12-13: ticket 2.3 (sub-agent): `perception/ocr.py` (gate, fake and RapidOCR engines), `OcrStage`, HMAC key helper, masking fix for a valid window inside a run of 13+ digits, DB-wide sweep test. Extra `ocr` added. Not wired: scanner does not enqueue `ocr` jobs and `pp index` does not run it yet (merge task).
 - 2026-12-13: phase 01 closed (PR #12 merged). Grill on phase 02: masked storage now, one-pass OCR gate, equal-weight RRF, waves A and B, sub-agents only for `AI` tickets, migrations 0004 to 0006 reserved. Spec updated.
 - 2026-12-13: phase 00 closed on the code side. PR #3 (specs sync) and PR #4 (spikes S1–S6) merged. S3 tool built (real run waits for the owner). Mistake: S1 overwrote `.gitattributes`; restored, and rule 13 added to CLAUDE.md.
@@ -53,11 +57,3 @@ status: phase 03 closed on the code side; real-face runs (S3, merge rate) and ph
 - 2026-12-12: phase 00, task 0.1 (S1). 4 tests red to green. Option A (SQLCipher + sqlite-vec) works on Windows; WAL held no plaintext canary. Specs 01–03, glossary, and CLAUDE.md synced with ADRs.
 - 2026-12-12: grill session 8 (eval). ADR 0016. Layers tested apart with injected observations. Own metric code. CI tiers set. Spike S6 added, CLAUDE.md edited for the Telegram/MCP removal.
 - 2026-12-12: grill session 7 (interfaces). ADR 0015. Telegram and MCP dropped. Floating launcher added. Mac and iOS deferred.
-- 2026-12-12: grill session 6 (query). ADR 0014. Added `about_entity` intent and fact-search fallback. Approved `dateparser` and `RapidFuzz`. Dropped OpenTelemetry/Phoenix and `learned_prefs`.
-- 2026-12-12: grill session 5b (facts, corrections, deletion, provenance). ADR 0013. Dropped `routine`, decay mode, profile and procedural tables from the MVP.
-- 2026-12-12: grill session 5a (faces, episodes). ADR 0011. Graph search added to scope: graph stays in SQLite, no graph database (ADR 0012).
-- 2026-12-12: grill session 4 (ingestion). No watcher, read-only sources, job rules, one-worker loop. ADR 0010.
-- 2026-12-12: grill session 3 (perception). Pure-function contract, hardware rules, time source, model plan. ADRs 0007–0009. ADR 0006 time paragraph changed.
-- 2026-12-12: grill session 2 (storage). No ORM. Plan A encryption with plan C fallback. ADRs 0004–0006 written. Competitor research file added.
-- 2026-12-11: grill session 1. Goals, metrics, non-goals, learning modes, security, tests, naming, git/CI confirmed. ADRs 0001–0003 written.
-- 2026-12-10: setup session. Research report read. Stack proposed and accepted as a starting point. Skills vendored. Hooks written and tested (33 cases). Context files written. Grill deferred to the next session.

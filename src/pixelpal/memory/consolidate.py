@@ -1,13 +1,15 @@
 """The consolidation pass for people (ADR 0011; architecture.md section 7.5).
 
-Order: assign deferred and new faces, refresh exemplars, propose merges, queue low-margin faces,
-propose "self". Every step is idempotent: a second run on the same data adds nothing. The pass
-never merges persons and never confirms "self": it only writes `review_items` for the owner.
+Order: assign deferred and new faces, refresh exemplars, re-segment episodes (they read the new
+assignments), rebuild place rows (they read the episodes), propose home, group trips (they read
+episodes and the confirmed home), propose merges, queue low-margin faces, propose "self". Every step
+is idempotent: a second run on the same data adds nothing. The pass never merges persons and never
+confirms "self": it only writes `review_items` for the owner.
 """
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 import numpy as np
@@ -16,7 +18,14 @@ from numpy.typing import NDArray
 
 from pixelpal.db.sql import load_sql
 from pixelpal.db.writer import Writer
+from pixelpal.memory.episodes import SegmenterConfig
+from pixelpal.memory.episodes_persist import resegment
 from pixelpal.memory.faces_assign import AssignParams, FaceId, assign_faces
+from pixelpal.memory.home import HomeConfig
+from pixelpal.memory.home_persist import queue_home
+from pixelpal.memory.places_rows import rebuild_places
+from pixelpal.memory.trips import TripConfig
+from pixelpal.memory.trips_persist import regroup_trips
 from pixelpal.times import utc_text
 
 Vector = NDArray[np.float32]
@@ -26,6 +35,9 @@ Vector = NDArray[np.float32]
 class ConsolidateParams:
     assign: AssignParams
     merge_dist: float  # merge proposal: cosine distance, 1 - faces_merge_cosine_min
+    segment: SegmenterConfig = field(default_factory=SegmenterConfig)
+    home: HomeConfig = field(default_factory=HomeConfig)
+    trip: TripConfig = field(default_factory=TripConfig)
 
 
 @dataclass(frozen=True)
@@ -35,6 +47,10 @@ class ConsolidateReport:
     merges_proposed: int = 0
     low_margin_queued: int = 0
     self_proposed: int = 0
+    episodes: int = 0
+    home_proposed: int = 0
+    trips: int = 0
+    places: int = 0
 
 
 def farthest_point_indexes(vectors: list[Vector], limit: int) -> list[int]:
@@ -154,12 +170,23 @@ def consolidate_connection(
     """Run the whole pass on the writer connection. Use `consolidate` from outside."""
     results = assign_faces(conn, _deferred_faces(conn), params.assign, now=now)
     refresh_exemplars(conn, params, now)
+    episodes = resegment(conn, params.segment, now)
+    places = rebuild_places(conn, now)  # reads the new episodes
+    home_proposed = queue_home(conn, params.home, now)
+    trips = regroup_trips(conn, params.trip, now)  # after episodes and home
+    merges_proposed = propose_merges(conn, params, now)
+    low_margin_queued = queue_low_margin(conn, now)
+    self_proposed = propose_self(conn, now)
     return ConsolidateReport(
         assigned=sum(r.outcome in ("joined", "created") for r in results),
         deferred=sum(r.outcome == "deferred" for r in results),
-        merges_proposed=propose_merges(conn, params, now),
-        low_margin_queued=queue_low_margin(conn, now),
-        self_proposed=propose_self(conn, now),
+        merges_proposed=merges_proposed,
+        low_margin_queued=low_margin_queued,
+        self_proposed=self_proposed,
+        episodes=episodes,
+        home_proposed=home_proposed,
+        trips=trips,
+        places=places,
     )
 
 

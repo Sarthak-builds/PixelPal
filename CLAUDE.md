@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 2. Project
 PixelPal is a local, Windows-first memory for a personal photo gallery. It builds typed, versioned data in one encrypted SQLite file and answers who/when/where/document questions with sources. It is also a learning project: the owner learns each concept while building it.
 Build order: layer phases 00→09 (see `context/project-overview.md`). Phases 10–11 come after the MVP.
-Status: code is built phase by phase (see the tracker). ADRs 0001–0016 record the final choices. A choice with no ADR is still **proposed**. Spikes S1 to S4 and S6 gate some ADRs.
+Status: code is built phase by phase (see the tracker). ADRs 0001–0018 record the final choices. A choice with no ADR is still **proposed**. Spikes S1 to S4 and S6 gate some ADRs.
 
 ## 3. Context map
 Session start: read `context/progress-tracker.md` and the active spec only. Read everything else only when the task needs it, and only the relevant section.
@@ -30,17 +30,19 @@ Session start: read `context/progress-tracker.md` and the active spec only. Read
 Python 3.12 with uv. SQLite with SQLCipher, sqlite-vec, FTS5. EmbeddingGemma 2, YuNet + SFace, PaddleOCR. FastAPI + Jinja2 + HTMX. Details and fallbacks: `architecture.md` §1. All proposed until an ADR says otherwise.
 
 ## 5. Commands
-`pyproject.toml` exists. No Makefile exists. Built `pp` commands: `init`, `doctor`, `backup`, `recover`, `scan`, `index`, `consolidate`, `ask`, `people`, `review`, `correct`, `pin`, `docs`, `doc`. `serve` and `eval` are not built yet. The lines below are the plan. **Update them when a command changes.**
+`pyproject.toml` exists. No Makefile exists. Built `pp` commands: `init`, `doctor`, `backup`, `recover`, `scan`, `index`, `consolidate`, `ask`, `people`, `review`, `correct`, `pin`, `docs`, `doc`, `places`, `episodes`. `serve` and `eval` are not built yet. The lines below are the plan. **Update them when a command changes.**
 ```
 setup:            uv sync
 run stack:        (none; one process)
 run API/UI:       uv run pp serve            # http://127.0.0.1:8000
-run worker:       uv run pp scan && uv run pp index   # index runs exif, thumb, embed_img, faces, ocr, docs, embed_txt; stops when no job is pending
+run worker:       uv run pp scan && uv run pp index   # index runs exif, thumb, embed_img, faces, ocr, docs, places, embed_txt; places waits when PP_PLACES_REFERENCE_PATH has no file; stops when no job is pending
 ask:              uv run pp ask "<query>" [--year N] [--limit N]   # photo ids, score, provenance
 people:           uv run pp people [--all]   # persons: id, name, face count, self, aliases (counts only)
 review:           uv run pp review [--limit N]   # answer open review items; no answer, no change
-correct:          uv run pp correct rename|add-alias|merge|split|assign|not-this-person|confirm-self ...
+correct:          uv run pp correct rename|add-alias|merge|split|assign|not-this-person|confirm-self|set-place|rename-place ...
 pin:              uv run pp pin set   # set or change the PIN (asks for the old PIN when one exists)
+places:           uv run pp places [--limit N]   # places: id, name, kind, episode count, photo count; then locality-only and no-place photo counts (no coordinates)
+episodes:         uv run pp episodes [--limit N]   # episodes, newest first: id, start_utc, end_utc, photo count, place or -, person count (no coordinates)
 docs:             uv run pp docs   # documents: id, type, masked number, photo count (counts and masked values only)
 doc show:         uv run pp doc show <id>   # type, masked number, photo count, masked OCR text of its photos
 doc reveal:       uv run pp doc reveal <id>   # asks for the PIN, audits, opens the original; prints no path

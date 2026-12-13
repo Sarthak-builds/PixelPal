@@ -115,3 +115,29 @@ class Settings(BaseSettings):
     pin_scrypt_n: int = 2**14
     pin_scrypt_r: int = 8
     pin_scrypt_p: int = 1
+
+    # Places (ADR 0018; spec 05). Reference lookup radii and list size, all start values.
+    # `places_reference_path` is the read-only file built by scripts/build_reference.py (ADR 0006).
+    places_reference_path: Path | None = None
+    places_poi_radius_m: float = 100.0
+    places_top_k: int = 3
+    places_locality_radius_m: float = 5000.0
+    # Scoring start values (ADR 0018): distance scale, minimum score, minimum lead.
+    places_scale_m: float = 40.0
+    places_min_score: float = 0.3
+    places_min_lead: float = 0.1
+
+    # Episode segmenter start values (ADR 0011; architecture.md section 7.2). Measured later.
+    episode_gap_ratio: float = 17.0
+    episode_gap_window: int = 10
+    episode_min_split_minutes: float = 5.0
+    episode_max_gap_hours: float = 6.0
+    episode_gps_jump_m: float = 1500.0
+    episode_merge_max_gap_hours: float = 2.0
+    episode_merge_radius_m: float = 200.0
+
+    # Trip grouping start values (ADR 0018; architecture.md section 7.2 step 6). Measured later.
+    trip_min_distance_km: float = 75.0
+    trip_max_gap_days: float = 2.0
+    trip_min_episodes: int = 2
+    trip_min_span_days: float = 1.0

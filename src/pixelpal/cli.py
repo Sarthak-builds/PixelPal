@@ -1,6 +1,7 @@
 """The `pp` command line. No business logic here: commands call into the library."""
 
 import asyncio
+import logging
 import os
 import sys
 from collections.abc import Callable
@@ -15,6 +16,7 @@ from pixelpal.config import Settings
 from pixelpal.db.backup import backup_database
 from pixelpal.db.connection import InvalidKeyError, WrongKeyError, open_encrypted
 from pixelpal.db.init import AlreadyInitialisedError, init_database
+from pixelpal.db.reference import read_reference_records
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
 from pixelpal.doctor import DiskFree, exit_code, format_report, run_doctor
@@ -23,11 +25,13 @@ from pixelpal.ingest.jobs import (
     EMBED_MODEL_ID,
     FACES_MODEL_ID,
     OCR_MODEL_ID,
+    PLACES_MODEL_ID,
     STAGE_DOCS,
     STAGE_EMBED_IMG,
     STAGE_EMBED_TXT,
     STAGE_FACES,
     STAGE_OCR,
+    STAGE_PLACES,
     count_ready,
 )
 from pixelpal.ingest.scanner import scan_folders
@@ -38,6 +42,7 @@ from pixelpal.ingest.stages import (
     ExifStage,
     FaceStage,
     OcrStage,
+    PlaceStage,
     ThumbStage,
 )
 from pixelpal.ingest.workers import Stage, StageReport, run_stage
@@ -49,15 +54,21 @@ from pixelpal.memory.consolidate import (
     tables_exist,
 )
 from pixelpal.memory.documents import get_document, list_documents
+from pixelpal.memory.episodes import SegmenterConfig
 from pixelpal.memory.faces_assign import AssignParams
+from pixelpal.memory.home import HomeConfig
 from pixelpal.memory.people import InputError, correct, list_people
+from pixelpal.memory.place_views import list_episodes, list_places, place_coverage
+from pixelpal.memory.places_fuse import PlaceScoringConfig
 from pixelpal.memory.reveal import reveal_document
 from pixelpal.memory.review import answer_item, card, open_items
 from pixelpal.memory.service import search_photos
+from pixelpal.memory.trips import TripConfig
 from pixelpal.perception.embedder import Embedder, SentenceEmbedder
 from pixelpal.perception.faces import FaceEngine, FaceParams, OpenCvFaceEngine
 from pixelpal.perception.id_docs import DocParams
 from pixelpal.perception.ocr import OcrEngine, RapidOcrEngine
+from pixelpal.perception.places import ReferenceData
 from pixelpal.query.find_photos import SearchFilters
 from pixelpal.security.keys import (
     KEYRING_HMAC_USER,
@@ -80,6 +91,7 @@ from pixelpal.security.pin import (
 
 Opener = Callable[[Path], None]
 HASH_PREFIX_LENGTH = 12  # a photo id is shown as the first 12 characters of its content_hash
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -107,6 +119,9 @@ def _consolidate_params(settings: Settings) -> ConsolidateParams:
     return ConsolidateParams(
         assign=AssignParams.from_settings(settings),
         merge_dist=1.0 - settings.faces_merge_cosine_min,
+        segment=SegmenterConfig.from_settings(settings),
+        home=HomeConfig(home_tz=settings.home_tz),
+        trip=TripConfig.from_settings(settings),
     )
 
 
@@ -115,7 +130,8 @@ def _consolidate_line(report: ConsolidateReport) -> str:
     return (
         f"Consolidate done: {report.assigned} faces assigned, {report.deferred} deferred, "
         f"{report.merges_proposed} merges proposed, {report.low_margin_queued} low-margin "
-        f"queued, {report.self_proposed} self proposed."
+        f"queued, {report.self_proposed} self proposed, {report.episodes} episodes, "
+        f"{report.trips} trips."
     )
 
 
@@ -166,8 +182,38 @@ async def _run_if_pending[R](
     return await run_stage(writer, make_stage(), now)
 
 
+def _load_reference(path: Path) -> ReferenceData:
+    records = read_reference_records(path)
+    return ReferenceData.from_records(records.pois, records.localities)
+
+
+async def _run_places(
+    writer: Writer, settings: Settings, now: Callable[[], datetime]
+) -> StageReport:
+    """Run `places` only when the reference file exists. With none, its jobs stay pending."""
+    path = settings.places_reference_path
+    if path is None or not path.is_file():
+        # Setting name only: the path is not logged.
+        logger.info(
+            "places stage skipped: reference file missing",
+            extra={"stage": STAGE_PLACES, "reason": "places_reference_path"},
+        )
+        return StageReport()
+    return await _run_if_pending(
+        writer,
+        STAGE_PLACES,
+        PLACES_MODEL_ID,
+        lambda: PlaceStage(
+            reference=_load_reference(path),
+            settings=settings,
+            config=PlaceScoringConfig.from_settings(settings),
+        ),
+        now,
+    )
+
+
 async def _run_all_stages(writer: Writer, settings: Settings, factories: Factories) -> StageReport:
-    """Stage order: exif, thumb, embed_img, faces, ocr, docs, embed_txt. One model at a time."""
+    """Stage order: exif, thumb, embed_img, faces, ocr, docs, places, embed_txt. One at a time."""
     now = lambda: datetime.now(UTC)  # noqa: E731 - one clock for all stages
 
     def embed_img() -> EmbedImgStage:
@@ -202,6 +248,7 @@ async def _run_all_stages(writer: Writer, settings: Settings, factories: Factori
         await _run_if_pending(writer, STAGE_FACES, FACES_MODEL_ID, faces, now),
         await _run_if_pending(writer, STAGE_OCR, OCR_MODEL_ID, ocr, now),
         await _run_if_pending(writer, STAGE_DOCS, DOCS_MODEL_ID, docs, now),
+        await _run_places(writer, settings, now),
         await _run_if_pending(writer, STAGE_EMBED_TXT, EMBED_MODEL_ID, embed_txt, now),
     ]
     return StageReport(
@@ -390,7 +437,7 @@ def _register_people_review(app: typer.Typer, store_factory: Callable[[], KeySto
 
 
 def _register_correct(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
-    correct_app = typer.Typer(no_args_is_help=True, help="Change people directly.")
+    correct_app = typer.Typer(no_args_is_help=True, help="Change people and places directly.")
     app.add_typer(correct_app, name="correct")
 
     def run_correction(op: str, **args: object) -> None:
@@ -432,6 +479,16 @@ def _register_correct(app: typer.Typer, store_factory: Callable[[], KeyStore]) -
     def correct_not_this_person(face: str, person: int) -> None:
         """Say that a face does not belong to a person."""
         run_correction("not_this_person", face=face, person_id=person)
+
+    @correct_app.command("set-place")
+    def correct_set_place(photo: str, name: str) -> None:
+        """Set the place of one photo (a POI key, a place name, or a new name)."""
+        run_correction("set_place", content_hash=photo, name=name)
+
+    @correct_app.command("rename-place")
+    def correct_rename_place(place: int, name: str) -> None:
+        """Give a place a new name. Its id stays."""
+        run_correction("rename_place", place_id=place, name=name)
 
     @correct_app.command("confirm-self")
     def correct_confirm_self(person: int) -> None:
@@ -483,6 +540,38 @@ def _default_opener(path: Path) -> None:
     if sys.platform != "win32":  # `os.startfile` exists on Windows only
         raise UnsupportedPlatformError("opening the original is supported on Windows only.")
     os.startfile(path)  # opens the file with its default app
+
+
+def _register_places_episodes(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
+    @app.command()
+    def places(
+        limit: int | None = typer.Option(None, min=1, help="Show at most N places."),
+    ) -> None:
+        """List places: id, name, kind, episode count, photo count. Never a coordinate."""
+        with _open_writer(store_factory, "Places failed") as writer:
+            rows = writer.submit(lambda c: list_places(c, limit)).result()
+            cover = writer.submit(place_coverage).result()
+        for p in rows:
+            typer.echo(f"{p.id}  {p.name}  {p.kind}  episodes={p.episodes}  photos={p.photos}")
+        typer.echo(
+            f"locality_only_photos={cover.locality_only_photos}  "
+            f"no_place_photos={cover.no_place_photos}"
+        )
+
+    @app.command()
+    def episodes(
+        limit: int | None = typer.Option(None, min=1, help="Show at most N episodes."),
+    ) -> None:
+        """List episodes, newest first: id, UTC times, photos, place, people. No coordinates."""
+        with _open_writer(store_factory, "Episodes failed") as writer:
+            rows = writer.submit(lambda c: list_episodes(c, limit)).result()
+        if not rows:
+            typer.echo("No episodes.")
+        for e in rows:
+            typer.echo(
+                f"{e.id}  start_utc={e.start_utc}  end_utc={e.end_utc}  photos={e.photos}  "
+                f"place={e.place or '-'}  people={e.people}"
+            )
 
 
 def _register_docs(
@@ -575,6 +664,7 @@ def make_app(
     _register_people_review(app, store_factory)
     _register_correct(app, store_factory)
     _register_pin(app, store_factory, factories)
+    _register_places_episodes(app, store_factory)
     _register_docs(app, store_factory, factories, opener or _default_opener)
     return app
 
