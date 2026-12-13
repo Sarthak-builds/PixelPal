@@ -55,6 +55,7 @@ from pixelpal.memory.consolidate import (
 from pixelpal.memory.documents import get_document, list_documents
 from pixelpal.memory.episodes import SegmenterConfig
 from pixelpal.memory.faces_assign import AssignParams
+from pixelpal.memory.home import HomeConfig
 from pixelpal.memory.people import InputError, correct, list_people
 from pixelpal.memory.place_views import list_episodes, list_places, place_coverage
 from pixelpal.memory.places_fuse import PlaceScoringConfig
@@ -117,6 +118,7 @@ def _consolidate_params(settings: Settings) -> ConsolidateParams:
         assign=AssignParams.from_settings(settings),
         merge_dist=1.0 - settings.faces_merge_cosine_min,
         segment=SegmenterConfig.from_settings(settings),
+        home=HomeConfig(home_tz=settings.home_tz),
     )
 
 
