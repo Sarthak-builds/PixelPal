@@ -59,7 +59,7 @@ Tests: 1. test_bcubed_f1_is_one_for_perfect_clustering
 Build: `eval/metrics/faces.py`.
 
 ## Interfaces
-`assign_new_faces(face_ids, *, max_dist, min_faces=3, margin_min=0.05)`; `apply_correction(op, **args) -> correction_id` (ops include `confirm_self`); `replay_corrections(since=0)`.
+`assign_new_faces(writer, face_ids, params, *, now)` (`AssignParams.from_settings`; start values in config); `apply_correction(op, **args) -> correction_id` (ops include `confirm_self`); `replay_corrections(since=0)`.
 
 ## Security notes
 Face crops stay local and are deleted by hard forget. The MVP has no egress channel (ADR 0015). Real faces never enter tests or the repo.
@@ -67,7 +67,7 @@ Face crops stay local and are deleted by hard forget. The MVP has no egress chan
 ## Eval impact
 First faces gate numbers for the evaluation report.
 
-Built notes (2026-12-13): `face_assignments` has no foreign key to `faces` (the stage re-inserts faces). A merge answered `no` only closes the review item (no correction op). Not measured: merge rate on the owner's real faces, S3 threshold (0.363 is a start value), a real-model face run beyond one public image. Known limit: `not_this_person` follows merges but not a model person rebuilt under a new id after a re-cluster.
+Built notes (2026-12-13): `face_assignments` has no foreign key to `faces` (the stage re-inserts faces). A merge answered `no` only closes the review item (no correction op). Not measured: merge rate on the owner's real faces, S3 threshold (0.363 is a start value), a real-model face run beyond one public image. Measured on synthetic vectors (`docs/eval-reports/phase-03-faces.md`): precision 1.0, merge rate 0, but recall 0.38 to 0.45 (about 56 persons for 10 identities), because the KNN looks at 10 neighbours; merge proposals must repair this. Known limit: `not_this_person` follows merges but not a model person rebuilt under a new id after a re-cluster.
 
 ## Done
 - [ ] Criteria pass, CI green
