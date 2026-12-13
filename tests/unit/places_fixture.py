@@ -9,11 +9,26 @@ from pixelpal.perception.geo import GeoPoint
 from pixelpal.perception.places import LocalityRecord, PoiRecord, ReferenceData
 
 POIS = [
-    PoiRecord(id=1, name="Fake Hotel", category="hotel", lat=0.50200, lon=0.50000),
-    PoiRecord(id=2, name="Fake Gym", category="gym", lat=0.50000, lon=0.50099),
-    PoiRecord(id=3, name="Fake Cafe", category="cafe", lat=0.50000, lon=0.50000),
-    PoiRecord(id=4, name="Fake Park", category="park", lat=0.50000, lon=0.49950),
-    PoiRecord(id=5, name="Fake Diner", category="restaurant", lat=0.50000, lon=0.50078),
+    PoiRecord(
+        id=1, source_id="node/9001", name="Fake Hotel", category="hotel", lat=0.50200, lon=0.50000
+    ),
+    PoiRecord(
+        id=2, source_id="node/9002", name="Fake Gym", category="gym", lat=0.50000, lon=0.50099
+    ),
+    PoiRecord(
+        id=3, source_id="node/9003", name="Fake Cafe", category="cafe", lat=0.50000, lon=0.50000
+    ),
+    PoiRecord(
+        id=4, source_id="node/9004", name="Fake Park", category="park", lat=0.50000, lon=0.49950
+    ),
+    PoiRecord(
+        id=5,
+        source_id="node/9005",
+        name="Fake Diner",
+        category="restaurant",
+        lat=0.50000,
+        lon=0.50078,
+    ),
 ]
 LOCALITIES = [
     LocalityRecord(geoname_id=1003, name="Nowhereburg", lat=0.60000, lon=0.60000),

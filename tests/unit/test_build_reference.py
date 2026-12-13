@@ -43,3 +43,22 @@ def test_build_keeps_only_india_places_and_named_listed_pois(tmp_path: Path) -> 
         "Fake Hotel",
         "Fake Park",
     ]
+
+
+def test_poi_key_survives_reference_rebuild(tmp_path: Path) -> None:
+    first = tmp_path / "first.sqlite"
+    second = tmp_path / "second.sqlite"
+    lines = (FIXTURES / "osm_fake.jsonl").read_text(encoding="utf-8").splitlines()
+    reordered = tmp_path / "osm_reordered.jsonl"
+    reordered.write_text("\n".join(reversed(lines)) + "\n", encoding="utf-8")
+
+    build_reference(FIXTURES / "geonames_fake.tsv", FIXTURES / "osm_fake.jsonl", first)
+    build_reference(FIXTURES / "geonames_fake.tsv", reordered, second)
+
+    keys_first = {p.name: p.source_id for p in load_reference(first).pois}
+    keys_second = {p.name: p.source_id for p in load_reference(second).pois}
+    assert keys_first == keys_second
+    assert keys_first["Fake Cafe"] == "node/9003"
+    ids_first = {p.name: p.id for p in load_reference(first).pois}
+    ids_second = {p.name: p.id for p in load_reference(second).pois}
+    assert ids_first != ids_second  # the sequential id does renumber: it is no key
