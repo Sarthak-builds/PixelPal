@@ -71,3 +71,15 @@ class Settings(BaseSettings):
     faces_min_px: int = 40  # smaller faces are stored but not clustered
     faces_quality_full_px: int = 80  # at this size or more, size adds no penalty
     faces_quality_min: float = 0.5  # the assigner (task 3.2) clusters only at or above this
+
+    # Face assignment (ADR 0011; spec 03 grill). 0.363 is the OpenCV SFace reference: two faces
+    # match at cosine similarity >= 0.363. vec0 reports cosine distance = 1 - similarity, so the
+    # distance form is `faces_max_dist`. All values are start values.
+    faces_match_cosine_min: float = 0.363
+    faces_min_faces: int = 3  # core point size, and faces a person needs to become visible
+    faces_margin_min: float = 0.05  # below this best-minus-second score the item goes to review
+    faces_exemplars_max: int = 20
+
+    @property
+    def faces_max_dist(self) -> float:
+        return 1.0 - self.faces_match_cosine_min
