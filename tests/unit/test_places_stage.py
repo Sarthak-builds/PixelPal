@@ -19,6 +19,7 @@ from pixelpal.ingest.scanner import scan_folders
 from pixelpal.ingest.stages import ExifResult, ExifStage, PlaceStage
 from pixelpal.ingest.workers import StageReport, run_stage
 from pixelpal.memory.corrections import apply_correction_conn
+from pixelpal.memory.places_fuse import PlaceScoringConfig
 from pixelpal.perception.exif_time import resolve_time
 from pixelpal.perception.geo import GeoPoint
 from pixelpal.perception.geo_tags import GeoTags
@@ -155,6 +156,38 @@ def test_places_job_pending_again_when_exif_gps_changes(
 
 def _only_hash(conn: sqlcipher3.Connection) -> str:
     return str(conn.execute("select content_hash from photos").fetchone()[0])
+
+
+# About 55 m from the fake locality Fakeville and 166 m from the nearest POI: outside the radius.
+LOCALITY_ONLY_POINT = GeoPoint(lat=0.5035, lon=0.5)
+
+
+def test_locality_only_photo_stored_when_no_poi_in_range(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    add_photo(tmp_path, writer, LOCALITY_ONLY_POINT)
+
+    run_places(writer)
+
+    assert rows(db, "select poi_key, locality from photo_places") == [(None, "Fakeville")]
+    assert rows(db, "select count(*) from place_candidates") == [(0,)]
+    assert rows(db, "select count(*) from places") == [(0,)]
+
+
+def test_scoring_settings_override_choice(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    add_photo(tmp_path, writer, NEAR_CAFE)  # cafe score is about 0.61: a POI with defaults
+    settings = Settings(places_min_score=0.9)
+    stage = PlaceStage(
+        reference=fake_reference(),
+        settings=settings,
+        config=PlaceScoringConfig.from_settings(settings),
+    )
+
+    asyncio.run(run_stage(writer, stage, lambda: NOW))
+
+    assert rows(db, "select poi_key, locality from photo_places") == [(None, "Fakeville")]
 
 
 def test_user_place_beats_derived_place_when_stage_reruns(
