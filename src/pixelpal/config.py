@@ -29,3 +29,11 @@ class Settings(BaseSettings):
     embedder_dtype: str = "bf16"  # "bf16" or "fp32"; fp16 is refused (silent NaN)
     embedder_vision_budget: int = 280
     embedder_batch_size: int = 8
+
+    # Search (ADR 0014; architecture.md section 8). RRF weights are in the order
+    # (fts, img, txt); PP_SEARCH_RRF_WEIGHTS is a JSON list. Equal weights until an eval says else.
+    search_rrf_weights: list[float] = Field(default_factory=lambda: [1.0, 1.0, 1.0])
+    search_depth: int = 100  # items each retriever returns
+    search_limit: int = 20  # items the fused list returns
+    # At or below this many candidates, score vectors exactly with numpy instead of the vec0 index.
+    search_exact_threshold: int = 2000
