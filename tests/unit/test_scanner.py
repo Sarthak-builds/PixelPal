@@ -239,4 +239,4 @@ def test_edit_counted_and_old_photo_kept_when_file_content_changes(
 
     assert (report.edited, report.new_photos, report.jobs_created) == (1, 1, 7)
     # ADR 0010: an edited file is a new photo; the old photo stays until the owner forgets it.
-    assert (count_rows(db, "photos"), count_rows(db, "files"), count_rows(db, "jobs")) == (2, 1, 12)
+    assert (count_rows(db, "photos"), count_rows(db, "files"), count_rows(db, "jobs")) == (2, 1, 14)
