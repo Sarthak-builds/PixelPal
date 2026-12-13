@@ -19,7 +19,7 @@ import sqlcipher3
 
 from pixelpal.db.sql import load_sql
 from pixelpal.db.writer import Writer
-from pixelpal.ingest.jobs import PLACES_MODEL_ID, STAGE_PLACES, requeue
+from pixelpal.jobs_common import PLACES_MODEL_ID, STAGE_PLACES, requeue
 from pixelpal.memory.faces_assign import (
     DEFAULT_MAX_EXEMPLARS,
     AssignParams,
