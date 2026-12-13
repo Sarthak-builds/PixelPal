@@ -1,9 +1,10 @@
 """The consolidation pass for people (ADR 0011; architecture.md section 7.5).
 
 Order: assign deferred and new faces, refresh exemplars, re-segment episodes (they read the new
-assignments), propose merges, queue low-margin faces, propose "self". Every step is idempotent:
-a second run on the same data adds nothing. The pass
-never merges persons and never confirms "self": it only writes `review_items` for the owner.
+assignments), rebuild place rows (they read the episodes), propose merges, queue low-margin
+faces, propose "self". Every step is idempotent: a second run on the same data adds nothing.
+The pass never merges persons and never confirms "self": it only writes `review_items`
+for the owner.
 """
 
 import json
@@ -20,6 +21,7 @@ from pixelpal.db.writer import Writer
 from pixelpal.memory.episodes import SegmenterConfig
 from pixelpal.memory.episodes_persist import resegment
 from pixelpal.memory.faces_assign import AssignParams, FaceId, assign_faces
+from pixelpal.memory.places_rows import rebuild_places
 from pixelpal.times import utc_text
 
 Vector = NDArray[np.float32]
@@ -40,6 +42,7 @@ class ConsolidateReport:
     low_margin_queued: int = 0
     self_proposed: int = 0
     episodes: int = 0
+    places: int = 0
 
 
 def farthest_point_indexes(vectors: list[Vector], limit: int) -> list[int]:
@@ -160,6 +163,7 @@ def consolidate_connection(
     results = assign_faces(conn, _deferred_faces(conn), params.assign, now=now)
     refresh_exemplars(conn, params, now)
     episodes = resegment(conn, params.segment, now)
+    places = rebuild_places(conn, now)  # reads the new episodes
     return ConsolidateReport(
         assigned=sum(r.outcome in ("joined", "created") for r in results),
         deferred=sum(r.outcome == "deferred" for r in results),
@@ -167,6 +171,7 @@ def consolidate_connection(
         low_margin_queued=queue_low_margin(conn, now),
         self_proposed=propose_self(conn, now),
         episodes=episodes,
+        places=places,
     )
 
 
