@@ -12,7 +12,7 @@ status: phases 00 to 04 closed on the code side. Owner runs open: real faces (S3
 2. **Owner, S3 (SFace threshold):** the tool is built (`spikes/s3_*.py`, 10 tests pass on synthetic data). Run the 3 steps in `spikes/s3_results.md`: extract, label about 200 faces into folders, sweep. Paste the `S3` lines back. Real faces stay on the owner's machine; the agent never reads them.
 3. **Owner, S5:** review the 24 expected answers in `spikes/test_s5_dates.py` (they are the agent's defaults for product decisions such as "last week = Monday to Sunday").
 4. **Owner, task 0.7:** finalise the ADRs from the drafts at the end of `spikes/s1_results.md` to `s6_results.md`. Main points: S4 adds Hindi (a Devanagari model is needed) and is weak evidence on engine order, so ADR 0009's order stays until a real-card test; S6 prefers `pywebview` only because it can show our HTML (new dependency); S5 keeps own-rules-first and needs `languages=["en","hi"]`; S2 limits the vision budget to 280.
-5. Phase 05 grill done (2026-12-13): spec `context/feature-specs/05-places-episodes.md` and ADR 0018 written. Code starts after phase 04 merges. **Owner:** approve `scipy` (runtime) before ticket 5.2; download GeoNames and OSM dumps for the reference file. Later grill: phase 11 (Android).
+5. Phase 05 grill done (2026-12-13): spec `context/feature-specs/05-places-episodes.md` and ADR 0018 written. Phase 04 is merged, so code can start. Start with ticket 5.1 (GPS and camera extraction; no new dependency). **Owner:** approve `scipy` (runtime) before ticket 5.2; download GeoNames and OSM dumps for the reference file. Later grill: phase 11 (Android).
 6. `/teach` workspace is in `docs/learning/`. Lesson 1 waits for the owner. Teach the memory layer before phases 03 to 06.
 7. Phase 01: 10 tickets are published in `context/feature-specs/01-foundations.md` (owner approved the breakdown on 2026-12-13). Start with 1.1 (repo, config, CI): the agent plans it and waits for approval. Tickets 1.1 and 1.2 run interactively. Standing approval for the trial: after 1.2, tickets 1.3, 1.4, 1.9 may run as sub-agents via `/implement-spec`; sub-agents may commit on worktree branches and merge into `phase/01-foundations`. Pushes, PRs, and `main` need the owner's yes each time. Tickets 1.5 and 1.10 are the owner's (`You-test`).
 
@@ -36,7 +36,7 @@ status: phases 00 to 04 closed on the code side. Owner runs open: real faces (S3
 | 02 | Search | done (PR #13); real-model runs open |
 | 03 | People and corrections | done (PR #14); real-face runs open |
 | 04 | Documents and sensitive tier | done (PR #15); real-card runs open |
-| 05 | Places and episodes | spec and ADR 0018 written; code after phase 04 |
+| 05 | Places and episodes | spec and ADR 0018 written; ticket 5.1 next |
 | 06 | Facts, provenance, consolidation, deletion | not started |
 | 07 | Query pipeline | not started |
 | 08 | Interfaces | not started |

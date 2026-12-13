@@ -1,5 +1,5 @@
 # 05 — Places and episodes
-- status: not started (starts after phase 04 is merged)
+- status: not started (phase 04 is merged; ticket 5.1 is next)
 - branch: phase/05-places-episodes
 - arch: architecture.md §6 (places), §7.2 (episodes), §7.3 (entities), §7.8 (corrections), §8 (stages)
 - adr: 0006 (reference data), 0008 (time), 0011 (episodes), 0013 (corrections), 0015 (no egress), 0016 (eval), 0018 (places, home, trips)
