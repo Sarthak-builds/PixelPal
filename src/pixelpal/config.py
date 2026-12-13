@@ -102,6 +102,9 @@ class Settings(BaseSettings):
     docs_w_keyword_extra: float = 0.1
     docs_w_keyword_max: float = 0.4
     docs_w_image: float = 0.2
+    # A photo with a document detection is sensitive: its 256 px thumbnail is blurred with this
+    # Gaussian radius (pixels). Start value, not measured.
+    thumb_blur_radius: float = 12.0
 
     # PIN (ADR 0015). All numbers are start values. After `pin_max_tries` wrong tries the PIN is
     # locked for `pin_lock_minutes`; each next lock lasts `pin_lock_growth` times longer.
