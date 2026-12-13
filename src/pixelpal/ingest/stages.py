@@ -21,6 +21,7 @@ from pixelpal.ingest.jobs import (
     STAGE_THUMB,
     THUMB_MODEL_ID,
     enqueue,
+    requeue,
 )
 from pixelpal.ingest.workers import SourceFile
 from pixelpal.perception.embedder import Embedder
@@ -103,8 +104,20 @@ class OcrStage:
     ) -> None:
         if result is None:
             return
-        # The text exists now, so its vector can be made. Same transaction as the text.
-        enqueue(conn, content_hash, STAGE_EMBED_TXT, EMBED_MODEL_ID, self.now())
+        # The text is new or changed, so its vector is made or rebuilt. Same transaction as the
+        # text. Unchanged text keeps its vector: no job, so a re-run of OCR costs no embedding.
+        old = conn.execute(load_sql("internal/select_photo_text.sql"), (content_hash,)).fetchone()
+        if old is None or old[0] != result.text:
+            requeue(conn, content_hash, STAGE_EMBED_TXT, EMBED_MODEL_ID, self.now())
+        else:
+            enqueue(conn, content_hash, STAGE_EMBED_TXT, EMBED_MODEL_ID, self.now())
+        stamp = utc_text(self.now())
+        conn.execute(load_sql("internal/delete_id_detections.sql"), (content_hash,))
+        for d in result.detections:
+            conn.execute(
+                load_sql("internal/insert_id_detection.sql"),
+                (content_hash, d.kind, d.masked, d.hmac_hex, stamp),
+            )
         conn.execute(
             load_sql("internal/upsert_photo_text.sql"),
             (
@@ -113,7 +126,7 @@ class OcrStage:
                 self.engine.languages,
                 self.engine.name,
                 self.model_id,
-                utc_text(self.now()),
+                stamp,
             ),
         )
 

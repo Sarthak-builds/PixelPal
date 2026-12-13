@@ -33,6 +33,15 @@ def enqueue(
     return cursor.rowcount == 1
 
 
+def requeue(
+    conn: sqlcipher3.Connection, content_hash: str, stage: str, model_id: str, now: datetime
+) -> None:
+    """Make the job pending again, whatever its status: its input changed, the result is stale."""
+    conn.execute(
+        load_sql("internal/requeue_job.sql"), (content_hash, stage, model_id, utc_text(now))
+    )
+
+
 def count_pending(conn: sqlcipher3.Connection, stage: str, model_id: str) -> int:
     row = conn.execute(load_sql("internal/count_pending_jobs.sql"), (stage, model_id)).fetchone()
     return int(row[0])

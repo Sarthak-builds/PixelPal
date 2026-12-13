@@ -48,6 +48,8 @@ _AADHAAR_RE = re.compile(
     r"(?![0-9])"
 )
 _LONG_RUN_RE = re.compile(r"[0-9]{13,}")  # too long for a plain number; windows are checked
+# Digits joined by single spaces or dashes. A valid number may sit anywhere inside such a run.
+_SPACED_RUN_RE = re.compile(r"(?<![0-9])[0-9](?:[ -]?[0-9])+(?![0-9])")
 _AADHAAR_LEN = 12
 _PAN_RE = re.compile(rf"(?<![0-9])[A-Z]{{5}}[{_DIGIT_LIKE}]{{4}}[A-Z](?![0-9])")
 
@@ -77,7 +79,7 @@ def verhoeff_valid(digits: str) -> bool:
 
 
 def find_candidates(text: str) -> list[IdCandidate]:
-    found = _find_aadhaar(text) + _find_long_runs(text) + _find_pan(text)
+    found = _find_aadhaar(text) + _find_long_runs(text) + _find_spaced_runs(text) + _find_pan(text)
     return _drop_overlaps(sorted(found, key=lambda c: (c.start, -c.end)))
 
 
@@ -117,6 +119,29 @@ def _find_long_runs(text: str) -> list[IdCandidate]:
                 out.append(
                     IdCandidate("aadhaar", m.start() + i, m.start() + i + _AADHAAR_LEN, window)
                 )
+                i += _AADHAAR_LEN
+            else:
+                i += 1
+    return out
+
+
+def _find_spaced_runs(text: str) -> list[IdCandidate]:
+    """A valid 12-digit window inside a longer run split by single spaces or dashes.
+
+    The window may start at any digit and use any grouping. Same left-to-right rule as long runs.
+    """
+    out: list[IdCandidate] = []
+    for m in _SPACED_RUN_RE.finditer(text):
+        positions = [m.start() + i for i, ch in enumerate(m.group()) if ch.isdigit()]
+        if len(positions) < _AADHAAR_LEN or len(positions) == len(m.group()):
+            continue  # too short, or no separator: the long-run finder covers it
+        digits = "".join(text[p] for p in positions)
+        i = 0
+        while i + _AADHAAR_LEN <= len(digits):
+            window = digits[i : i + _AADHAAR_LEN]
+            if verhoeff_valid(window):
+                end = positions[i + _AADHAAR_LEN - 1] + 1
+                out.append(IdCandidate("aadhaar", positions[i], end, window))
                 i += _AADHAAR_LEN
             else:
                 i += 1

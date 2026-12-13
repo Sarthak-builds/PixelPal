@@ -23,6 +23,7 @@ class Detection(BaseModel):
     start: int  # span in the ORIGINAL text
     end: int
     hmac_hex: str
+    masked: str  # the masked form that replaces the number in the text
 
 
 class MaskedText(BaseModel):
@@ -50,7 +51,7 @@ def mask_ids(text: str, *, hmac_key: bytes) -> MaskedText:
 def _detect(c: IdCandidate, key: bytes) -> Detection:
     # The kind is part of the message, so an Aadhaar and a PAN never share a tag.
     digest = hmac.new(key, f"{c.kind}:{c.value}".encode(), hashlib.sha256).hexdigest()
-    return Detection(kind=c.kind, start=c.start, end=c.end, hmac_hex=digest)
+    return Detection(kind=c.kind, start=c.start, end=c.end, hmac_hex=digest, masked=_mask(c))
 
 
 def _mask(c: IdCandidate) -> str:

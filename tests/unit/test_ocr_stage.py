@@ -156,6 +156,39 @@ def test_no_unmasked_valid_number_in_database_when_cards_are_indexed(
     assert find_valid_numbers(db, writer) == []
 
 
+def test_id_detection_stored_without_raw_number(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    number = make_valid_aadhaar("23456789012")
+    image = make_jpeg(taken="2026:11:14 18:30:05")
+    lines = ["SPECIMEN", f"UID {spaced(number)}", "ABCDE1234F"]
+    add_photos(tmp_path, writer, {"card.jpg": image})
+
+    run_ocr(writer, FakeOcrEngine({image: lines}))
+
+    stored = rows(db, "select kind, masked_number, number_hmac from id_detections order by kind")
+    assert [(kind, masked) for kind, masked, _ in stored] == [
+        ("aadhaar", f"XXXX XXXX {number[-4:]}"),
+        ("pan", "XXXXXX234F"),
+    ]
+    assert all(re.fullmatch(r"[0-9a-f]{64}", str(tag)) for *_, tag in stored)
+    assert find_valid_numbers(db, writer) == []  # all tables, shadow tables and the -wal file
+
+
+def test_id_detections_replaced_when_stage_runs_again_for_same_photo(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    number = make_valid_aadhaar("23456789012")
+    image = make_jpeg(taken="2026:11:14 18:30:05")
+    add_photos(tmp_path, writer, {"card.jpg": image})
+    run_ocr(writer, FakeOcrEngine({image: ["SPECIMEN", f"UID {spaced(number)}", "x"]}))
+    writer.submit(lambda c: c.execute("update jobs set status = 'pending'")).result()
+
+    run_ocr(writer, FakeOcrEngine({image: ["train", "ticket", "delhi"]}))
+
+    assert rows(db, "select count(*) from id_detections") == [(0,)]
+
+
 def find_valid_numbers(db: tuple[Path, str], writer: Writer) -> list[str]:
     """Where a valid 12-digit window was found. Names the place, never the number."""
     writer.submit(lambda c: c.execute("pragma wal_checkpoint(passive)")).result()

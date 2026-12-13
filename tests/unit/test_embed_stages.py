@@ -138,3 +138,39 @@ def test_embed_txt_job_not_queued_when_ocr_found_no_text(
     run(writer, OcrStage(engine=engine, hmac_key=HMAC_KEY, min_boxes=3, now=lambda: NOW))
 
     assert rows(db, "select count(*) from jobs where stage = 'embed_txt'") == [(0,)]
+
+
+def test_text_vector_rebuilt_when_text_changes(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    image = make_jpeg(taken="2026:11:14 18:30:05", offset="+05:30")
+    add_photo(tmp_path, writer, image)
+    run(writer, ExifStage(home_tz="Asia/Kolkata"))
+    first = OcrStage(
+        engine=FakeOcrEngine({image: ["goa", "beach", "chai"]}),
+        hmac_key=HMAC_KEY,
+        min_boxes=3,
+        now=lambda: NOW,
+    )
+    run(writer, first)
+    run(writer, EmbedTxtStage(embedder=EMBEDDER))
+    writer.submit(
+        lambda c: c.execute("update jobs set status = 'pending' where stage = 'ocr'")
+    ).result()
+    second = OcrStage(
+        engine=FakeOcrEngine({image: ["train", "ticket", "delhi"]}),
+        hmac_key=HMAC_KEY,
+        min_boxes=3,
+        now=lambda: NOW,
+    )
+    run(writer, second)
+
+    report = run(writer, EmbedTxtStage(embedder=EMBEDDER))
+
+    assert report.done == 1
+    stored = rows(db, "select embedding from vec_txt_eg2_768")
+    assert len(stored) == 1  # the old vector is gone
+    vector = stored[0][0]
+    assert isinstance(vector, bytes)
+    expected = EMBEDDER.embed_documents(["train ticket delhi"])[0]
+    assert np.allclose(np.frombuffer(vector, dtype=np.float32), expected)
