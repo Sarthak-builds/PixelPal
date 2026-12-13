@@ -1,6 +1,6 @@
 # Phase 03 face clustering baseline (synthetic faces)
 
-- git sha: d600a13
+- git sha: bce4add
 - seed: 1, photos: 300, identities: 10
 - data: injected unit vectors (`eval/generator/faces.py`), 128 dimensions. No images, no models.
 - method: `assign_faces` twice on an in-memory migrated DB, Settings defaults. BCubed, merge rate
