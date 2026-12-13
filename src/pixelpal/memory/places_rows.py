@@ -136,5 +136,5 @@ def rebuild_places(conn: sqlcipher3.Connection, now: str) -> int:
             kept.add(place_id)
             _link(conn, key, place_id, localities[key])
     dropped = _drop_stale(conn, derived, kept)
-    log.info("places rebuilt", extra={"places": len(kept), "dropped": dropped})
+    log.debug("places rebuilt", extra={"places": len(kept), "dropped": dropped})
     return len(kept)
