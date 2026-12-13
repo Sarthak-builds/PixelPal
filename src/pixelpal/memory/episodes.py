@@ -11,9 +11,9 @@ from datetime import datetime, timedelta
 from pydantic import BaseModel, ConfigDict
 
 from pixelpal.perception.exif_time import TimeSource
+from pixelpal.perception.geo import GeoPoint, haversine_m
 
 _CAMERA_SOURCES: frozenset[TimeSource] = frozenset({"exif_offset", "exif_gps", "exif_home_tz"})
-_EARTH_RADIUS_M = 6_371_000.0
 
 
 class SegmentPhoto(BaseModel):
@@ -55,13 +55,7 @@ _Segment = list[SegmentPhoto]
 
 
 def _haversine_m(a: tuple[float, float], b: tuple[float, float]) -> float:
-    # ticket 5.2 adds perception/geo.py; the merge can swap this one for it.
-    lat1, lon1, lat2, lon2 = map(math.radians, (*a, *b))
-    h = (
-        math.sin((lat2 - lat1) / 2) ** 2
-        + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
-    )
-    return 2 * _EARTH_RADIUS_M * math.asin(math.sqrt(h))
+    return haversine_m(GeoPoint(lat=a[0], lon=a[1]), GeoPoint(lat=b[0], lon=b[1]))
 
 
 def _point(photo: SegmentPhoto) -> tuple[float, float] | None:
