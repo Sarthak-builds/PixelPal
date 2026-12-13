@@ -11,4 +11,6 @@ status: accepted
 
 **Known limits.** A valid number split by spaces inside a longer spaced run is not masked (not measured on real cards). Rotated text loses accuracy because boxes are cropped axis-aligned. Hindi OCR with a real Devanagari model is not measured.
 
+**Legal reading (phase 04 grill, 2026-12-13).** The UIDAI Aadhaar Data Vault FAQ v10 (03.11.2025) sets its storage rules for requesting entities (Q12, Q24), and Circular 8 of 2025 is reported to limit them to those entities (secondary source; the circular was not read). A person who keeps their own photos is not named. Q23 forbids a plain hash as a reference key and does not mention a keyed HMAC. Personal use keeps this ADR. If PixelPal is ever given to other people, ask UIDAI or a lawyer first. This is not legal advice.
+
 **Tests.** A DB-wide sweep (all tables, shadow tables, and the `-wal` file) must find zero valid 12-digit strings after indexing fake SPECIMEN cards.
