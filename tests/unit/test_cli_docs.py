@@ -9,7 +9,7 @@ import typer
 from conftest import FakeKeyStore, make_jpeg, make_valid_aadhaar
 from typer.testing import CliRunner
 
-from pixelpal.cli import make_app
+from pixelpal.cli import UnsupportedPlatformError, _default_opener, make_app
 from pixelpal.config import Settings
 from pixelpal.db.connection import open_encrypted
 from pixelpal.db.writer import Writer
@@ -268,3 +268,12 @@ def test_db_holds_no_raw_number_after_doc_commands(cli: Cli) -> None:
     finally:
         conn.close()
     assert NUMBER.encode() not in cli.path.read_bytes()
+
+
+def test_default_opener_refuses_when_platform_is_not_windows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr("sys.platform", "linux")
+
+    with pytest.raises(UnsupportedPlatformError, match="Windows"):
+        _default_opener(tmp_path / "x.jpg")

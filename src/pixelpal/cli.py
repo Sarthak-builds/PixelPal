@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -474,8 +475,14 @@ def _register_pin(
         typer.echo("PIN saved.")
 
 
+class UnsupportedPlatformError(OSError):
+    """The action needs a platform feature this OS does not have."""
+
+
 def _default_opener(path: Path) -> None:
-    os.startfile(path)  # Windows: opens the file with its default app
+    if sys.platform != "win32":  # `os.startfile` exists on Windows only
+        raise UnsupportedPlatformError("opening the original is supported on Windows only.")
+    os.startfile(path)  # opens the file with its default app
 
 
 def _register_docs(
@@ -527,6 +534,8 @@ def _register_docs(
             _refuse("the original file is not present on disk.", "Reveal failed")
         try:
             opener(outcome.path)
+        except UnsupportedPlatformError as error:
+            _refuse(str(error), "Reveal failed")
         except OSError:  # the message may hold the path: do not print it
             _refuse("the file could not be opened.", "Reveal failed")
         typer.echo(f"Opened the original of document {document}.")
