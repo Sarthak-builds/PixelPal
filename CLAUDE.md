@@ -35,7 +35,7 @@ Python 3.12 with uv. SQLite with SQLCipher, sqlite-vec, FTS5. EmbeddingGemma 2, 
 setup:            uv sync
 run stack:        (none; one process)
 run API/UI:       uv run pp serve            # http://127.0.0.1:8000
-run worker:       uv run pp scan && uv run pp index   # index runs exif, thumb, embed_img, faces, ocr, embed_txt; stops when no job is pending
+run worker:       uv run pp scan && uv run pp index   # index runs exif, thumb, embed_img, faces, ocr, docs, embed_txt; stops when no job is pending
 ask:              uv run pp ask "<query>" [--year N] [--limit N]   # photo ids, score, provenance
 people:           uv run pp people [--all]   # persons: id, name, face count, self, aliases (counts only)
 review:           uv run pp review [--limit N]   # answer open review items; no answer, no change

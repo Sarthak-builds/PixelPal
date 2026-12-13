@@ -189,3 +189,19 @@ def test_number_masked_for_any_grouping_inside_a_spaced_run(
     ]
     assert result.detections
     assert leftover == []
+
+
+def test_passport_number_masked_when_pattern_matches() -> None:
+    result = mask_ids("Passport No M1234567 Place", hmac_key=b"k")
+
+    assert [d.kind for d in result.detections] == ["passport"]
+    assert "M1234567" not in result.text
+    assert "XXXX4567" in result.text
+
+
+def test_driving_licence_number_masked_when_pattern_matches_with_separators() -> None:
+    result = mask_ids("DL No KA01 20110012345 valid", hmac_key=b"k")
+
+    assert [d.kind for d in result.detections] == ["driving_licence"]
+    assert "20110012345" not in result.text
+    assert result.text.endswith("2345 valid")

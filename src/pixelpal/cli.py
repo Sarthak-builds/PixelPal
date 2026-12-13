@@ -6,19 +6,22 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated, NoReturn
 
+import sqlcipher3
 import typer
 
 from pixelpal.config import Settings
 from pixelpal.db.backup import backup_database
 from pixelpal.db.connection import InvalidKeyError, WrongKeyError, open_encrypted
 from pixelpal.db.init import AlreadyInitialisedError, init_database
-from pixelpal.db.sql import SQL_DIR
+from pixelpal.db.sql import SQL_DIR, load_sql
 from pixelpal.db.writer import Writer
 from pixelpal.doctor import DiskFree, exit_code, format_report, run_doctor
 from pixelpal.ingest.jobs import (
+    DOCS_MODEL_ID,
     EMBED_MODEL_ID,
     FACES_MODEL_ID,
     OCR_MODEL_ID,
+    STAGE_DOCS,
     STAGE_EMBED_IMG,
     STAGE_EMBED_TXT,
     STAGE_FACES,
@@ -27,6 +30,7 @@ from pixelpal.ingest.jobs import (
 )
 from pixelpal.ingest.scanner import scan_folders
 from pixelpal.ingest.stages import (
+    DocStage,
     EmbedImgStage,
     EmbedTxtStage,
     ExifStage,
@@ -48,6 +52,7 @@ from pixelpal.memory.review import answer_item, card, open_items
 from pixelpal.memory.service import search_photos
 from pixelpal.perception.embedder import Embedder, SentenceEmbedder
 from pixelpal.perception.faces import FaceEngine, FaceParams, OpenCvFaceEngine
+from pixelpal.perception.id_docs import DocParams
 from pixelpal.perception.ocr import OcrEngine, RapidOcrEngine
 from pixelpal.query.find_photos import SearchFilters
 from pixelpal.security.keys import (
@@ -148,16 +153,27 @@ async def _run_if_pending[R](
     model_id: str,
     make_stage: Callable[[], Stage[R]],
     now: Callable[[], datetime],
+    count_sql: str | None = None,
 ) -> StageReport:
-    """Run a stage only when it has pending jobs, so its model is built only then."""
-    count = await asyncio.wrap_future(writer.submit(lambda c: count_pending(c, name, model_id)))
+    """Run a stage only when it has pending jobs, so its model is built only then.
+
+    `count_sql` is a count query with (stage, model_id) parameters. It replaces the plain pending
+    count for a stage whose jobs may wait for input.
+    """
+
+    def count_jobs(conn: sqlcipher3.Connection) -> int:
+        if count_sql is None:
+            return count_pending(conn, name, model_id)
+        return int(conn.execute(load_sql(count_sql), (name, model_id)).fetchone()[0])
+
+    count = await asyncio.wrap_future(writer.submit(count_jobs))
     if count == 0:
         return StageReport()
     return await run_stage(writer, make_stage(), now)
 
 
 async def _run_all_stages(writer: Writer, settings: Settings, factories: Factories) -> StageReport:
-    """Stage order: exif, thumb, embed_img, faces, ocr, embed_txt. One model at a time."""
+    """Stage order: exif, thumb, embed_img, faces, ocr, docs, embed_txt. One model at a time."""
     now = lambda: datetime.now(UTC)  # noqa: E731 - one clock for all stages
 
     def embed_img() -> EmbedImgStage:
@@ -173,6 +189,14 @@ async def _run_all_stages(writer: Writer, settings: Settings, factories: Factori
         engine = _build(factories.ocr_engine, "ocr")
         return OcrStage(engine=engine, hmac_key=hmac_key, min_boxes=settings.ocr_min_boxes, now=now)
 
+    def docs() -> DocStage:
+        return DocStage(
+            embedder=_build(factories.text_embedder, "embed"),
+            prompt=settings.docs_prototype_prompt,
+            params=DocParams.from_settings(settings),
+            now=now,
+        )
+
     def embed_txt() -> EmbedTxtStage:
         return EmbedTxtStage(embedder=_build(factories.text_embedder, "embed"))
 
@@ -182,6 +206,10 @@ async def _run_all_stages(writer: Writer, settings: Settings, factories: Factori
         await _run_if_pending(writer, STAGE_EMBED_IMG, EMBED_MODEL_ID, embed_img, now),
         await _run_if_pending(writer, STAGE_FACES, FACES_MODEL_ID, faces, now),
         await _run_if_pending(writer, STAGE_OCR, OCR_MODEL_ID, ocr, now),
+        # Only jobs whose photo has text: a `docs` job without text waits and needs no model.
+        await _run_if_pending(
+            writer, STAGE_DOCS, DOCS_MODEL_ID, docs, now, "internal/count_ready_doc_jobs.sql"
+        ),
         await _run_if_pending(writer, STAGE_EMBED_TXT, EMBED_MODEL_ID, embed_txt, now),
     ]
     return StageReport(

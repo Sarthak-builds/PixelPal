@@ -34,7 +34,7 @@ def test_scan_prints_counts_without_paths_when_run(
     result = runner.invoke(app, ["scan"])
 
     assert result.exit_code == 0
-    assert "1 new photos, 5 jobs added" in result.output
+    assert "1 new photos, 6 jobs added" in result.output
     assert "0 unreadable" in result.output
     assert "0 edited" in result.output
     for private in ("secret beach", "private holiday", str(tmp_path)):

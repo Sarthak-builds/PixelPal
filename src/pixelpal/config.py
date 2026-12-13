@@ -87,6 +87,22 @@ class Settings(BaseSettings):
     def faces_max_dist(self) -> float:
         return 1.0 - self.faces_match_cosine_min
 
+    # Document detection (ADR 0017; spec 04). All values are start values, not measured. A type
+    # scores: number (strong = Aadhaar with checksum, PAN; weak = passport or licence pattern)
+    # + keywords (first hit, then each extra hit, up to a cap) + image (cosine to the prototype
+    # text, only on top of other evidence). At `docs_conf_min` or more the photo gets that type;
+    # at `docs_other_min` or more it is `other`; below that it is not a document.
+    docs_prototype_prompt: str = "a photo of an identity card"
+    docs_image_sim_min: float = 0.25
+    docs_conf_min: float = 0.6
+    docs_other_min: float = 0.4
+    docs_w_number_strong: float = 0.6
+    docs_w_number_weak: float = 0.3
+    docs_w_keyword_first: float = 0.3
+    docs_w_keyword_extra: float = 0.1
+    docs_w_keyword_max: float = 0.4
+    docs_w_image: float = 0.2
+
     # PIN (ADR 0015). All numbers are start values. After `pin_max_tries` wrong tries the PIN is
     # locked for `pin_lock_minutes`; each next lock lasts `pin_lock_growth` times longer.
     pin_min_length: int = 6
