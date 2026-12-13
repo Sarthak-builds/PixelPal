@@ -10,7 +10,6 @@ from datetime import datetime
 import sqlcipher3
 
 from pixelpal.db.sql import load_sql
-from pixelpal.ingest.jobs import STAGE_THUMB, THUMB_MODEL_ID, requeue
 from pixelpal.perception.thumbs import blur_thumbnail
 from pixelpal.times import utc_text
 
@@ -56,8 +55,11 @@ def blur_stored_thumbnail(
     )
 
 
-def restore_sharp_thumbnail(conn: sqlcipher3.Connection, content_hash: str, now: datetime) -> None:
-    """The photo is no longer a document: queue the thumb job so the sharp thumbnail returns."""
+def restore_sharp_thumbnail(conn: sqlcipher3.Connection, content_hash: str) -> bool:
+    """Is the stored thumbnail a blurred one of a photo that is no longer a document?
+
+    True means the caller must queue the thumb job so the sharp thumbnail returns. This module
+    stays below `ingest/`: it does not queue jobs itself.
+    """
     row = conn.execute(load_sql("internal/select_thumbnail.sql"), (content_hash,)).fetchone()
-    if row is not None and row[1]:
-        requeue(conn, content_hash, STAGE_THUMB, THUMB_MODEL_ID, now)
+    return row is not None and bool(row[1])

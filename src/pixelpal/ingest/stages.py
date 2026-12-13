@@ -270,14 +270,14 @@ class _DocInput:
 class DocStage:
     """Is this photo an ID document? Which one? (spec 04; `classify_document`).
 
-    It reads the stored masked text (`needs_text`: with no text or no image
-    vector the job waits, unchanged), the stored `id_detections`, and the stored image vector. `compute` only embeds the prototype
-    prompt (CPU, once per stage object). `save` classifies and writes `doc_detections` and, when
-    the document has a number, links the photo to its `documents` entity. A document photo gets
-    its stored thumbnail swapped for the blurred one; a photo that stops being one gets its
-    thumb job requeued so the sharp thumbnail returns. A photo with no document
-    signal gets no row: a re-run that finds no signal removes the old row and link. Same input,
-    same output (idempotent).
+    It reads the stored masked text (`needs_text`: with no text or no image vector the job
+    waits, unchanged), the stored `id_detections`, and the stored image vector. `compute` only
+    embeds the prototype prompt (CPU, once per stage object). `save` classifies and writes
+    `doc_detections` and, when the document has a number, links the photo to its `documents`
+    entity. A document photo gets its stored thumbnail swapped for the blurred one; a photo that
+    stops being one gets its thumb job requeued so the sharp thumbnail returns. A photo with no
+    document signal gets no row: a re-run that finds no signal removes the old row and link. Same
+    input, same output (idempotent).
     """
 
     embedder: Embedder
@@ -304,7 +304,8 @@ class DocStage:
         unlink_photo(conn, content_hash)
         if found.doc_type == "none":
             conn.execute(load_sql("internal/delete_doc_detection.sql"), (content_hash,))
-            restore_sharp_thumbnail(conn, content_hash, self.now())  # no longer sensitive
+            if restore_sharp_thumbnail(conn, content_hash):  # no longer sensitive
+                requeue(conn, content_hash, STAGE_THUMB, THUMB_MODEL_ID, self.now())
             return
         stamp = utc_text(self.now())
         conn.execute(

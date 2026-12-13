@@ -21,6 +21,7 @@ from pixelpal.ingest.jobs import DOCS_MODEL_ID, STAGE_DOCS, STAGE_THUMB, THUMB_M
 from pixelpal.ingest.scanner import scan_folders
 from pixelpal.ingest.stages import DocStage, EmbedImgStage, OcrStage, ThumbStage
 from pixelpal.ingest.workers import run_stage
+from pixelpal.memory.sensitive import restore_sharp_thumbnail
 from pixelpal.perception.embedder import FakeEmbedder
 from pixelpal.perception.id_docs import DocParams
 from pixelpal.perception.ocr import FakeOcrEngine
@@ -174,3 +175,20 @@ def test_sharp_thumbnail_returns_when_detection_is_removed(
     jpeg, blurred = thumb_of(db, CARD)
     assert blurred == 0
     assert jpeg == make_thumbnail(CARD)
+
+
+def test_restore_reports_true_when_stored_thumbnail_is_blurred(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    index(tmp_path, writer, {CARD: CARD_LINES, BEACH: ["sea"]})
+    card_hash, beach_hash = hashlib.sha256(CARD).hexdigest(), hashlib.sha256(BEACH).hexdigest()
+
+    results = writer.submit(
+        lambda c: (
+            restore_sharp_thumbnail(c, card_hash),
+            restore_sharp_thumbnail(c, beach_hash),
+            restore_sharp_thumbnail(c, "0" * 64),
+        )
+    ).result()
+
+    assert results == (True, False, False)  # blurred, sharp, no thumbnail
