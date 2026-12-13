@@ -7,7 +7,6 @@ Run: uv run python -m eval.places_episodes_eval --out docs/eval-reports/05-place
 """
 
 import argparse
-import subprocess
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -17,6 +16,7 @@ import sqlite_vec
 
 from eval.generator.gallery import Gallery, generate_gallery
 from eval.metrics.episodes import BoundaryScore, boundary_f1, place_top1
+from eval.runs import git_sha
 from pixelpal.config import Settings
 from pixelpal.db.migrate import migrate
 from pixelpal.db.sql import SQL_DIR
@@ -125,11 +125,6 @@ def run(seeds: tuple[int, ...] = SEEDS) -> list[SeedResult]:
     return results
 
 
-def _git_sha() -> str:
-    out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
-    return out.stdout.strip() or "unknown"
-
-
 def format_report(results: list[SeedResult], git_sha: str) -> str:
     lines = [
         "# Phase 05 places and episodes eval (synthetic gallery)",
@@ -173,7 +168,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
-    text = format_report(run(), _git_sha())
+    text = format_report(run(), git_sha())
     if args.out is None:
         print(text)  # noqa: T201 - a command-line tool, not src/
     else:

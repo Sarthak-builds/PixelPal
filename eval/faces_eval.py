@@ -7,7 +7,6 @@ Run: uv run python -m eval.faces_eval --out docs/eval-reports/phase-03-faces.md
 """
 
 import argparse
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,6 +15,7 @@ import sqlite_vec
 
 from eval.generator.faces import DEFAULT_NOISE, Face, generate_faces
 from eval.metrics.faces import BCubed, bcubed, merge_rate, split_rate
+from eval.runs import git_sha
 from pixelpal.config import Settings
 from pixelpal.db.migrate import migrate
 from pixelpal.db.sql import SQL_DIR
@@ -133,11 +133,6 @@ def format_report(rows: list[tuple[str, FacesResult]], git_sha: str) -> str:
 """
 
 
-def _git_sha() -> str:
-    out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
-    return out.stdout.strip() or "unknown"
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--photos", type=int, default=300)
@@ -156,7 +151,7 @@ def main() -> None:
             run_faces_eval(a.seed, a.photos, a.identities, siblings=0.95),
         ),
     ]
-    a.out.write_text(format_report(rows, _git_sha()), encoding="utf-8", newline="\n")
+    a.out.write_text(format_report(rows, git_sha()), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

@@ -14,7 +14,6 @@ import hashlib
 import io
 import os
 import random
-import subprocess
 import tempfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -23,6 +22,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from eval._common import MemoryKeyStore
+from eval.runs import git_sha
 from pixelpal.config import Settings
 from pixelpal.db.connection import open_encrypted
 from pixelpal.db.init import init_database
@@ -157,11 +157,6 @@ The hybrid row is a control, not a quality claim: the fake vectors carry no mean
 """
 
 
-def _git_sha() -> str:
-    out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
-    return out.stdout.strip() or "unknown"
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cards", type=int, default=200)
@@ -170,7 +165,7 @@ def main() -> None:
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         result = run_recall(Path(tmp), args.seed, args.cards)
-    args.out.write_text(format_report(result, _git_sha()), encoding="utf-8", newline="\n")
+    args.out.write_text(format_report(result, git_sha()), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

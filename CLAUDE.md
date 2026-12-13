@@ -30,7 +30,7 @@ Session start: read `context/progress-tracker.md` and the active spec only. Read
 Python 3.12 with uv. SQLite with SQLCipher, sqlite-vec, FTS5. EmbeddingGemma 2, YuNet + SFace, PaddleOCR. FastAPI + Jinja2 + HTMX. Details and fallbacks: `architecture.md` §1. All proposed until an ADR says otherwise.
 
 ## 5. Commands
-`pyproject.toml` exists. No Makefile exists. Built `pp` commands: `init`, `doctor`, `backup`, `recover`, `scan`, `index`, `consolidate`, `ask`, `people`, `review`, `correct`, `pin`, `docs`, `doc`, `places`, `episodes`, `explain`, `forget`, `facts`, `serve`, `launcher`. `eval` is not built yet. The lines below are the plan. **Update them when a command changes.**
+`pyproject.toml` exists. No Makefile exists. Built `pp` commands: `init`, `doctor`, `backup`, `recover`, `scan`, `index`, `consolidate`, `ask`, `people`, `review`, `correct`, `pin`, `docs`, `doc`, `places`, `episodes`, `explain`, `forget`, `facts`, `serve`, `launcher`, `eval`. The lines below are the plan. **Update them when a command changes.**
 ```
 setup:            uv sync
 run stack:        (none; one process)
@@ -56,7 +56,7 @@ one test:         uv run pytest tests/unit/test_x.py::test_name
 integration:      uv run pytest -m integration
 lint + types:     uv run ruff check . && uv run mypy src
 format:           uv run ruff format .
-data / eval:      uv run pp eval --tier 2
+data / eval:      uv run pp eval --tier 2   # synthetic smoke + 7 gates (eval/gates.toml), exit 1 on a failed gate; run from the repo checkout; arms: uv run python -m eval.run_arms
 migrations:       applied by uv run pp init (sql/schema/NNNN_*.sql, never edit applied files)
 doctor:           uv run pp doctor
 ```

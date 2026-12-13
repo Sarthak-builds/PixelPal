@@ -48,6 +48,14 @@ class Slots:
 
 
 @dataclass(frozen=True)
+class ArmSwitches:
+    """Eval-only switches (spec 09, ticket 9.5). The defaults are the product behaviour."""
+
+    person_place_filters: bool = True  # photo search uses slots.people and slots.places
+    episode_intents: bool = True  # episode intents run; off, they fall back to photo search
+
+
+@dataclass(frozen=True)
 class Chip:
     kind: str
     label: str

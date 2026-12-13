@@ -10,7 +10,6 @@ Run: uv run python -m eval.query_eval --out docs/eval-reports/07-query-pipeline.
 import argparse
 import json
 import statistics
-import subprocess
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -24,6 +23,7 @@ from tests.unit.test_query_intent import BagOfWordsEmbedder
 from eval.facts_eval import NOW as GALLERY_NOW
 from eval.facts_eval import _load
 from eval.generator.gallery import generate_gallery
+from eval.runs import git_sha
 from pixelpal.config import Settings
 from pixelpal.db.migrate import migrate
 from pixelpal.db.sql import SQL_DIR
@@ -101,11 +101,6 @@ def intent_accuracy() -> tuple[float, int]:
     return right / len(held), len(held)
 
 
-def _git_sha() -> str:
-    out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
-    return out.stdout.strip() or "unknown"
-
-
 def format_report(latency: LatencyResult, accuracy: tuple[float, int], git_sha: str) -> str:
     rows = [f"| {name} | {ms:.2f} |" for name, ms in latency.stage_p95_ms.items()]
     return "\n".join(
@@ -148,7 +143,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
-    text = format_report(measure_latency(), intent_accuracy(), _git_sha())
+    text = format_report(measure_latency(), intent_accuracy(), git_sha())
     if args.out is None:
         print(text)  # noqa: T201 - a command-line tool, not src/
     else:

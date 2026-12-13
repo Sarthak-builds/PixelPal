@@ -1,5 +1,5 @@
 # 09 — Evaluation release
-- status: draft (grilled 2026-12-14 with recommended answers; owner approval pending)
+- status: built on branch (owner review pending); drift notes at the end
 - branch: phase/09-evaluation-release
 - arch: architecture.md §15 (eval); ADR 0016 (method), ADR 0002 (CI tiers)
 - adr: 0016 (arms, bootstrap, tiers, private data), 0002 (CI)
@@ -91,13 +91,22 @@ Tests: 1. test_report_links_every_filled_metric
 Build: `docs/eval-reports/09-evaluation.md` and `09-release.md`; fill `project-overview.md` values only from reports.
 
 ## Interfaces
-`uv run pp eval --tier 2` (CI smoke), `--tier 3` (owner, full), `--arm A0..A5`, `--seed N`. Config: gates in `eval/gates.toml`; sizes in `Settings`.
+`uv run pp eval --tier 2` (CI smoke), `--tier 3` (owner, full), `--seed N`, `--out DIR`. Arms run from `python -m eval.run_arms --arms A0..A5`. Config: gates in `eval/gates.toml`; sizes in `Settings`.
 
 ## Security notes
 No real data, no names, paths, document numbers, or photo ids in any committed file. `eval/results/` and `eval/private/` stay git-ignored. Specimen cards stay watermarked SPECIMEN with invalid checksums.
 
 ## Eval impact
 This phase is the eval. Results on synthetic data prove the method, not real-gallery quality. Real values stay `not measured` until the owner runs tiers 3 and 4.
+
+## Built notes and drift (2026-12-14)
+- Split rule: by persona when the question has one, else by month (ADR 0016). Months can appear in both splits for persona questions. `temporal_order` has only 4 test questions.
+- Hypotheses H2 (faces drive who-with) is badly formed: who-with needs episodes. H5 and H6 fail. All reported in `docs/eval-reports/09-evaluation.md`.
+- The eval code sits in `eval/` beside `src/`; `pp eval` finds it from the repo checkout (like `sql/`). Tier 4 is not built.
+- Arms A1 and A2 use `FakeEmbedder`, so they are near chance; a real-model run is the owner's.
+- Added: `PipelineDeps.arm` (eval switches, default off), `memory`-free eval code, `eval/gates.toml` (7 gates).
+- Not built: `pp eval --arm`, a tier-2 time-budget test (the run takes 13.6 s, reported), a `pp eval` run-record test.
+- Tier-2 CI job added to `.github/workflows/ci.yml` (owner approved 2026-12-14); `syrupy` not needed.
 
 ## Done
 All criteria green; ruff, mypy, and tests shown; report committed; tracker updated; owner approves.
