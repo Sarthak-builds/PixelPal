@@ -84,6 +84,7 @@ from pixelpal.perception.faces import FaceEngine, FaceParams, OpenCvFaceEngine
 from pixelpal.perception.id_docs import DocParams
 from pixelpal.perception.ocr import OcrEngine, RapidOcrEngine
 from pixelpal.perception.places import ReferenceData
+from pixelpal.query.fact_text import embed_fact_texts, pending_fact_texts
 from pixelpal.query.find_photos import SearchFilters
 from pixelpal.security.keys import (
     KEYRING_HMAC_USER,
@@ -193,6 +194,16 @@ def _build[T](factory: Callable[[], T], extra: str, prefix: str = "Index failed"
         return factory()
     except ModuleNotFoundError:
         _refuse(f"the optional extra is not installed. Run `uv sync --extra {extra}`.", prefix)
+
+
+def _embed_fact_texts(writer: Writer, factories: Factories) -> int:
+    """Embed the fact texts that changed. The model is built only when some text changed."""
+    now = datetime.now(UTC)
+    pending = writer.submit(lambda conn: pending_fact_texts(conn, now)).result()
+    if not pending:
+        return 0
+    embedder = _build(factories.text_embedder, "embed")
+    return writer.submit(lambda conn: embed_fact_texts(conn, embedder, now)).result()
 
 
 async def _run_if_pending[R](
@@ -477,9 +488,11 @@ def _register_index(
                 if writer.submit(tables_exist).result()
                 else None
             )
+            embedded = _embed_fact_texts(writer, factories)
         typer.echo(
             f"Index done: {report.done} done, {report.retry_later} to retry, "
-            f"{report.gave_up} gave up, {report.no_file} waiting for input."
+            f"{report.gave_up} gave up, {report.no_file} waiting for input, "
+            f"{embedded} fact texts embedded."
         )
         if people is not None:
             typer.echo(_consolidate_line(people))
