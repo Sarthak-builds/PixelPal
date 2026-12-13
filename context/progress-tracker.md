@@ -1,14 +1,14 @@
 # Progress Tracker
 
 updated: 2026-12-13
-phase: 01 Foundations and L0 (in progress)
-spec: context/feature-specs/01-foundations.md
-task: phase 01 tickets 1.1 to 1.11 are built. `phase/01-wave-5` holds 1.10 (committed `2066d7d`) and two test fixes (uncommitted): index leaves sources unchanged, writer test stabilised. 121 unit tests pass, coverage 97.59%. Waiting: push, PR, CI green, then tick the `Done` list in the spec.
-branch: phase/01-wave-5 (from `main`; not pushed)
-status: phase 01 code complete; Done list open (needs CI on the PR).
+phase: 02 Search (grilled, not started)
+spec: context/feature-specs/02-search.md
+task: phase 01 is done (PR #12 merged). The phase 02 grill is done; its decisions are in the spec. Next: wave A.
+branch: phase/02-search (from `main`)
+status: phase 01 closed. Phase 02 starts with wave A.
 
 ## Next
-1. Owner: approve commit, push and PR for `phase/01-wave-5`. Then CI must pass; the agent then ticks the spec `Done` list. Then phase 02 needs a spec (`to-spec` or a grill).
+1. Phase 02 wave A (spec `02-search.md`): 2.1 embedder and 2.4 FTS run as sub-agents (`AI`; each new dependency needs the owner's yes; 2.1 needs the S2 result). 2.2 masking is the owner's (`You`, tests written by the owner). Migrations reserved: 0004, 0005, 0006. Then wave B: 2.3, 2.5, 2.6.
 2. **Owner, S3 (SFace threshold):** the tool is built (`spikes/s3_*.py`, 10 tests pass on synthetic data). Run the 3 steps in `spikes/s3_results.md`: extract, label about 200 faces into folders, sweep. Paste the `S3` lines back. Real faces stay on the owner's machine; the agent never reads them.
 3. **Owner, S5:** review the 24 expected answers in `spikes/test_s5_dates.py` (they are the agent's defaults for product decisions such as "last week = Monday to Sunday").
 4. **Owner, task 0.7:** finalise the ADRs from the drafts at the end of `spikes/s1_results.md` to `s6_results.md`. Main points: S4 adds Hindi (a Devanagari model is needed) and is weak evidence on engine order, so ADR 0009's order stays until a real-card test; S6 prefers `pywebview` only because it can show our HTML (new dependency); S5 keeps own-rules-first and needs `languages=["en","hi"]`; S2 limits the vision budget to 280.
@@ -32,8 +32,8 @@ status: phase 01 code complete; Done list open (needs CI on the PR).
 | Phase | Name | Status |
 |---|---|---|
 | 00 | Spikes and ADRs | code merged (S1–S6); S3 real run and ADRs open |
-| 01 | Foundations and L0 | not started |
-| 02 | Search | not started |
+| 01 | Foundations and L0 | done (PR #12) |
+| 02 | Search | grilled; wave A next |
 | 03 | People and corrections | not started |
 | 04 | Documents and sensitive tier | not started |
 | 05 | Places and episodes | not started |
@@ -45,6 +45,7 @@ status: phase 01 code complete; Done list open (needs CI on the PR).
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
+- 2026-12-13: phase 01 closed (PR #12 merged). Grill on phase 02: masked storage now, one-pass OCR gate, equal-weight RRF, waves A and B, sub-agents only for `AI` tickets, migrations 0004 to 0006 reserved. Spec updated.
 - 2026-12-13: phase 00 closed on the code side. PR #3 (specs sync) and PR #4 (spikes S1–S6) merged. S3 tool built (real run waits for the owner). Mistake: S1 overwrote `.gitattributes`; restored, and rule 13 added to CLAUDE.md.
 - 2026-12-13: phase 00, tasks 0.4, 0.5, 0.6 in mode AI. OCR: RapidOCR and PaddleOCR mobile read all fields on 20 fake cards; RapidOCR faster; Hindi needs a Devanagari model. dateparser alone passes 12 of 24 phrases (gives days, not ranges). Launcher: hotkey Ctrl+Alt+Space is taken here; tkinter 145 ms start, pywebview 3.2 s start.
 - 2026-12-13: phase 00, task 0.2 (S2). bf16 budget 280 runs at 2.7 img/s and fits 4 GB; budget 1120 does not. Benchmark grid cut after memory spill filled the page file on C:. Model data and venv live on D: (`D:\pixelpal-cache`).
