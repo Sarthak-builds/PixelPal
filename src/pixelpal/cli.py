@@ -63,6 +63,16 @@ from pixelpal.security.keys import (
     get_or_create_hmac_key,
     key_from_recovery_code,
 )
+from pixelpal.security.pin import (
+    PinMismatchError,
+    PinParams,
+    PinResult,
+    PinTooShortError,
+    check_new_pin,
+    pin_is_set,
+    set_pin,
+    verify_pin,
+)
 
 HASH_PREFIX_LENGTH = 12  # a photo id is shown as the first 12 characters of its content_hash
 
@@ -437,6 +447,42 @@ def _register_correct(app: typer.Typer, store_factory: Callable[[], KeyStore]) -
         run_correction("confirm_self", person_id=person)
 
 
+def _pin_refusal(result: PinResult) -> str:
+    if result.locked_until is not None:
+        return f"the PIN is locked until {result.locked_until:%H:%M} UTC."
+    return f"wrong PIN. {result.remaining} tries left before a lock."
+
+
+def _register_pin(
+    app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories
+) -> None:
+    pin_app = typer.Typer(no_args_is_help=True, help="The PIN that guards reveals.")
+    app.add_typer(pin_app, name="pin")
+
+    @pin_app.command("set")
+    def pin_set() -> None:
+        """Set the PIN, or change it. Asks for the old PIN when one exists."""
+        params = PinParams.from_settings(Settings())
+        hmac_key = get_or_create_hmac_key(factories.hmac_store())
+        now = datetime.now(UTC)
+        with _open_writer(store_factory, "PIN not changed") as writer:
+            if writer.submit(pin_is_set).result():
+                old = str(typer.prompt("Current PIN", hide_input=True))
+                check = writer.submit(
+                    lambda c: verify_pin(c, old, now, params=params, hmac_key=hmac_key)
+                ).result()
+                if not check.ok:
+                    _refuse(_pin_refusal(check), "PIN not changed")
+            new = str(typer.prompt("New PIN", hide_input=True))
+            again = str(typer.prompt("New PIN again", hide_input=True))
+            try:
+                check_new_pin(new, again, params)
+            except (PinTooShortError, PinMismatchError) as error:
+                _refuse(str(error), "PIN not changed")
+            writer.submit(lambda c: set_pin(c, new, now, params=params, hmac_key=hmac_key)).result()
+        typer.echo("PIN saved.")
+
+
 def make_app(
     store_factory: Callable[[], KeyStore],
     *,
@@ -469,6 +515,7 @@ def make_app(
     _register_ask(app, store_factory, factories)
     _register_people_review(app, store_factory)
     _register_correct(app, store_factory)
+    _register_pin(app, store_factory, factories)
     return app
 
 

@@ -236,6 +236,9 @@ def test_docs_job_requeued_when_ocr_text_changes(
     assert rows(db, "select status from jobs where stage = 'docs'") == [("done",)]
     changed = ["SPECIMEN", "Government of India", "Address", "Other line"]
 
+    writer.submit(
+        lambda c: c.execute("update jobs set status = 'pending' where stage = 'ocr'")
+    ).result()
     run(writer, OcrStage(FakeOcrEngine({FRONT: changed}), HMAC_KEY, 3, lambda: NOW))
 
     assert rows(db, "select status from jobs where stage = 'docs'") == [("pending",)]

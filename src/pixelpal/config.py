@@ -102,3 +102,13 @@ class Settings(BaseSettings):
     docs_w_keyword_extra: float = 0.1
     docs_w_keyword_max: float = 0.4
     docs_w_image: float = 0.2
+
+    # PIN (ADR 0015). All numbers are start values. After `pin_max_tries` wrong tries the PIN is
+    # locked for `pin_lock_minutes`; each next lock lasts `pin_lock_growth` times longer.
+    pin_min_length: int = 6
+    pin_max_tries: int = 5
+    pin_lock_minutes: int = 15
+    pin_lock_growth: float = 2.0
+    pin_scrypt_n: int = 2**14
+    pin_scrypt_r: int = 8
+    pin_scrypt_p: int = 1

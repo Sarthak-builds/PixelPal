@@ -30,7 +30,7 @@ Session start: read `context/progress-tracker.md` and the active spec only. Read
 Python 3.12 with uv. SQLite with SQLCipher, sqlite-vec, FTS5. EmbeddingGemma 2, YuNet + SFace, PaddleOCR. FastAPI + Jinja2 + HTMX. Details and fallbacks: `architecture.md` §1. All proposed until an ADR says otherwise.
 
 ## 5. Commands
-`pyproject.toml` exists. No Makefile exists. Built `pp` commands: `init`, `doctor`, `backup`, `recover`, `scan`, `index`, `consolidate`, `ask`, `people`, `review`, `correct`. `serve` and `eval` are not built yet. The lines below are the plan. **Update them when a command changes.**
+`pyproject.toml` exists. No Makefile exists. Built `pp` commands: `init`, `doctor`, `backup`, `recover`, `scan`, `index`, `consolidate`, `ask`, `people`, `review`, `correct`, `pin`. `serve` and `eval` are not built yet. The lines below are the plan. **Update them when a command changes.**
 ```
 setup:            uv sync
 run stack:        (none; one process)
@@ -40,6 +40,7 @@ ask:              uv run pp ask "<query>" [--year N] [--limit N]   # photo ids, 
 people:           uv run pp people [--all]   # persons: id, name, face count, self, aliases (counts only)
 review:           uv run pp review [--limit N]   # answer open review items; no answer, no change
 correct:          uv run pp correct rename|add-alias|merge|split|assign|not-this-person|confirm-self ...
+pin:              uv run pp pin set   # set or change the PIN (asks for the old PIN when one exists)
 run frontend:     served by the API (Jinja2 + HTMX)
 unit tests:       uv run pytest -m "not integration"
 one test:         uv run pytest tests/unit/test_x.py::test_name
