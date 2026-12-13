@@ -263,3 +263,36 @@ def test_job_waits_when_image_vector_is_missing(
     assert rows(db, "select count(*) from doc_detections") == [(0,)]
     run(writer, EmbedImgStage(embedder=FakeEmbedder()))
     assert run(writer, make_doc_stage()).done == 1
+
+
+def test_stale_text_and_detection_removed_when_rerun_finds_too_few_boxes(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    index(tmp_path, writer, {FRONT: FRONT_LINES})
+    assert rows(db, "select count(*) from doc_detections") == [(1,)]
+    writer.submit(
+        lambda c: c.execute("update jobs set status = 'pending' where stage = 'ocr'")
+    ).result()
+
+    run(writer, OcrStage(FakeOcrEngine({FRONT: ["sign"]}), HMAC_KEY, 3, lambda: NOW))
+
+    for table in ("photo_text", "id_detections", "vec_txt_eg2_768", "doc_detections"):
+        assert rows(db, f"select count(*) from {table}") == [(0,)], table
+    assert rows(db, "select count(*) from document_photos") == [(0,)]
+    assert rows(db, "select count(*) from documents") == [(0,)]
+
+
+def test_photo_without_text_stays_untouched_when_rerun_finds_too_few_boxes(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    index(tmp_path, writer, {BEACH: ["sign"]})
+    before = rows(db, "select content_hash, stage, status, attempts from jobs order by 1, 2")
+    writer.submit(
+        lambda c: c.execute("update jobs set status = 'pending' where stage = 'ocr'")
+    ).result()
+
+    run(writer, OcrStage(FakeOcrEngine({BEACH: ["sign"]}), HMAC_KEY, 3, lambda: NOW))
+
+    after = rows(db, "select content_hash, stage, status, attempts from jobs order by 1, 2")
+    assert [r for r in after if r[1] != "ocr"] == [r for r in before if r[1] != "ocr"]
+    assert rows(db, "select count(*) from photo_text") == [(0,)]

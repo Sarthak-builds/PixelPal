@@ -110,14 +110,26 @@ class OcrStage:
         # A space, not a newline: a number split over two boxes is still masked.
         return mask_ids(" ".join(lines), hmac_key=self.hmac_key)
 
+    def _drop_stale(self, conn: sqlcipher3.Connection, content_hash: str) -> None:
+        """Remove text, detections and text vector, and the document verdict built from them.
+
+        The `docs` job waits for text, so it cannot drop its own detection: we do it here.
+        """
+        conn.execute(load_sql("internal/delete_id_detections.sql"), (content_hash,))
+        conn.execute(load_sql("internal/delete_photo_text.sql"), (content_hash,))
+        conn.execute(load_sql("internal/delete_vec_txt.sql"), (content_hash,))
+        _drop_document(conn, content_hash, self.now())
+
     def save(
         self, conn: sqlcipher3.Connection, content_hash: str, result: MaskedText | None
     ) -> None:
+        old = conn.execute(load_sql("internal/select_photo_text.sql"), (content_hash,)).fetchone()
         if result is None:
+            if old is not None:  # a re-run found too little text: the old result is stale
+                self._drop_stale(conn, content_hash)
             return
         # The text is new or changed, so its vector is made or rebuilt. Same transaction as the
         # text. Unchanged text keeps its vector: no job, so a re-run of OCR costs no embedding.
-        old = conn.execute(load_sql("internal/select_photo_text.sql"), (content_hash,)).fetchone()
         if old is None or old[0] != result.text:
             requeue(conn, content_hash, STAGE_EMBED_TXT, EMBED_MODEL_ID, self.now())
             requeue(conn, content_hash, STAGE_DOCS, DOCS_MODEL_ID, self.now())  # input changed
@@ -141,6 +153,14 @@ class OcrStage:
                 stamp,
             ),
         )
+
+
+def _drop_document(conn: sqlcipher3.Connection, content_hash: str, now: datetime) -> None:
+    """The photo is not a document (any more): no link, no detection, a sharp thumbnail again."""
+    unlink_photo(conn, content_hash)
+    conn.execute(load_sql("internal/delete_doc_detection.sql"), (content_hash,))
+    if restore_sharp_thumbnail(conn, content_hash):
+        requeue(conn, content_hash, STAGE_THUMB, THUMB_MODEL_ID, now)
 
 
 def _taken_year(conn: sqlcipher3.Connection, content_hash: str) -> int:
@@ -301,12 +321,10 @@ class DocStage:
         detections = [IdDetection(r[0], r[1], r[2]) for r in rows.fetchall()]
         similarity = _image_similarity(conn, content_hash, result.prototype)
         found = classify_document(result.text, detections, similarity, params=self.params)
-        unlink_photo(conn, content_hash)
         if found.doc_type == "none":
-            conn.execute(load_sql("internal/delete_doc_detection.sql"), (content_hash,))
-            if restore_sharp_thumbnail(conn, content_hash):  # no longer sensitive
-                requeue(conn, content_hash, STAGE_THUMB, THUMB_MODEL_ID, self.now())
+            _drop_document(conn, content_hash, self.now())
             return
+        unlink_photo(conn, content_hash)
         stamp = utc_text(self.now())
         conn.execute(
             load_sql("internal/upsert_doc_detection.sql"),
