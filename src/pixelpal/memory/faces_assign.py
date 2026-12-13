@@ -5,6 +5,10 @@ centroids. A face joins the person whose exemplar is nearest. A face with enough
 neighbours starts a new hidden person. Any other face waits for a later call. Nothing here merges
 persons, and a face that already has an assignment row (model or user) is never touched.
 
+`not_this_person` follows `merged_into`. Limit: after a forced re-cluster an empty model person is
+rebuilt under a new id, so an exclusion that named it no longer matches. There are no anchors to
+carry it over; the face can join the rebuilt person again.
+
 Distances are cosine distance (1 - similarity), as vec0 reports them. Scores are cosine similarity.
 """
 
@@ -16,6 +20,7 @@ import numpy as np
 import sqlcipher3
 from numpy.typing import NDArray
 
+from pixelpal.config import Settings
 from pixelpal.db.sql import load_sql
 from pixelpal.db.writer import Writer
 from pixelpal.times import utc_text
@@ -25,7 +30,7 @@ Vector = NDArray[np.float32]
 
 # How many neighbours the KNN returns. Wider than min_faces so a second-best person can show up.
 KNN_K = 10
-DEFAULT_MAX_EXEMPLARS = 20
+DEFAULT_MAX_EXEMPLARS = 20  # used only by the assign_face correction, which has no params
 
 
 @dataclass(frozen=True)
@@ -39,11 +44,21 @@ class Assignment:
 
 @dataclass(frozen=True)
 class AssignParams:
-    max_dist: float
+    """Assignment knobs. No defaults here: `Settings` is the one source (CLAUDE.md section 8)."""
+
+    max_dist: float  # cosine distance, 1 - faces_match_cosine_min
     min_faces: int
     margin_min: float
     max_exemplars: int
-    now: str
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> "AssignParams":
+        return cls(
+            max_dist=settings.faces_max_dist,
+            min_faces=settings.faces_min_faces,
+            margin_min=settings.faces_margin_min,
+            max_exemplars=settings.faces_exemplars_max,
+        )
 
 
 def face_key(face: FaceId) -> str:
@@ -118,9 +133,31 @@ def _new_person(conn: sqlcipher3.Connection, now: str) -> int:
     return person_id
 
 
+def final_person(conn: sqlcipher3.Connection, person_id: int) -> int | None:
+    """Follow tombstones to the live person. None when the person does not exist."""
+    sql = load_sql("internal/select_person_merge.sql")
+    seen: set[int] = set()
+    while person_id not in seen:
+        seen.add(person_id)
+        row = conn.execute(sql, (person_id,)).fetchone()
+        if row is None:
+            return None
+        if row[0] is None:
+            return person_id
+        person_id = int(row[0])
+    return None  # a merge cycle: treat as no target
+
+
 def _excluded(conn: sqlcipher3.Connection, face: FaceId) -> set[int]:
+    """Persons the owner ruled out, each followed to its live merge target.
+
+    A merge after the exclusion must not undo it: if A was excluded and A is merged into B, then
+    B is excluded too. Both the named person and its target are returned.
+    """
     rows = conn.execute(load_sql("internal/select_excluded_persons.sql"), face).fetchall()
-    return {int(r[0]) for r in rows if r[0] is not None}
+    named = {int(r[0]) for r in rows if r[0] is not None}
+    live = {final_person(conn, pid) for pid in named}
+    return named | {pid for pid in live if pid is not None}
 
 
 def _record(
@@ -131,8 +168,8 @@ def _record(
     margin: float | None,
     needs_review: bool,
     params: AssignParams,
+    now: str,
 ) -> None:
-    now = params.now
     conn.execute(
         load_sql("internal/insert_face_assignment.sql"),
         (*face, person_id, margin, int(needs_review), now),
@@ -145,7 +182,9 @@ def _record(
         conn.execute(load_sql("internal/set_person_visible.sql"), (person_id,))
 
 
-def _assign_one(conn: sqlcipher3.Connection, face: FaceId, params: AssignParams) -> Assignment:
+def _assign_one(
+    conn: sqlcipher3.Connection, face: FaceId, params: AssignParams, now: str
+) -> Assignment:
     if conn.execute(load_sql("internal/select_face_assignment.sql"), face).fetchone():
         return Assignment(face, "skipped")  # already has a row: model rows stay, user rows win
     vector = _load_vector(conn, face)
@@ -159,51 +198,31 @@ def _assign_one(conn: sqlcipher3.Connection, face: FaceId, params: AssignParams)
     if scores:
         margin = margin_of(scores)
         review = margin < params.margin_min
-        _record(conn, face, scores[0][0], margin=margin, needs_review=review, params=params)
+        _record(
+            conn, face, scores[0][0], margin=margin, needs_review=review, params=params, now=now
+        )
         return Assignment(face, "joined", scores[0][0], margin, review)
     if _is_core(conn, neighbours, params.min_faces):
-        person_id = _new_person(conn, params.now)
-        _record(conn, face, person_id, margin=None, needs_review=False, params=params)
+        person_id = _new_person(conn, now)
+        _record(conn, face, person_id, margin=None, needs_review=False, params=params, now=now)
         return Assignment(face, "created", person_id)
     return Assignment(face, "deferred")
 
 
 def assign_faces(
-    conn: sqlcipher3.Connection,
-    face_ids: list[FaceId],
-    *,
-    max_dist: float,
-    now: str,
-    min_faces: int = 3,
-    margin_min: float = 0.05,
-    max_exemplars: int = DEFAULT_MAX_EXEMPLARS,
+    conn: sqlcipher3.Connection, face_ids: list[FaceId], params: AssignParams, *, now: str
 ) -> list[Assignment]:
     """Assign each face in order, on the writer connection. Use `assign_new_faces` from outside."""
-    params = AssignParams(max_dist, min_faces, margin_min, max_exemplars, now)
-    return [_assign_one(conn, face, params) for face in face_ids]
+    return [_assign_one(conn, face, params, now) for face in face_ids]
 
 
 def assign_new_faces(
     writer: Writer,
     face_ids: list[FaceId],
+    params: AssignParams,
     *,
-    max_dist: float,
-    min_faces: int = 3,
-    margin_min: float = 0.05,
-    max_exemplars: int = DEFAULT_MAX_EXEMPLARS,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> list[Assignment]:
     """The public entry (spec 03, section Interfaces): one writer job, so one transaction."""
     stamp = utc_text(now())
-    job = writer.submit(
-        lambda conn: assign_faces(
-            conn,
-            face_ids,
-            max_dist=max_dist,
-            now=stamp,
-            min_faces=min_faces,
-            margin_min=margin_min,
-            max_exemplars=max_exemplars,
-        )
-    )
-    return job.result()
+    return writer.submit(lambda conn: assign_faces(conn, face_ids, params, now=stamp)).result()

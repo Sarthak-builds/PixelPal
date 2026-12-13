@@ -21,9 +21,11 @@ from pixelpal.db.sql import load_sql
 from pixelpal.db.writer import Writer
 from pixelpal.memory.faces_assign import (
     DEFAULT_MAX_EXEMPLARS,
+    AssignParams,
     FaceId,
     assign_faces,
     face_key,
+    final_person,
     split_key,
 )
 from pixelpal.times import utc_text
@@ -32,25 +34,10 @@ Payload = dict[str, Any]
 Effect = Callable[[sqlcipher3.Connection, FaceId | None, Payload, str], None]
 
 
-def _final_person(conn: sqlcipher3.Connection, person_id: int) -> int | None:
-    """Follow tombstones to the live person. None when the person does not exist."""
-    sql = load_sql("internal/select_person_merge.sql")
-    seen: set[int] = set()
-    while person_id not in seen:
-        seen.add(person_id)
-        row = conn.execute(sql, (person_id,)).fetchone()
-        if row is None:
-            return None
-        if row[0] is None:
-            return person_id
-        person_id = int(row[0])
-    return None  # a merge cycle: treat as no target
-
-
 def _fx_assign_face(
     conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
 ) -> None:
-    person = _final_person(conn, int(payload["person_id"]))
+    person = final_person(conn, int(payload["person_id"]))
     if face is None or person is None:
         return
     conn.execute(load_sql("internal/delete_face_exemplars.sql"), (face_key(face),))
@@ -64,8 +51,8 @@ def _fx_merge_person(
     conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
 ) -> None:
     """Tombstone the source and move its faces and exemplars to the target. No row is deleted."""
-    source, target = int(payload["source"]), _final_person(conn, int(payload["target"]))
-    if target is None or _final_person(conn, source) in (None, target):
+    source, target = int(payload["source"]), final_person(conn, int(payload["target"]))
+    if target is None or final_person(conn, source) in (None, target):
         return  # target gone, source gone, or already merged: nothing to do
     conn.execute(load_sql("internal/set_person_merged.sql"), (target, source))
     conn.execute(load_sql("internal/move_person_faces.sql"), (target, source))
@@ -88,7 +75,7 @@ def _fx_not_this_person(
     conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
 ) -> None:
     """Cut a face-to-person link. The row itself blocks the pair for the assigner."""
-    person = _final_person(conn, int(payload["person_id"]))
+    person = final_person(conn, int(payload["person_id"]))
     if face is None or person is None:
         return
     conn.execute(load_sql("internal/delete_face_assignment_of_person.sql"), (*face, person))
@@ -98,7 +85,7 @@ def _fx_not_this_person(
 def _fx_rename(
     conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
 ) -> None:
-    person = _final_person(conn, int(payload["person_id"]))
+    person = final_person(conn, int(payload["person_id"]))
     if person is not None:
         conn.execute(load_sql("internal/set_person_name.sql"), (payload["display_name"], person))
 
@@ -106,7 +93,7 @@ def _fx_rename(
 def _fx_add_alias(
     conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
 ) -> None:
-    person = _final_person(conn, int(payload["person_id"]))
+    person = final_person(conn, int(payload["person_id"]))
     if person is not None:
         conn.execute(load_sql("internal/insert_person_alias.sql"), (person, payload["alias"], now))
 
@@ -115,7 +102,7 @@ def _fx_confirm_self(
     conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
 ) -> None:
     """One person is "me". The last confirmation in id order wins."""
-    person = _final_person(conn, int(payload["person_id"]))
+    person = final_person(conn, int(payload["person_id"]))
     if person is not None:
         conn.execute(load_sql("internal/clear_self.sql"))
         conn.execute(load_sql("internal/set_self.sql"), (person,))
@@ -174,10 +161,8 @@ def recluster_conn(
     conn: sqlcipher3.Connection,
     *,
     model_id: str,
-    max_dist: float,
+    params: AssignParams,
     now: str,
-    min_faces: int = 3,
-    margin_min: float = 0.05,
 ) -> None:
     """Forced full re-cluster: drop model rows only, assign again, replay corrections.
 
@@ -189,9 +174,7 @@ def recluster_conn(
     conn.execute(load_sql("internal/set_faces_model_id.sql"), (model_id,))
     keys = conn.execute(load_sql("internal/select_clustered_face_keys.sql")).fetchall()
     faces = [split_key(r[0]) for r in keys]
-    assign_faces(
-        conn, faces, max_dist=max_dist, now=now, min_faces=min_faces, margin_min=margin_min
-    )
+    assign_faces(conn, faces, params, now=now)
     replay_conn(conn, now=now)
 
 

@@ -1,5 +1,6 @@
 """The stages the worker can run: `exif`, `thumb`, `embed_img`, `faces`, `ocr` and `embed_txt`."""
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -30,6 +31,8 @@ from pixelpal.perception.masking import MaskedText, mask_ids
 from pixelpal.perception.ocr import OcrEngine, read_text
 from pixelpal.perception.thumbs import THUMB_SIZE, make_thumbnail
 from pixelpal.times import utc_text
+
+log = logging.getLogger("pixelpal.ingest")
 
 
 @dataclass(frozen=True)
@@ -143,6 +146,10 @@ class FaceStage:
 
     Face crops and vectors are personal data. They are never logged. Running again replaces the
     rows of the photo, so the result is the same (idempotent).
+
+    A re-run keeps each person link whose `face_index` is found again, user links too: the same
+    file gives the same faces in the same order. A link whose face is gone is deleted with its
+    exemplar, so no link points at a missing face. The owner's choice stays in `corrections`.
     """
 
     detector: FaceDetector
@@ -155,7 +162,22 @@ class FaceStage:
     def compute(self, source: SourceFile) -> list[FoundFace]:
         return find_faces(self.detector, self.embedder, source.data, self.params)
 
+    def _drop_links_of_removed_faces(
+        self, conn: sqlcipher3.Connection, content_hash: str, result: list[FoundFace]
+    ) -> None:
+        sql = load_sql("internal/select_face_indexes.sql")
+        old = {int(r[0]) for r in conn.execute(sql, (content_hash,)).fetchall()}
+        removed = old - {face.face_index for face in result}
+        for index in sorted(removed):
+            conn.execute(load_sql("internal/delete_face_assignment.sql"), (content_hash, index))
+            conn.execute(
+                load_sql("internal/delete_face_exemplars.sql"), (f"{content_hash}:{index}",)
+            )
+        if removed:
+            log.warning("face re-run removed faces", extra={"removed": len(removed)})
+
     def save(self, conn: sqlcipher3.Connection, content_hash: str, result: list[FoundFace]) -> None:
+        self._drop_links_of_removed_faces(conn, content_hash, result)
         keys = conn.execute(load_sql("internal/select_face_keys.sql"), (content_hash,)).fetchall()
         for (key,) in keys:
             conn.execute(load_sql("internal/delete_vec_face.sql"), (key,))

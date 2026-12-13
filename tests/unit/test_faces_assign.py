@@ -12,11 +12,13 @@ from pixelpal.db.init import init_database
 from pixelpal.db.migrate import migrate
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
-from pixelpal.memory.faces_assign import assign_faces, assign_new_faces
+from pixelpal.memory.corrections import apply_correction_conn
+from pixelpal.memory.faces_assign import AssignParams, assign_faces, assign_new_faces
 
 NOW = "2026-12-13T12:00:00Z"
 DIM = 128
 MAX_DIST = 0.637  # 1 - 0.363, the config start value
+PARAMS = AssignParams(max_dist=MAX_DIST, min_faces=3, margin_min=0.05, max_exemplars=20)
 
 
 @pytest.fixture
@@ -88,7 +90,7 @@ def test_face_joins_person_of_nearest_exemplar(conn: sqlcipher3.Connection) -> N
     add_person(conn, [add_face(conn, "b1", vec(1)), add_face(conn, "b2", vec(1, 9, 0.1))])
     new = add_face(conn, "new", vec(0, 9, 0.2))
 
-    assign_faces(conn, [new], max_dist=MAX_DIST, now=NOW)
+    assign_faces(conn, [new], PARAMS, now=NOW)
 
     assert person_of(conn, new) == anna
 
@@ -98,7 +100,7 @@ def test_core_point_creates_hidden_person(conn: sqlcipher3.Connection) -> None:
     add_face(conn, "c2", vec(2, 9, 0.1))
     add_face(conn, "c3", vec(2, 9, 0.2))
 
-    assign_faces(conn, [first], max_dist=MAX_DIST, now=NOW)
+    assign_faces(conn, [first], PARAMS, now=NOW)
 
     person_id = person_of(conn, first)
     assert person_id is not None
@@ -112,7 +114,7 @@ def test_non_core_face_is_deferred(conn: sqlcipher3.Connection) -> None:
     add_face(conn, "d2", vec(3, 9, 0.1))
     add_face(conn, "far", vec(4))
 
-    results = assign_faces(conn, [lonely], max_dist=MAX_DIST, now=NOW)
+    results = assign_faces(conn, [lonely], PARAMS, now=NOW)
 
     assert results[0].outcome == "deferred"
     assert person_of(conn, lonely) is None
@@ -132,7 +134,35 @@ def test_not_this_person_pair_is_skipped(conn: sqlcipher3.Connection) -> None:
     new = add_face(conn, "new", vec(0, 9, 0.2))
     add_not_this_person(conn, new, anna)
 
-    assign_faces(conn, [new], max_dist=MAX_DIST, now=NOW)
+    assign_faces(conn, [new], PARAMS, now=NOW)
+
+    assert person_of(conn, new) != anna
+
+
+def test_not_this_person_follows_merge_when_excluded_person_is_merged(
+    conn: sqlcipher3.Connection,
+) -> None:
+    anna = add_person(conn, [add_face(conn, "a1", vec(0)), add_face(conn, "a2", vec(0, 9, 0.1))])
+    bob = add_person(conn, [add_face(conn, "b1", vec(1)), add_face(conn, "b2", vec(1, 9, 0.1))])
+    new = add_face(conn, "new", vec(0, 9, 0.2))
+    add_not_this_person(conn, new, anna)
+    apply_correction_conn(conn, "merge_person", now=NOW, source=anna, target=bob)
+
+    assign_faces(conn, [new], PARAMS, now=NOW)
+
+    assert person_of(conn, new) != bob
+
+
+def test_not_this_person_follows_merge_when_excluded_person_is_target(
+    conn: sqlcipher3.Connection,
+) -> None:
+    anna = add_person(conn, [add_face(conn, "a1", vec(0)), add_face(conn, "a2", vec(0, 9, 0.1))])
+    bob = add_person(conn, [add_face(conn, "b1", vec(1)), add_face(conn, "b2", vec(1, 9, 0.1))])
+    new = add_face(conn, "new", vec(0, 9, 0.2))
+    add_not_this_person(conn, new, bob)
+    apply_correction_conn(conn, "merge_person", now=NOW, source=bob, target=anna)
+
+    assign_faces(conn, [new], PARAMS, now=NOW)
 
     assert person_of(conn, new) != anna
 
@@ -146,13 +176,13 @@ def test_hidden_person_becomes_visible_when_it_holds_three_faces(
         add_face(conn, "v3", vec(5, 9, 0.2)),
     ]
 
-    assign_faces(conn, faces[:2], max_dist=MAX_DIST, now=NOW)
+    assign_faces(conn, faces[:2], PARAMS, now=NOW)
     person_id = person_of(conn, faces[0])
     assert person_id is not None and person_of(conn, faces[1]) == person_id
     hidden = conn.execute("select visible from persons where id = ?", (person_id,)).fetchone()
     assert hidden[0] == 0
 
-    assign_faces(conn, faces[2:], max_dist=MAX_DIST, now=NOW)
+    assign_faces(conn, faces[2:], PARAMS, now=NOW)
 
     shown = conn.execute("select visible from persons where id = ?", (person_id,)).fetchone()
     assert shown[0] == 1
@@ -168,7 +198,7 @@ def test_user_assigned_face_is_not_moved(conn: sqlcipher3.Connection) -> None:
         (*pinned, bob, NOW),
     )
 
-    results = assign_faces(conn, [pinned], max_dist=MAX_DIST, now=NOW)
+    results = assign_faces(conn, [pinned], PARAMS, now=NOW)
 
     assert results[0].outcome == "skipped"
     assert person_of(conn, pinned) == bob != anna
@@ -181,7 +211,7 @@ def test_low_margin_assignment_is_flagged_for_review(conn: sqlcipher3.Connection
     new = add_face(conn, "new", vec(2))
     clear = add_face(conn, "clear", vec(0, 2, 0.45))
 
-    results = assign_faces(conn, [new, clear], max_dist=MAX_DIST, now=NOW, margin_min=0.05)
+    results = assign_faces(conn, [new, clear], PARAMS, now=NOW)
 
     ambiguous = results[0]
     assert ambiguous.outcome == "joined" and ambiguous.needs_review
@@ -206,7 +236,7 @@ def test_assign_new_faces_writes_through_the_writer(tmp_path: Path) -> None:
             ]
         ).result()
 
-        results = assign_new_faces(writer, faces, max_dist=MAX_DIST)
+        results = assign_new_faces(writer, faces, PARAMS)
 
         assert [r.outcome for r in results] == ["created", "joined", "joined"]
         visible = writer.submit(lambda c: c.execute("select visible from persons").fetchall())
