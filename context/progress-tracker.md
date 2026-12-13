@@ -1,11 +1,11 @@
 # Progress Tracker
 
-updated: 2026-12-13
-phase: 07 Query pipeline (built; uncommitted PR not opened)
+updated: 2026-12-14
+phase: 07 Query pipeline (built; PR #19 open)
 spec: context/feature-specs/07-query-pipeline.md
-task: phase 06 is merged (PR #18). Phase 07 tickets 7.1 to 7.14 are built and committed on `phase/07-query-pipeline`; code review done (fixes in the last commit). Next: the owner reviews, then push and PR. Phase 08 (interfaces) needs a grill first.
+task: phase 06 is merged (PR #18). Phase 07 tickets 7.1 to 7.14 are built and committed on `phase/07-query-pipeline`; code review done (fixes in the last commit). Pushed; PR #19 open (CI running). Next: the owner reviews and merges PR #19. Phase 08 (interfaces) needs a grill first.
 branch: phase/07-query-pipeline (worktree D:\PixelPal\wt-phase07, from main after PR #18)
-status: phases 00 to 05 closed on the code side; phases 06 merged (PR #18); phase 07 built, not pushed. Owner runs open: real faces (S3, merge rate), real models (phase 02), real cards (phase 04). Owner decisions open: `other`-type photos cannot be revealed; passport and licence patterns mask all OCR text.
+status: phases 00 to 05 closed on the code side; phases 06 merged (PR #18); phase 07 built, PR #19 open. Owner runs open: real faces (S3, merge rate), real models (phase 02), real cards (phase 04). Owner decisions open: `other`-type photos cannot be revealed; passport and licence patterns mask all OCR text.
 
 ## Next
 1. **Owner:** (a) on your machine: `uv sync --extra faces --extra embed --extra ocr`, then the integration tests, S3, the local merge-rate check on your labelled faces, and a local test on real ID cards (phase 04; real-card results are `not measured`); (b) decisions open: recall fix for face fragmentation (second merge-proposal pass in `pp consolidate`; synthetic recall is 0.38 to 0.45), `other`-type photos blurred but not revealable, passport and licence patterns mask all OCR text; (c) free space on C: and move the page file to D: (user variables point temp, uv cache, venv and `PP_DB_PATH` to D:); delete `C:\Workspace\PixelPal\.venv` (a hook blocks the agent). Phase 02 items spaced-run masking and stale text vector are done (ticket 4.1).
@@ -15,7 +15,7 @@ status: phases 00 to 05 closed on the code side; phases 06 merged (PR #18); phas
 5. Phase 05 is merged (spec `context/feature-specs/05-places-episodes.md`, ADR 0018, report `docs/eval-reports/05-places-episodes.md`). **Owner:** (a) download GeoNames and OSM dumps, build the reference file with `scripts/build_reference.py`, set `PP_PLACES_REFERENCE_PATH`, and run `pp scan`, `pp index`, `pp episodes`, `pp places` on your gallery (real numbers are `not measured`); (b) decide: OSM polygon centroids in the reference build (parks and many cafes are polygons; today only Points are kept; recommended as a small follow-up ticket); (c) answer the home card in `pp review` when it appears. Later grill: phase 11 (Android).
 6. `/teach` workspace is in `docs/learning/`. Lesson 1 waits for the owner. Teach the memory layer before phases 03 to 06.
 7. Phase 01: 10 tickets are published in `context/feature-specs/01-foundations.md` (owner approved the breakdown on 2026-12-13). Start with 1.1 (repo, config, CI): the agent plans it and waits for approval. Tickets 1.1 and 1.2 run interactively. Standing approval for the trial: after 1.2, tickets 1.3, 1.4, 1.9 may run as sub-agents via `/implement-spec`; sub-agents may commit on worktree branches and merge into `phase/01-foundations`. Pushes, PRs, and `main` need the owner's yes each time. Tickets 1.5 and 1.10 are the owner's (`You-test`).
-8. **Owner, phase 07:** review the branch `phase/07-query-pipeline` (worktree `D:\PixelPal\wt-phase07`), then approve a push and a PR. Decisions to confirm: (a) the festival table has 75 of 78 rows; Raksha Bandhan 2018 and 2019 and Ganesh Chaturthi 2018 have no reliable source, and some years disagree by one day between sources (Diwali 2024 and 2025); review `src/pixelpal/query/data/festivals.json`; (b) fact text uses people and place names (your Q13 said ids and masked values only; ids alone would match nothing); (c) `pp ask` has a new output: answer text, photo lines, chips, `Sources: pp explain answer <id>`; (d) real model latency and your 20 calibration queries are `not measured`. A time phrase stays in the query words that go to photo search (known limit).
+8. **Owner, phase 07:** review and merge PR #19 (https://github.com/Sarthak-builds/PixelPal/pull/19). Decisions to confirm: (a) the festival table has 75 of 78 rows; Raksha Bandhan 2018 and 2019 and Ganesh Chaturthi 2018 have no reliable source, and some years disagree by one day between sources (Diwali 2024 and 2025); review `src/pixelpal/query/data/festivals.json`; (b) fact text uses people and place names (your Q13 said ids and masked values only; ids alone would match nothing); (c) `pp ask` has a new output: answer text, photo lines, chips, `Sources: pp explain answer <id>`; (d) real model latency and your 20 calibration queries are `not measured`. A time phrase stays in the query words that go to photo search (known limit).
 
 ## Blockers
 - Phase 05 known limits (not defects): the home card key is the earliest night photo, so an older photo scanned later can change the key and ask again; undoing `set_place` brings the derived place back at the next `pp index`, not at once; the `0021` rebuild of `review_items` resets its id counter to the max id; `mypy eval` has an old error at `eval/recall.py:105` (outside the `mypy src` gate); the locality radius (5000 m) and `home` `min_samples` (3) are unmeasured start values; the segmenter misses one gallery boundary by design (gap ratio about 5, rule needs 17).
@@ -40,7 +40,7 @@ status: phases 00 to 05 closed on the code side; phases 06 merged (PR #18); phas
 | 04 | Documents and sensitive tier | done (PR #15); real-card runs open |
 | 05 | Places and episodes | done (PR #16); real-gallery runs open |
 | 06 | Facts, provenance, consolidation, deletion | done (PR #18); report `docs/eval-reports/06-facts-provenance-deletion.md` |
-| 07 | Query pipeline | built (7.1 to 7.14), not pushed; report `docs/eval-reports/07-query-pipeline.md` |
+| 07 | Query pipeline | built (7.1 to 7.14), PR #19 open; report `docs/eval-reports/07-query-pipeline.md` |
 | 08 | Interfaces | not started |
 | 09 | Evaluation release | not started |
 | 10 | Optional LLM layer | not started |
