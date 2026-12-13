@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_blocks.html" import photo_cell %}
+{% block title %}Document {{ doc.summary.id }} · PixelPal{% endblock %}
+{% block content %}
+<p><a href="/documents">Documents</a></p>
+<h1>{{ doc.summary.doc_type }}</h1>
+<div class="card">
+  <p>Number: <span class="mono">{{ doc.summary.masked_number }}</span></p>
+  <p>Photos: {{ doc.summary.photos }}</p>
+</div>
+
+<h2>Photos</h2>
+{% if doc.texts %}
+<div class="grid">
+  {% for content_hash, _text in doc.texts %}
+    {{ photo_cell(content_hash, sensitive=True) }}
+  {% endfor %}
+</div>
+
+<h2>Text read from each photo</h2>
+{% for content_hash, text in doc.texts %}
+<div class="card">
+  <p class="muted mono">Photo {{ content_hash[:12] }}</p>
+  <pre class="mono">{{ text or "No text read." }}</pre>
+</div>
+{% endfor %}
+{% else %}
+<p class="empty">No photos are linked to this document.</p>
+{% endif %}
+
+<h2>Reveal</h2>
+<div class="card">
+  <p class="muted">Enter your PIN to open the original photo. This is logged.</p>
+  <form hx-post="/reveal" hx-target="#reveal-result" hx-swap="innerHTML">
+    <input type="hidden" name="document" value="{{ doc.summary.id }}">
+    <label>PIN <input type="password" name="pin" inputmode="numeric" autocomplete="off" required></label>
+    <button type="submit">Reveal</button>
+  </form>
+  <div id="reveal-result"></div>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Search · PixelPal{% endblock %}
+{% block content %}
+<h1>Search</h1>
+<form class="card" hx-get="/card" hx-target="#card">
+  <label for="q">Question</label>
+  <input type="search" id="q" name="q" class="wide" autofocus placeholder="Who was with me in Goa?">
+  <label for="year">Year (optional)</label>
+  <input type="text" id="year" name="year" inputmode="numeric" size="6" placeholder="any">
+  <p><button type="submit" class="primary">Search</button></p>
+</form>
+<div id="card" aria-live="polite"></div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Forget · PixelPal{% endblock %}
+{% block content %}
+<h1>Forget</h1>
+<p class="muted">Deletes for good. It needs your PIN. Nothing can bring it back.</p>
+<form class="card" hx-post="/forget/preview" hx-target="#forget-step" hx-swap="innerHTML">
+  <p><label>What <select name="kind">{% for k in kinds %}<option value="{{ k }}">{{ k }}</option>{% endfor %}</select></label></p>
+  <p><label>Id <input type="text" name="target" required autocomplete="off"></label>
+     <span class="muted">photo id (or first 6+ characters), person id, or document id</span></p>
+  <p><label>PIN <input type="password" name="pin" required autocomplete="current-password"></label></p>
+  <button type="submit">Show what would be removed</button>
+</form>
+<div id="forget-step" aria-live="polite"></div>
+{% endblock %}

@@ -228,3 +228,9 @@ The expected parse of one query (text, time, slots, intent) in a JSON file. 100 
 
 **Provenance id**:
 The id of a stored answer. `pp explain answer <id>` lists the episodes, facts, and photos the answer used.
+
+**Launch token**:
+A one-time secret in the URL that `pp serve` opens. The server swaps it for a session cookie. It works once.
+
+**Reveal token**:
+A session flag, held in memory only, that lets sensitive photos show sharp for 5 minutes after a correct PIN. It is per session, not per photo.

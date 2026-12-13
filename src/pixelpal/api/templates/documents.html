@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Documents · PixelPal{% endblock %}
+{% block content %}
+<h1>Documents</h1>
+{% if documents %}
+<div class="card">
+  <table>
+    <thead>
+      <tr><th>Type</th><th>Number</th><th>Photos</th></tr>
+    </thead>
+    <tbody>
+      {% for d in documents %}
+      <tr>
+        <td><a href="/documents/{{ d.id }}">{{ d.doc_type }}</a></td>
+        <td><span class="mono">{{ d.masked_number }}</span></td>
+        <td>{{ d.photos }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">No documents yet. Run <span class="mono">uv run pp index</span> to find them in your photos.</p>
+{% endif %}
+{% endblock %}

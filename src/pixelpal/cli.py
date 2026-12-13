@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Annotated, NoReturn
 from zoneinfo import ZoneInfo
 
-import sqlcipher3
 import typer
 
 from pixelpal.config import Settings
@@ -61,17 +60,13 @@ from pixelpal.memory.faces_assign import AssignParams
 from pixelpal.memory.facts import current_facts
 from pixelpal.memory.forget import (
     compact,
-    forget_document_conn,
-    forget_person_conn,
-    forget_photo_conn,
 )
+from pixelpal.memory.forget_target import forget_target
 from pixelpal.memory.home import HomeConfig
 from pixelpal.memory.people import (
     InputError,
     correct,
     list_people,
-    require_live_person,
-    resolve_photo,
 )
 from pixelpal.memory.place_views import list_episodes, list_places, place_coverage
 from pixelpal.memory.places_fuse import PlaceScoringConfig
@@ -383,32 +378,16 @@ def _register_forget(
         key = get_or_create_hmac_key(factories.hmac_store())
         with _open_writer(store_factory, "Forget failed") as writer:
             try:
-                writer.submit(lambda conn: _forget_job(conn, kind, target, key)).result()
+                writer.submit(
+                    lambda conn: forget_target(
+                        conn, kind, target, now=datetime.now(UTC), hmac_key=key
+                    )
+                ).result()
             except InputError as error:
                 _refuse(str(error), "Forget failed")
             compact(writer)
         typer.echo(f"Forgotten: one {kind}. Run `pp consolidate` to rebuild what depended on it.")
         _warn_about_backups()
-
-
-def _forget_job(conn: sqlcipher3.Connection, kind: str, target: str, key: bytes) -> None:
-    now = datetime.now(UTC)
-    if kind == "photo":
-        forget_photo_conn(conn, resolve_photo(conn, target), now=now, hmac_key=key)
-    elif kind == "person":
-        require_live_person(conn, _number(target, kind))
-        forget_person_conn(conn, int(target), now=now, hmac_key=key)
-    else:
-        try:
-            forget_document_conn(conn, _number(target, kind), now=now, hmac_key=key)
-        except ValueError as error:
-            raise InputError(str(error)) from error
-
-
-def _number(text: str, kind: str) -> int:
-    if not text.isdigit():
-        raise InputError(f"'{text}' is not a {kind} id.")
-    return int(text)
 
 
 def _warn_about_backups() -> None:
@@ -828,6 +807,66 @@ def _register_docs(
         typer.echo(f"Opened the original of document {document}.")
 
 
+def _register_serve(
+    app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories
+) -> None:
+    @app.command()
+    def serve() -> None:
+        """Start the local web UI and open the browser (one-time token in the URL)."""
+        from pixelpal.api.launch import PortBusyError
+        from pixelpal.api.launch import serve as run_server
+        from pixelpal.api.state import AppState
+
+        settings = Settings()
+        hmac_key = get_or_create_hmac_key(factories.hmac_store())
+        configure_logging()
+        with _open_writer(store_factory, "Serve failed") as writer:
+            state = AppState(
+                settings=settings,
+                writer=writer,
+                hmac_key=hmac_key,
+                embedder_factory=factories.text_embedder,
+                clock=lambda: datetime.now(UTC),
+            )
+            try:
+                run_server(state)
+            except PortBusyError as error:
+                _refuse(str(error), "Serve failed")
+
+
+def _register_launcher(
+    app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories
+) -> None:
+    @app.command()
+    def launcher() -> None:
+        """Start the floating launcher: a global hotkey opens a small search window."""
+        from pixelpal.api.launch import PortBusyError
+        from pixelpal.api.state import AppState
+        from pixelpal.launcher.app import HotkeyConflictError
+        from pixelpal.launcher.hotkey import HotkeyError
+        from pixelpal.launcher.run import run_launcher
+
+        hmac_key = get_or_create_hmac_key(factories.hmac_store())
+        configure_logging()
+        with _open_writer(store_factory, "Launcher failed") as writer:
+            state = AppState(
+                settings=Settings(),
+                writer=writer,
+                hmac_key=hmac_key,
+                embedder_factory=factories.text_embedder,
+                clock=lambda: datetime.now(UTC),
+            )
+            try:
+                run_launcher(state)
+            except ModuleNotFoundError:
+                _refuse(
+                    "the optional extra is not installed. Run `uv sync --extra launcher`.",
+                    "Launcher failed",
+                )
+            except (PortBusyError, HotkeyConflictError, HotkeyError) as error:
+                _refuse(str(error), "Launcher failed")
+
+
 def make_app(
     store_factory: Callable[[], KeyStore],
     *,
@@ -867,6 +906,8 @@ def make_app(
     _register_places_episodes(app, store_factory)
     _register_explain(app, store_factory)
     _register_docs(app, store_factory, factories, opener or _default_opener)
+    _register_serve(app, store_factory, factories)
+    _register_launcher(app, store_factory, factories)
     return app
 
 
