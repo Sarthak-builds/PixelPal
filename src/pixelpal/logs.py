@@ -7,7 +7,7 @@ import json
 import logging
 from datetime import UTC, datetime
 
-_FIELDS = ("content_hash", "stage", "error")
+_FIELDS = ("content_hash", "stage", "error", "reason")
 
 
 class JsonFormatter(logging.Formatter):

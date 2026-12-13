@@ -8,11 +8,13 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, ConfigDict
 
+from pixelpal.config import Settings
+
 _MIN_EPISODES_FOR_PLACE_ROW = 2
 
 
 class PlaceScoringConfig(BaseModel):
-    """Start values from ADR 0018. The Settings layer will own them later."""
+    """Start values from ADR 0018. Built from Settings (`places_*`) by `from_settings`."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -20,6 +22,15 @@ class PlaceScoringConfig(BaseModel):
     min_score: float = 0.3
     min_lead: float = 0.1
     top_k: int = 3
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> "PlaceScoringConfig":
+        return cls(
+            scale_m=settings.places_scale_m,
+            min_score=settings.places_min_score,
+            min_lead=settings.places_min_lead,
+            top_k=settings.places_top_k,
+        )
 
 
 class ScoredInput(BaseModel):
