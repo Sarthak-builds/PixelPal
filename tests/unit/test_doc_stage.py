@@ -242,3 +242,24 @@ def test_docs_job_requeued_when_ocr_text_changes(
     run(writer, OcrStage(FakeOcrEngine({FRONT: changed}), HMAC_KEY, 3, lambda: NOW))
 
     assert rows(db, "select status from jobs where stage = 'docs'") == [("pending",)]
+
+
+def test_job_waits_when_image_vector_is_missing(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    folder = tmp_path / "photos"
+    folder.mkdir()
+    path = folder / "0.jpg"
+    path.write_bytes(FRONT)
+    os.utime(path, (NOW.timestamp() - 3600, NOW.timestamp() - 3600))
+    scan_folders([folder], writer, NOW)
+    engine = FakeOcrEngine({FRONT: FRONT_LINES})
+    run(writer, OcrStage(engine=engine, hmac_key=HMAC_KEY, min_boxes=3, now=lambda: NOW))
+
+    waiting = run(writer, make_doc_stage())  # text exists, the image vector does not
+
+    assert (waiting.done, waiting.no_file) == (0, 1)
+    assert rows(db, "select status from jobs where stage = 'docs'") == [("pending",)]
+    assert rows(db, "select count(*) from doc_detections") == [(0,)]
+    run(writer, EmbedImgStage(embedder=FakeEmbedder()))
+    assert run(writer, make_doc_stage()).done == 1

@@ -270,8 +270,8 @@ class _DocInput:
 class DocStage:
     """Is this photo an ID document? Which one? (spec 04; `classify_document`).
 
-    It reads the stored masked text (`needs_text`: with no text the job waits, unchanged), the
-    stored `id_detections`, and the stored image vector. `compute` only embeds the prototype
+    It reads the stored masked text (`needs_text`: with no text or no image
+    vector the job waits, unchanged), the stored `id_detections`, and the stored image vector. `compute` only embeds the prototype
     prompt (CPU, once per stage object). `save` classifies and writes `doc_detections` and, when
     the document has a number, links the photo to its `documents` entity. A document photo gets
     its stored thumbnail swapped for the blurred one; a photo that stops being one gets its
@@ -288,6 +288,7 @@ class DocStage:
     name: str = STAGE_DOCS
     model_id: str = DOCS_MODEL_ID
     needs_text: bool = True
+    input_sql: str = "internal/select_doc_input_text.sql"  # waits for text and image vector
     _prototype: list[bytes] = field(default_factory=list, compare=False, repr=False)
 
     def compute(self, source: SourceFile) -> _DocInput:

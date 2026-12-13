@@ -43,7 +43,7 @@ from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
 from pixelpal.ingest.jobs import OCR_MODEL_ID, STAGE_OCR, enqueue
 from pixelpal.ingest.scanner import scan_folders
-from pixelpal.ingest.stages import DocStage, OcrStage
+from pixelpal.ingest.stages import DocStage, EmbedImgStage, OcrStage
 from pixelpal.ingest.workers import run_stage
 from pixelpal.perception.embedder import FakeEmbedder
 from pixelpal.perception.id_docs import DocParams
@@ -121,6 +121,7 @@ def index_cards(
                 enqueue(conn, content_hash, STAGE_OCR, OCR_MODEL_ID, now)  # type: ignore[arg-type]
 
         writer.submit(queue).result()  # type: ignore[arg-type]
+        asyncio.run(run_stage(writer, EmbedImgStage(embedder=FakeEmbedder()), lambda: now))
         asyncio.run(run_stage(writer, ocr, lambda: now))
         asyncio.run(run_stage(writer, docs, lambda: now))
     by_hash = {hashlib.sha256(card.data).hexdigest(): card for card in cards}
