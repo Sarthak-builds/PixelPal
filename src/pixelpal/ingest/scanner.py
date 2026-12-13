@@ -10,7 +10,13 @@ import sqlcipher3
 from pixelpal.db.sql import load_sql
 from pixelpal.db.writer import Writer
 from pixelpal.ingest.hashing import sha256_file
-from pixelpal.ingest.jobs import EXIF_MODEL_ID, STAGE_EXIF, enqueue
+from pixelpal.ingest.jobs import (
+    EXIF_MODEL_ID,
+    STAGE_EXIF,
+    STAGE_THUMB,
+    THUMB_MODEL_ID,
+    enqueue,
+)
 from pixelpal.times import utc_text
 
 # ADR 0010: JPEG, HEIC, PNG and WebP.
@@ -91,8 +97,9 @@ def _apply(
             load_sql("internal/upsert_file.sql"),
             (str(item.path), item.content_hash, item.size_bytes, item.mtime_ns, stamp, stamp),
         )
-        if enqueue(conn, item.content_hash, STAGE_EXIF, EXIF_MODEL_ID, now):
-            report.jobs_created += 1
+        for stage, model_id in ((STAGE_EXIF, EXIF_MODEL_ID), (STAGE_THUMB, THUMB_MODEL_ID)):
+            if enqueue(conn, item.content_hash, stage, model_id, now):
+                report.jobs_created += 1
     for path, (content_hash, status) in known.items():
         # Rows outside the scanned folders say nothing about this scan.
         if path in on_disk_paths or status != "present" or not _is_under(path, here):

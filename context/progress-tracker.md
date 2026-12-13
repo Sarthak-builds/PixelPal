@@ -3,12 +3,12 @@
 updated: 2026-12-13
 phase: 01 Foundations and L0 (in progress)
 spec: context/feature-specs/01-foundations.md
-task: ticket 1.6 committed (`3c181a4`). Ticket 1.7 (worker loop, `pp index`, `exif` stage, JSON logs) built on `phase/01-wave-3`: 112 unit tests pass, coverage 97.49%, ruff and mypy clean; not yet committed. Next: 1.8 `thumb`; 1.10 generator.
-branch: phase/01-wave-3 (stacked on `phase/01-wave-2`; not pushed)
-status: ticket 1.7 not yet committed (waiting for owner approval).
+task: ticket 1.8 `thumb` stage built on `phase/01-wave-4` (116 unit tests, coverage about 97.6%, ruff and mypy clean); not yet committed. Tickets 1.6 and 1.7 are merged (PR #8). Next: 1.10 generator.
+branch: phase/01-wave-4 (from `main`; not pushed)
+status: ticket 1.8 not yet committed (waiting for owner approval).
 
 ## Next
-1. Owner: approve the commit of ticket 1.7, then the push and one PR for 1.6 + 1.7.
+1. Owner: approve the commit of ticket 1.8, then push and PR.
 2. **Owner, S3 (SFace threshold):** the tool is built (`spikes/s3_*.py`, 10 tests pass on synthetic data). Run the 3 steps in `spikes/s3_results.md`: extract, label about 200 faces into folders, sweep. Paste the `S3` lines back. Real faces stay on the owner's machine; the agent never reads them.
 3. **Owner, S5:** review the 24 expected answers in `spikes/test_s5_dates.py` (they are the agent's defaults for product decisions such as "last week = Monday to Sunday").
 4. **Owner, task 0.7:** finalise the ADRs from the drafts at the end of `spikes/s1_results.md` to `s6_results.md`. Main points: S4 adds Hindi (a Devanagari model is needed) and is weak evidence on engine order, so ADR 0009's order stays until a real-card test; S6 prefers `pywebview` only because it can show our HTML (new dependency); S5 keeps own-rules-first and needs `languages=["en","hi"]`; S2 limits the vision budget to 280.

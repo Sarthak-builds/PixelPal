@@ -80,7 +80,7 @@ Delivers: pending jobs run stage by stage; a killed worker resumes safely.
 ### 1.8 `thumb` stage — AI
 **Blocked by:** 1.7.
 Tests: 1. test_thumbnail_has_no_gps_when_source_has_gps
-Build: `perception/thumbs.py` (256 px JPEG blobs stored in the DB, no EXIF; ADR 0007).
+Build: `perception/thumbs.py` (256 px JPEG blobs stored in the DB, no EXIF; ADR 0007). Also: `sql/schema/0003_thumbnails.sql`, `ThumbStage` in `ingest/stages.py`; the scanner now enqueues `exif` and `thumb` jobs; `pp index` runs both stages.
 Delivers: thumbnails inside the encrypted DB, with no EXIF and no GPS.
 
 ### 1.9 `pp doctor` — AI

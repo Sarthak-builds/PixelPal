@@ -10,6 +10,8 @@ from pixelpal.times import utc_text
 
 STAGE_EXIF = "exif"
 EXIF_MODEL_ID = "exif-v1"  # not a model: the version of our own EXIF code
+STAGE_THUMB = "thumb"
+THUMB_MODEL_ID = "thumb-v1"  # version of our own thumbnail code
 STALE_AFTER = timedelta(minutes=10)  # start value (ADR 0010)
 MAX_ATTEMPTS = 3  # ADR 0010: after 3 failed attempts a job stays failed
 

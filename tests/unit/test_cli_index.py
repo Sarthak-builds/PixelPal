@@ -36,7 +36,7 @@ def test_index_fills_photo_time_and_prints_counts_when_jobs_are_pending(
     result = runner.invoke(app, ["index"])
 
     assert result.exit_code == 0
-    assert "1 done" in result.output
+    assert "2 done" in result.output
     for private in ("secret beach", "private holiday", str(tmp_path)):
         assert private not in result.output  # counts only
     assert key_store.key is not None

@@ -15,8 +15,8 @@ from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
 from pixelpal.doctor import exit_code, format_report, run_doctor
 from pixelpal.ingest.scanner import scan_folders
-from pixelpal.ingest.stages import ExifStage
-from pixelpal.ingest.workers import run_stage
+from pixelpal.ingest.stages import ExifStage, ThumbStage
+from pixelpal.ingest.workers import StageReport, run_stage
 from pixelpal.logs import configure_logging
 from pixelpal.security.keys import (
     InvalidRecoveryCodeError,
@@ -29,6 +29,20 @@ from pixelpal.security.keys import (
 def _refuse(message: str, prefix: str = "Not changed") -> NoReturn:
     typer.echo(f"{prefix}: {message}", err=True)
     raise typer.Exit(code=1)
+
+
+async def _run_all_stages(writer: Writer, home_tz: str) -> StageReport:
+    now = lambda: datetime.now(UTC)  # noqa: E731 - one clock for both stages
+    reports = [
+        await run_stage(writer, ExifStage(home_tz=home_tz), now),
+        await run_stage(writer, ThumbStage(now=now), now),
+    ]
+    return StageReport(
+        done=sum(r.done for r in reports),
+        retry_later=sum(r.retry_later for r in reports),
+        gave_up=sum(r.gave_up for r in reports),
+        no_file=sum(r.no_file for r in reports),
+    )
 
 
 def make_app(store_factory: Callable[[], KeyStore]) -> typer.Typer:
@@ -107,9 +121,8 @@ def make_app(store_factory: Callable[[], KeyStore]) -> typer.Typer:
         except (WrongKeyError, InvalidKeyError):
             _refuse("the stored key does not open the database.", "Index failed")
         configure_logging()
-        stage = ExifStage(home_tz=settings.home_tz)
         with writer:
-            report = asyncio.run(run_stage(writer, stage, lambda: datetime.now(UTC)))
+            report = asyncio.run(_run_all_stages(writer, settings.home_tz))
         typer.echo(
             f"Index done: {report.done} done, {report.retry_later} to retry, "
             f"{report.gave_up} gave up, {report.no_file} waiting for a file."
