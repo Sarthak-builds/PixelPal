@@ -24,3 +24,5 @@ status: accepted
 **Profile and procedural memory.** `profile_facts`, `user_rules`, and `learned_prefs` are removed from the MVP. "Profile" is a SQL view over confirmed facts (home, work, self). Rules and learned preferences go to phase 10. The `sessions` table is decided in the query grill.
 
 **Fact search.** Each fact gets a short template text with masked values only (no LLM text), embedded into `vec_txt_fact`. The table is rebuilt when facts are rebuilt. This is the "fact search" of ADR 0012.
+
+**Amended by ADR 0019.** `fact_evidence` and the `predicates` table are dropped (lineage and a code registry replace them), `vec_txt_fact` moves to phase 07, and `support_count` is the recomputed total.

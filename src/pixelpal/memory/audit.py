@@ -14,7 +14,7 @@ import sqlcipher3
 from pixelpal.db.sql import load_sql
 from pixelpal.times import utc_text
 
-AuditEvent = Literal["reveal", "pin_failed", "pin_set"]
+AuditEvent = Literal["reveal", "pin_failed", "pin_set", "forget"]
 
 
 def request_hmac(hmac_key: bytes, route: str, request: str = "") -> str:

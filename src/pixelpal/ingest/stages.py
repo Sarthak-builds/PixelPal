@@ -11,6 +11,7 @@ import sqlcipher3
 
 from pixelpal.config import Settings
 from pixelpal.db.sql import load_sql
+from pixelpal.db.tombstones import has_tombstones, is_forgotten
 from pixelpal.ingest.jobs import (
     DOCS_MODEL_ID,
     EMBED_MODEL_ID,
@@ -253,6 +254,12 @@ class FaceStage:
     now: Callable[[], datetime]
     name: str = STAGE_FACES
     model_id: str = FACES_MODEL_ID
+    hmac_key: Callable[[], bytes] | None = None  # read only when a tombstone exists
+
+    def _forgotten(self, conn: sqlcipher3.Connection, content_hash: str) -> bool:
+        if self.hmac_key is None or not has_tombstones(conn):
+            return False
+        return is_forgotten(conn, "faces", content_hash, self.hmac_key())
 
     def compute(self, source: SourceFile) -> list[FoundFace]:
         return find_faces(self.detector, self.embedder, source.data, self.params)
@@ -272,6 +279,8 @@ class FaceStage:
             log.warning("face re-run removed faces", extra={"removed": len(removed)})
 
     def save(self, conn: sqlcipher3.Connection, content_hash: str, result: list[FoundFace]) -> None:
+        if self._forgotten(conn, content_hash):
+            return  # the owner forgot a person in this photo: its faces are not stored again
         self._drop_links_of_removed_faces(conn, content_hash, result)
         keys = conn.execute(load_sql("internal/select_face_keys.sql"), (content_hash,)).fetchall()
         for (key,) in keys:
@@ -359,7 +368,13 @@ class DocStage:
     model_id: str = DOCS_MODEL_ID
     needs_text: bool = True
     input_sql: str = "internal/select_doc_input_text.sql"  # waits for text and image vector
+    hmac_key: Callable[[], bytes] | None = None  # read only when a tombstone exists
     _prototype: list[bytes] = field(default_factory=list, compare=False, repr=False)
+
+    def _forgotten(self, conn: sqlcipher3.Connection, doc_type: str, number_hmac: str) -> bool:
+        if self.hmac_key is None or not has_tombstones(conn):
+            return False
+        return is_forgotten(conn, "document", f"{doc_type}|{number_hmac}", self.hmac_key())
 
     def compute(self, source: SourceFile) -> _DocInput:
         if not self._prototype:  # one short text per run, not one per photo
@@ -390,6 +405,8 @@ class DocStage:
         )
         blur_stored_thumbnail(conn, content_hash, self.now(), blur_radius=self.blur_radius)
         if found.masked_number is not None and found.number_hmac is not None:
+            if self._forgotten(conn, found.doc_type, found.number_hmac):
+                return  # the owner forgot this card: the photo stays blurred, no entity returns
             link_photo(
                 conn, content_hash, found.doc_type, found.masked_number, found.number_hmac, stamp
             )

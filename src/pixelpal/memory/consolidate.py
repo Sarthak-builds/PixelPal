@@ -9,7 +9,7 @@ confirms "self": it only writes `review_items` for the owner.
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
 import numpy as np
@@ -21,6 +21,8 @@ from pixelpal.db.writer import Writer
 from pixelpal.memory.episodes import SegmenterConfig
 from pixelpal.memory.episodes_persist import resegment
 from pixelpal.memory.faces_assign import AssignParams, FaceId, assign_faces
+from pixelpal.memory.facts_documents import derive_holds_facts
+from pixelpal.memory.facts_episodes import derive_episode_facts
 from pixelpal.memory.home import HomeConfig
 from pixelpal.memory.home_persist import queue_home
 from pixelpal.memory.places_rows import rebuild_places
@@ -29,6 +31,36 @@ from pixelpal.memory.trips_persist import regroup_trips
 from pixelpal.times import utc_text
 
 Vector = NDArray[np.float32]
+
+
+@dataclass(frozen=True)
+class Step:
+    """One named part of a consolidation run. It runs in its own writer job (one transaction)."""
+
+    name: str
+    run: Callable[[sqlcipher3.Connection], int]
+
+
+@dataclass(frozen=True)
+class RunResult:
+    counts: dict[str, int]  # steps that finished, in order
+    failed: str | None = None  # the step that raised; later steps did not run
+    error: Exception | None = None
+
+
+def run_steps(writer: Writer, steps: list[Step]) -> RunResult:
+    """Run the steps in order, each in its own transaction. Stop at the first failure.
+
+    A failed step rolls back by itself; the steps before it stay. Every step is idempotent, so
+    the next run starts from the top and finishes the rest (ADR 0011).
+    """
+    counts: dict[str, int] = {}
+    for step in steps:
+        try:
+            counts[step.name] = writer.submit(step.run).result()
+        except Exception as error:  # noqa: BLE001 - reported to the caller with the step name
+            return RunResult(counts, step.name, error)
+    return RunResult(counts)
 
 
 @dataclass(frozen=True)
@@ -51,6 +83,7 @@ class ConsolidateReport:
     home_proposed: int = 0
     trips: int = 0
     places: int = 0
+    facts: int = 0
 
 
 def farthest_point_indexes(vectors: list[Vector], limit: int) -> list[int]:
@@ -195,11 +228,35 @@ def tables_exist(conn: sqlcipher3.Connection) -> bool:
     return all(conn.execute(sql, (t,)).fetchone()[0] for t in ("faces", "persons", "review_items"))
 
 
+def _fact_steps(now: datetime) -> list[Step]:
+    """Fact steps read the rows of the pass before them (documents, episodes, places)."""
+    return [
+        Step("facts_documents", lambda conn: derive_holds_facts(conn, now=now)),
+        Step("facts_episodes", lambda conn: derive_episode_facts(conn, now=now)),
+    ]
+
+
 def consolidate(
     writer: Writer,
     params: ConsolidateParams,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> ConsolidateReport:
-    """The public entry: one writer job, so one transaction."""
-    stamp = utc_text(now())
-    return writer.submit(lambda conn: consolidate_connection(conn, params, stamp)).result()
+    """The public entry. The people, episodes and places pass is one atomic step; each fact step
+    then runs in its own transaction. A failed step raises its own error, with a note that names it.
+    """
+    moment = now()
+    stamp = utc_text(moment)
+    base: list[ConsolidateReport] = []
+
+    def people_places(conn: sqlcipher3.Connection) -> int:
+        base.append(consolidate_connection(conn, params, stamp))
+        return 1
+
+    steps = [Step("people_places", people_places), *_fact_steps(moment)]
+    result = run_steps(writer, steps)
+    if result.error is not None:
+        result.error.add_note(f"consolidate step failed: {result.failed}")
+        raise result.error
+    return replace(
+        base[0], facts=sum(n for name, n in result.counts.items() if name != "people_places")
+    )

@@ -13,6 +13,7 @@ import sqlite_vec
 from pixelpal.config import Settings
 from pixelpal.db.connection import InvalidKeyError, WrongKeyError, open_encrypted
 from pixelpal.db.sql import load_sql
+from pixelpal.memory.provenance import count_derived_facts, uncovered_facts
 from pixelpal.security.keys import KeyStore
 
 
@@ -144,12 +145,23 @@ def check_database(db_path: Path, key_store: KeyStore) -> list[CheckResult]:
         ]
     try:
         mode = str(conn.execute(load_sql("internal/doctor_journal_mode.sql")).fetchone()[0])
+        provenance = check_provenance(conn)
     finally:
         conn.close()
     return [
         CheckResult("key opens database", True, "yes"),
         CheckResult("wal mode", mode == "wal", mode),
+        provenance,
     ]
+
+
+def check_provenance(conn: sqlcipher3.Connection) -> CheckResult:
+    """Every derived fact must reach a photo through `lineage` (coverage target 100%)."""
+    missing = len(uncovered_facts(conn))
+    if missing == 0:
+        return CheckResult("provenance coverage", True, "100%")
+    detail = f"{missing} of {count_derived_facts(conn)} derived facts have no photo evidence"
+    return CheckResult("provenance coverage", False, detail)
 
 
 def check_source_folders(folders: list[Path]) -> list[CheckResult]:

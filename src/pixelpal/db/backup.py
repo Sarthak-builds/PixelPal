@@ -67,6 +67,14 @@ def _remove_partial(partial: Path) -> None:
         partial.with_name(partial.name + suffix).unlink(missing_ok=True)
 
 
+def list_backups(db_path: Path) -> list[Path]:
+    """The snapshots that exist now, oldest first. A hard forget warns about them (ADR 0013)."""
+    folder = db_path.parent / BACKUP_DIR_NAME
+    if not folder.is_dir():
+        return []
+    return sorted(p for p in folder.iterdir() if _NAME.fullmatch(p.name))
+
+
 def _prune(folder: Path, keep: int) -> None:
     # Only files that match the backup name are ever deleted.
     snapshots = sorted(p for p in folder.iterdir() if _NAME.fullmatch(p.name))

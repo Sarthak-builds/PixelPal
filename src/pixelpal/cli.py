@@ -10,10 +10,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, NoReturn
 
+import sqlcipher3
 import typer
 
 from pixelpal.config import Settings
-from pixelpal.db.backup import backup_database
+from pixelpal.db.backup import backup_database, list_backups
 from pixelpal.db.connection import InvalidKeyError, WrongKeyError, open_encrypted
 from pixelpal.db.init import AlreadyInitialisedError, init_database
 from pixelpal.db.reference import read_reference_records
@@ -56,10 +57,24 @@ from pixelpal.memory.consolidate import (
 from pixelpal.memory.documents import get_document, list_documents
 from pixelpal.memory.episodes import SegmenterConfig
 from pixelpal.memory.faces_assign import AssignParams
+from pixelpal.memory.facts import current_facts
+from pixelpal.memory.forget import (
+    compact,
+    forget_document_conn,
+    forget_person_conn,
+    forget_photo_conn,
+)
 from pixelpal.memory.home import HomeConfig
-from pixelpal.memory.people import InputError, correct, list_people
+from pixelpal.memory.people import (
+    InputError,
+    correct,
+    list_people,
+    require_live_person,
+    resolve_photo,
+)
 from pixelpal.memory.place_views import list_episodes, list_places, place_coverage
 from pixelpal.memory.places_fuse import PlaceScoringConfig
+from pixelpal.memory.provenance import explain, render_tree
 from pixelpal.memory.reveal import reveal_document
 from pixelpal.memory.review import answer_item, card, open_items
 from pixelpal.memory.service import search_photos
@@ -88,6 +103,7 @@ from pixelpal.security.pin import (
     set_pin,
     verify_pin,
 )
+from pixelpal.times import utc_text
 
 Opener = Callable[[Path], None]
 HASH_PREFIX_LENGTH = 12  # a photo id is shown as the first 12 characters of its content_hash
@@ -131,8 +147,19 @@ def _consolidate_line(report: ConsolidateReport) -> str:
         f"Consolidate done: {report.assigned} faces assigned, {report.deferred} deferred, "
         f"{report.merges_proposed} merges proposed, {report.low_margin_queued} low-margin "
         f"queued, {report.self_proposed} self proposed, {report.episodes} episodes, "
-        f"{report.trips} trips."
+        f"{report.trips} trips, {report.facts} facts."
     )
+
+
+def _consolidate_or_refuse(
+    writer: Writer, params: ConsolidateParams, prefix: str
+) -> ConsolidateReport:
+    """Run the pass. A failed step gives exit code 1 and its name; the error text stays private."""
+    try:
+        return consolidate(writer, params)
+    except Exception as error:  # noqa: BLE001 - one clear line instead of a traceback
+        step = next((n for n in getattr(error, "__notes__", []) if "step failed" in n), "")
+        _refuse(f"{step or 'a step failed'}. Earlier steps are kept; run it again.", prefix)
 
 
 def _refuse(message: str, prefix: str = "Not changed") -> NoReturn:
@@ -222,7 +249,13 @@ async def _run_all_stages(writer: Writer, settings: Settings, factories: Factori
     def faces() -> FaceStage:
         engine = _build(factories.face_engine, "faces")
         params = FaceParams.from_settings(settings)
-        return FaceStage(detector=engine, embedder=engine, params=params, now=now)
+        return FaceStage(
+            detector=engine,
+            embedder=engine,
+            params=params,
+            now=now,
+            hmac_key=lambda: get_or_create_hmac_key(factories.hmac_store()),
+        )
 
     def ocr() -> OcrStage:
         hmac_key = get_or_create_hmac_key(factories.hmac_store())
@@ -236,6 +269,7 @@ async def _run_all_stages(writer: Writer, settings: Settings, factories: Factori
             params=DocParams.from_settings(settings),
             now=now,
             blur_radius=settings.thumb_blur_radius,
+            hmac_key=lambda: get_or_create_hmac_key(factories.hmac_store()),
         )
 
     def embed_txt() -> EmbedTxtStage:
@@ -320,7 +354,90 @@ def _register_backup_recover(app: typer.Typer, store_factory: Callable[[], KeySt
         typer.echo("Key restored.")
 
 
-def _register_scan(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
+def _register_forget(
+    app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories
+) -> None:
+    @app.command()
+    def forget(
+        kind: Annotated[str, typer.Argument(help="photo, person, or document")],
+        target: Annotated[str, typer.Argument(help="photo id (or prefix), person id, document id")],
+        yes: Annotated[bool, typer.Option("--yes", help="Do not ask first.")] = False,
+    ) -> None:
+        """Delete a photo, a person, or a document for good. Nothing can bring it back."""
+        if kind not in ("photo", "person", "document"):
+            _refuse("say photo, person, or document.", "Forget failed")
+        if not yes:
+            typer.confirm(f"Forget this {kind} for good?", abort=True)
+        key = get_or_create_hmac_key(factories.hmac_store())
+        with _open_writer(store_factory, "Forget failed") as writer:
+            try:
+                writer.submit(lambda conn: _forget_job(conn, kind, target, key)).result()
+            except InputError as error:
+                _refuse(str(error), "Forget failed")
+            compact(writer)
+        typer.echo(f"Forgotten: one {kind}. Run `pp consolidate` to rebuild what depended on it.")
+        _warn_about_backups()
+
+
+def _forget_job(conn: sqlcipher3.Connection, kind: str, target: str, key: bytes) -> None:
+    now = datetime.now(UTC)
+    if kind == "photo":
+        forget_photo_conn(conn, resolve_photo(conn, target), now=now, hmac_key=key)
+    elif kind == "person":
+        require_live_person(conn, _number(target, kind))
+        forget_person_conn(conn, int(target), now=now, hmac_key=key)
+    else:
+        try:
+            forget_document_conn(conn, _number(target, kind), now=now, hmac_key=key)
+        except ValueError as error:
+            raise InputError(str(error)) from error
+
+
+def _number(text: str, kind: str) -> int:
+    if not text.isdigit():
+        raise InputError(f"'{text}' is not a {kind} id.")
+    return int(text)
+
+
+def _warn_about_backups() -> None:
+    old = list_backups(Settings().db_path)
+    if old:
+        names = ", ".join(p.name for p in old)
+        typer.echo(
+            f"Warning: {len(old)} backup(s) may still hold it: {names}. "
+            "They go when newer backups push them out (the last 3 are kept)."
+        )
+
+
+def _register_facts(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
+    @app.command()
+    def facts(
+        limit: int = typer.Option(50, min=1, help="Show at most this many facts."),
+    ) -> None:
+        """List current facts: ids, predicate, tier, support. No values."""
+        settings = Settings()
+        key = store_factory().get_key()
+        if key is None or not settings.db_path.exists():
+            _refuse("no key in the key store, or no database. Run `pp init` first.", "Facts failed")
+        try:
+            conn = open_encrypted(settings.db_path, key)
+        except (WrongKeyError, InvalidKeyError):
+            _refuse("the stored key does not open the database.", "Facts failed")
+        try:
+            current = current_facts(conn, at=datetime.now(UTC))
+        finally:
+            conn.close()
+        typer.echo(f"Facts: {len(current)} current.")
+        for fact in current[:limit]:
+            typer.echo(
+                f"{fact.id}  {fact.predicate}  {fact.subject} {fact.object}  "
+                f"{fact.trust_tier}  support {fact.support_count}"
+            )
+
+
+def _register_scan(
+    app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories
+) -> None:
     @app.command()
     def scan() -> None:
         """Look for new, moved and missing photos in your source folders."""
@@ -328,11 +445,17 @@ def _register_scan(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> N
         if not settings.source_folders:
             _refuse("no source folders. Set PP_SOURCE_FOLDERS.", "Scan failed")
         with _open_writer(store_factory, "Scan failed") as writer:
-            report = scan_folders(settings.source_folders, writer, datetime.now(UTC))
+            report = scan_folders(
+                settings.source_folders,
+                writer,
+                datetime.now(UTC),
+                hmac_key=lambda: get_or_create_hmac_key(factories.hmac_store()),
+            )
         # Counts only: paths and file names are private and never printed (ADR 0010).
         typer.echo(
             f"Scan done: {report.new_photos} new photos, {report.jobs_created} jobs added, "
-            f"{report.edited} edited, {report.moved} moved, {report.missing} missing, "
+            f"{report.edited} edited, {report.forgotten} forgotten, {report.moved} moved, "
+            f"{report.missing} missing, "
             f"{report.waiting} waiting, {report.unreadable} unreadable, "
             f"{report.folders_not_found} folders not found."
         )
@@ -350,7 +473,7 @@ def _register_index(
         with writer:
             report = asyncio.run(_run_all_stages(writer, settings, factories))
             people = (
-                consolidate(writer, _consolidate_params(settings))
+                _consolidate_or_refuse(writer, _consolidate_params(settings), "Index failed")
                 if writer.submit(tables_exist).result()
                 else None
             )
@@ -368,7 +491,9 @@ def _register_index(
         writer = _open_writer(store_factory, "Consolidate failed")
         configure_logging()
         with writer:
-            report = consolidate(writer, _consolidate_params(settings))
+            report = _consolidate_or_refuse(
+                writer, _consolidate_params(settings), "Consolidate failed"
+            )
         typer.echo(_consolidate_line(report))
 
 
@@ -443,7 +568,7 @@ def _register_correct(app: typer.Typer, store_factory: Callable[[], KeyStore]) -
     def run_correction(op: str, **args: object) -> None:
         with _open_writer(store_factory, "Correction failed") as writer:
             try:
-                correct(writer, op, **args)
+                correct(writer, op, relations=Settings().state_relations, **args)
             except InputError as error:
                 _refuse(str(error), "Correction failed")
         typer.echo("Correction saved.")
@@ -489,6 +614,40 @@ def _register_correct(app: typer.Typer, store_factory: Callable[[], KeyStore]) -
     def correct_rename_place(place: int, name: str) -> None:
         """Give a place a new name. Its id stays."""
         run_correction("rename_place", place_id=place, name=name)
+
+    @correct_app.command("confirm-fact")
+    def correct_confirm_fact(fact: int) -> None:
+        """Say that a fact is true. This lifts an earlier rejection."""
+        run_correction("confirm_fact", fact_id=fact)
+
+    @correct_app.command("reject-fact")
+    def correct_reject_fact(fact: int) -> None:
+        """Say that a fact is false. It is not derived again."""
+        run_correction("reject_fact", fact_id=fact)
+
+    @correct_app.command("retract-fact")
+    def correct_retract_fact(fact: int) -> None:
+        """End a fact you stated, as of now. A derived fact needs reject-fact."""
+        run_correction("retract_fact", fact_id=fact, at=utc_text(datetime.now(UTC)))
+
+    @correct_app.command("state")
+    def correct_state(
+        predicate: str,
+        person: int,
+        relation: str,
+        since: Annotated[
+            datetime | None, typer.Option(formats=["%Y-%m-%d"], help="Start date, default now.")
+        ] = None,
+    ) -> None:
+        """State a fact yourself, for example: state relation_to_self 3 mother."""
+        start = since.replace(tzinfo=UTC) if since else datetime.now(UTC)
+        run_correction(
+            "state_fact",
+            predicate=predicate,
+            person_id=person,
+            relation=relation,
+            valid_from=utc_text(start),
+        )
 
     @correct_app.command("confirm-self")
     def correct_confirm_self(person: int) -> None:
@@ -572,6 +731,18 @@ def _register_places_episodes(app: typer.Typer, store_factory: Callable[[], KeyS
                 f"{e.id}  start_utc={e.start_utc}  end_utc={e.end_utc}  photos={e.photos}  "
                 f"place={e.place or '-'}  people={e.people}"
             )
+
+
+def _register_explain(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
+    @app.command("explain")
+    def explain_command(kind: str, id_: Annotated[str, typer.Argument(metavar="ID")]) -> None:
+        """Show where a derived row came from, down to photo ids. Ids and counts only."""
+        with _open_writer(store_factory, "Explain failed") as writer:
+            tree = writer.submit(lambda c: explain(c, kind, id_)).result()
+        if tree.root.gap:
+            _refuse(f"no lineage for {kind} {id_}.", "Explain failed")
+        for line in render_tree(tree, id_width=HASH_PREFIX_LENGTH):
+            typer.echo(line)
 
 
 def _register_docs(
@@ -658,13 +829,16 @@ def make_app(
 
     _register_init_doctor(app, store_factory, disk_free)
     _register_backup_recover(app, store_factory)
-    _register_scan(app, store_factory)
+    _register_scan(app, store_factory, factories)
+    _register_forget(app, store_factory, factories)
+    _register_facts(app, store_factory)
     _register_index(app, store_factory, factories)
     _register_ask(app, store_factory, factories)
     _register_people_review(app, store_factory)
     _register_correct(app, store_factory)
     _register_pin(app, store_factory, factories)
     _register_places_episodes(app, store_factory)
+    _register_explain(app, store_factory)
     _register_docs(app, store_factory, factories, opener or _default_opener)
     return app
 

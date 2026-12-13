@@ -29,6 +29,8 @@ from pixelpal.memory.faces_assign import (
     final_person,
     split_key,
 )
+from pixelpal.memory.facts import FactDraft, is_blocked, upsert_fact
+from pixelpal.memory.predicates import PREDICATES
 from pixelpal.times import utc_text
 
 Payload = dict[str, Any]
@@ -149,6 +151,61 @@ def _fx_rename_place(
     conn.execute(load_sql("internal/set_place_name.sql"), (payload["name"], payload["place_id"]))
 
 
+def _fx_retract_fact(
+    conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
+) -> None:
+    conn.execute(load_sql("internal/close_user_triple_facts.sql"), payload)
+
+
+def check_retract(conn: sqlcipher3.Connection, payload: Payload) -> None:
+    """Retract ends world time of an owner fact. A derived fact would come back at the next run."""
+    params = {k: payload[k] for k in ("subject", "predicate", "object")}
+    tiers = [r[0] for r in conn.execute(load_sql("internal/select_live_triple_tiers.sql"), params)]
+    if not tiers:
+        raise ValueError("no live fact with this subject, predicate and object")
+    if any(tier != "user" for tier in tiers):
+        raise ValueError("retract works on owner facts only; use reject for a derived fact")
+
+
+def _fx_confirm_fact(
+    conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
+) -> None:
+    """The row is the answer: `is_blocked` reads the log. Replay has nothing to redo."""
+
+
+def _fx_reject_fact(
+    conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
+) -> None:
+    """End record time of the triple's live facts, but only while this is still the newest answer.
+
+    Replay runs rows in id order against the whole log, so an older reject that the owner
+    later lifted does nothing.
+    """
+    triple = (payload["subject"], payload["predicate"], payload["object"])
+    if is_blocked(conn, *triple):
+        conn.execute(
+            load_sql("internal/expire_triple_facts.sql"),
+            dict(zip(("subject", "predicate", "object"), triple, strict=True)) | {"now": now},
+        )
+
+
+def _fx_state_fact(
+    conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
+) -> None:
+    """The owner states a fact. `upsert_fact` is idempotent: replay restores it after a rebuild."""
+    draft = FactDraft(
+        subject=payload["subject"],
+        predicate=payload["predicate"],
+        object=payload["object"],
+        valid_from=datetime.fromisoformat(payload["valid_from"]),
+        valid_to=None,
+        support_count=1,
+        confidence=1.0,
+        trust_tier="user",
+    )
+    upsert_fact(conn, draft, PREDICATES, now=datetime.fromisoformat(now))
+
+
 _EFFECTS: dict[str, Effect] = {
     "assign_face": _fx_assign_face,
     "merge_person": _fx_merge_person,
@@ -162,6 +219,10 @@ _EFFECTS: dict[str, Effect] = {
     "set_place": _fx_set_place,
     "clear_place": _fx_clear_place,
     "rename_place": _fx_rename_place,
+    "reject_fact": _fx_reject_fact,
+    "confirm_fact": _fx_confirm_fact,
+    "retract_fact": _fx_retract_fact,
+    "state_fact": _fx_state_fact,
 }
 # These ops aim at a photo alone: the row has `content_hash` and no `face_index`.
 _PHOTO_OPS = frozenset({"set_place", "clear_place"})
@@ -212,6 +273,8 @@ def apply_correction_conn(conn: sqlcipher3.Connection, op: str, *, now: str, **a
         photo = str(payload.pop("content_hash"))
         if op == "set_place":
             payload = _place_for_set(conn, photo, str(payload["name"]), now)
+    if op == "retract_fact":
+        check_retract(conn, payload)
     if op == "split_person":  # the id is made before the row, so the row can name it
         new_id = conn.execute(load_sql("internal/insert_user_person.sql"), (now,)).lastrowid
         payload["new_person_id"] = new_id
