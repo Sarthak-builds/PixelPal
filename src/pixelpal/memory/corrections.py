@@ -108,6 +108,12 @@ def _fx_confirm_self(
         conn.execute(load_sql("internal/set_self.sql"), (person,))
 
 
+def _fx_home_answer(
+    conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
+) -> None:
+    """The row is the fact: `confirmed_home` reads rows in id order. Replay has nothing to redo."""
+
+
 _EFFECTS: dict[str, Effect] = {
     "assign_face": _fx_assign_face,
     "merge_person": _fx_merge_person,
@@ -116,6 +122,8 @@ _EFFECTS: dict[str, Effect] = {
     "rename": _fx_rename,
     "add_alias": _fx_add_alias,
     "confirm_self": _fx_confirm_self,
+    "confirm_home": _fx_home_answer,
+    "reject_home": _fx_home_answer,
 }
 
 
