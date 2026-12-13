@@ -753,7 +753,10 @@ def _register_explain(app: typer.Typer, store_factory: Callable[[], KeyStore]) -
         with _open_writer(store_factory, "Explain failed") as writer:
             tree = writer.submit(lambda c: explain(c, kind, id_)).result()
         if tree.root.gap:
-            _refuse(f"no lineage for {kind} {id_}.", "Explain failed")
+            _refuse(
+                f"unknown answer {id_}." if kind == "answer" else f"no lineage for {kind} {id_}.",
+                "Explain failed",
+            )
         for line in render_tree(tree, id_width=HASH_PREFIX_LENGTH):
             typer.echo(line)
 
