@@ -1,5 +1,5 @@
 # 03 — People and corrections
-- status: not started
+- status: built (2026-12-13); CI, PR, and owner's real-face runs open
 - branch: phase/03-people-corrections
 - arch: architecture.md §6 (faces), §7.1, §7.7, §9
 - adr: 0009 (faces, spike S3), 0011 (assignment, no auto-merge), 0013 (corrections), 0016 (eval)
@@ -32,7 +32,7 @@ Grill decisions (2026-12-13): cosine threshold starts at 0.363 in config (OpenCV
 ## Tasks (one task = one session)
 Mode: AI = AI writes tests + code and explains · You-test = I write tests, AI writes code · You = I write both, AI hints + reviews
 Order: wave A = 3.1, 3.6; wave B = 3.2, then 3.3 and 3.4 in parallel; wave C = 3.5. Owner switched 3.2 to 3.4 to `AI` on 2026-12-13. Sub-agent rules as in phase 02 (worktree commits, merge into `phase/03-people-corrections`; push, PR, new dependency need the owner's yes; stop after 2 failed attempts; no real faces).
-Migrations: `0008` faces + `vec_face_sface` (3.1); `0009` persons, exemplars, `corrections` table (3.2; the not-this-person test needs it); `0010` `review_items` (3.3). 3.4 and 3.5 add no tables.
+Migrations: `0008` faces + `vec_face_sface` (3.1); `0009` persons, exemplars, `corrections` table (3.2; the not-this-person test needs it); `0010` `review_items` (3.3); `0011` `person_aliases` and `persons.is_self` (3.4, added for `add_alias` and `confirm_self`). 3.5 adds no tables. `review_items.kind` is `merge`, `low_margin` or `self`.
 
 ### 3.1 Face detect and embed stage — AI
 Tests (TDD order): 1. test_small_face_stored_but_marked_unclustered 2. test_embedding_is_unit_norm 3. test_quality_uses_detector_score_and_size
@@ -67,7 +67,9 @@ Face crops stay local and are deleted by hard forget. The MVP has no egress chan
 ## Eval impact
 First faces gate numbers for the evaluation report.
 
+Built notes (2026-12-13): `face_assignments` has no foreign key to `faces` (the stage re-inserts faces). A merge answered `no` only closes the review item (no correction op). Not measured: merge rate on the owner's real faces, S3 threshold (0.363 is a start value), a real-model face run beyond one public image. Known limit: `not_this_person` follows merges but not a model person rebuilt under a new id after a re-cluster.
+
 ## Done
 - [ ] Criteria pass, CI green
-- [ ] Coverage gate met
-- [ ] Tracker updated
+- [ ] Coverage gate met (94% at merge)
+- [x] Tracker updated
