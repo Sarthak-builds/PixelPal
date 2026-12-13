@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 2. Project
 PixelPal is a local, Windows-first memory for a personal photo gallery. It builds typed, versioned data in one encrypted SQLite file and answers who/when/where/document questions with sources. It is also a learning project: the owner learns each concept while building it.
 Build order: layer phases 00→09 (see `context/project-overview.md`). Phases 10–11 come after the MVP.
-Status: code is built phase by phase (see the tracker). ADRs 0001–0018 record the final choices. A choice with no ADR is still **proposed**. Spikes S1 to S4 and S6 gate some ADRs.
+Status: code is built phase by phase (see the tracker). ADRs 0001–0019 record the final choices. A choice with no ADR is still **proposed**. Spikes S1 to S4 and S6 gate some ADRs.
 
 ## 3. Context map
 Session start: read `context/progress-tracker.md` and the active spec only. Read everything else only when the task needs it, and only the relevant section.

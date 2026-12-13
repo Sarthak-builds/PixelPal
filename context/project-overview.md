@@ -51,9 +51,9 @@ Targets come from the research report. **Values are filled in only from real run
 | 01 | Foundations and L0 | [01-foundations](feature-specs/01-foundations.md) |
 | 02 | Search | [02-search](feature-specs/02-search.md) |
 | 03 | People and corrections | [03-people-corrections](feature-specs/03-people-corrections.md) |
-| 04 | Documents and sensitive tier | not written yet |
-| 05 | Places and episodes | not written yet |
-| 06 | Facts, provenance, consolidation, deletion | not written yet |
+| 04 | Documents and sensitive tier | [04-documents](feature-specs/04-documents.md) |
+| 05 | Places and episodes | [05-places-episodes](feature-specs/05-places-episodes.md) |
+| 06 | Facts, provenance, consolidation, deletion | [06-facts-provenance-deletion](feature-specs/06-facts-provenance-deletion.md) |
 | 07 | Query pipeline | not written yet |
 | 08 | Interfaces (web UI, floating launcher) | not written yet |
 | 09 | Evaluation release | not written yet |

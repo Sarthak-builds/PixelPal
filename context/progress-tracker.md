@@ -1,11 +1,11 @@
 # Progress Tracker
 
 updated: 2026-12-13
-phase: 06 Facts, provenance, consolidation, deletion (built on the code side; uncommitted)
+phase: 06 Facts, provenance, consolidation, deletion (built; PR #18 open)
 spec: context/feature-specs/06-facts-provenance-deletion.md
-task: all 13 tickets built (wave A and B). Next: the owner reviews, approves the one bulk commit, then push and PR. Phase 07 (query pipeline) needs a grill first.
+task: all 13 tickets built and committed (`7eae8bc`), pushed, PR #18 open (CI running). Next: the owner reviews and merges PR #18. Phase 07 (query pipeline) needs a grill first.
 branch: phase/06-facts-provenance-deletion (worktree D:\PixelPal\wt-phase06; merged with main after phase 05)
-status: phases 00 to 05 closed on the code side; phase 06 built (not committed). Owner runs open: real faces (S3, merge rate), real models (phase 02), real cards (phase 04). Owner decisions open: `other`-type photos cannot be revealed; passport and licence patterns mask all OCR text.
+status: phases 00 to 05 closed on the code side; phase 06 built, PR #18 open. Owner runs open: real faces (S3, merge rate), real models (phase 02), real cards (phase 04). Owner decisions open: `other`-type photos cannot be revealed; passport and licence patterns mask all OCR text.
 
 ## Next
 1. **Owner:** (a) on your machine: `uv sync --extra faces --extra embed --extra ocr`, then the integration tests, S3, the local merge-rate check on your labelled faces, and a local test on real ID cards (phase 04; real-card results are `not measured`); (b) decisions open: recall fix for face fragmentation (second merge-proposal pass in `pp consolidate`; synthetic recall is 0.38 to 0.45), `other`-type photos blurred but not revealable, passport and licence patterns mask all OCR text; (c) free space on C: and move the page file to D: (user variables point temp, uv cache, venv and `PP_DB_PATH` to D:); delete `C:\Workspace\PixelPal\.venv` (a hook blocks the agent). Phase 02 items spaced-run masking and stale text vector are done (ticket 4.1).
@@ -15,7 +15,7 @@ status: phases 00 to 05 closed on the code side; phase 06 built (not committed).
 5. Phase 05 is merged (spec `context/feature-specs/05-places-episodes.md`, ADR 0018, report `docs/eval-reports/05-places-episodes.md`). **Owner:** (a) download GeoNames and OSM dumps, build the reference file with `scripts/build_reference.py`, set `PP_PLACES_REFERENCE_PATH`, and run `pp scan`, `pp index`, `pp episodes`, `pp places` on your gallery (real numbers are `not measured`); (b) decide: OSM polygon centroids in the reference build (parks and many cafes are polygons; today only Points are kept; recommended as a small follow-up ticket); (c) answer the home card in `pp review` when it appears. Later grill: phase 11 (Android).
 6. `/teach` workspace is in `docs/learning/`. Lesson 1 waits for the owner. Teach the memory layer before phases 03 to 06.
 7. Phase 01: 10 tickets are published in `context/feature-specs/01-foundations.md` (owner approved the breakdown on 2026-12-13). Start with 1.1 (repo, config, CI): the agent plans it and waits for approval. Tickets 1.1 and 1.2 run interactively. Standing approval for the trial: after 1.2, tickets 1.3, 1.4, 1.9 may run as sub-agents via `/implement-spec`; sub-agents may commit on worktree branches and merge into `phase/01-foundations`. Pushes, PRs, and `main` need the owner's yes each time. Tickets 1.5 and 1.10 are the owner's (`You-test`).
-8. **Owner, phase 06:** review the uncommitted work in `D:\PixelPal\wt-phase06` (`git status`), then approve one commit, a push, and a PR. Decisions to confirm: (a) wave B defaults (a forget deletes every dependent fact and episode, then `pp consolidate` rebuilds them); (b) `support_count` is a recomputed total, not a sum (ADR 0019); (c) `confirm_fact` only lifts a block, it does not raise trust. Run `pp forget` and `pp facts` on a copy of your real DB (real numbers are `not measured`). The worktree branch `phase/06-facts-provenance-deletion` has the phase 05 merge commit and the spec commit already.
+8. **Owner, phase 06:** review and merge PR #18 (https://github.com/Sarthak-builds/PixelPal/pull/18). Decisions to confirm: (a) wave B defaults (a forget deletes every dependent fact and episode, then `pp consolidate` rebuilds them); (b) `support_count` is a recomputed total, not a sum (ADR 0019); (c) `confirm_fact` only lifts a block, it does not raise trust. Run `pp forget` and `pp facts` on a copy of your real DB (real numbers are `not measured`).
 
 ## Blockers
 - Phase 05 known limits (not defects): the home card key is the earliest night photo, so an older photo scanned later can change the key and ask again; undoing `set_place` brings the derived place back at the next `pp index`, not at once; the `0021` rebuild of `review_items` resets its id counter to the max id; `mypy eval` has an old error at `eval/recall.py:105` (outside the `mypy src` gate); the locality radius (5000 m) and `home` `min_samples` (3) are unmeasured start values; the segmenter misses one gallery boundary by design (gap ratio about 5, rule needs 17).
@@ -39,7 +39,7 @@ status: phases 00 to 05 closed on the code side; phase 06 built (not committed).
 | 03 | People and corrections | done (PR #14); real-face runs open |
 | 04 | Documents and sensitive tier | done (PR #15); real-card runs open |
 | 05 | Places and episodes | done (PR #16); real-gallery runs open |
-| 06 | Facts, provenance, consolidation, deletion | built (6.1 to 6.13, uncommitted); report `docs/eval-reports/06-facts-provenance-deletion.md` |
+| 06 | Facts, provenance, consolidation, deletion | built (6.1 to 6.13), PR #18 open; report `docs/eval-reports/06-facts-provenance-deletion.md` |
 | 07 | Query pipeline | not started |
 | 08 | Interfaces | not started |
 | 09 | Evaluation release | not started |
