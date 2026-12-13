@@ -135,3 +135,9 @@ class Settings(BaseSettings):
     episode_gps_jump_m: float = 1500.0
     episode_merge_max_gap_hours: float = 2.0
     episode_merge_radius_m: float = 200.0
+
+    # Trip grouping start values (ADR 0018; architecture.md section 7.2 step 6). Measured later.
+    trip_min_distance_km: float = 75.0
+    trip_max_gap_days: float = 2.0
+    trip_min_episodes: int = 2
+    trip_min_span_days: float = 1.0
