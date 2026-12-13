@@ -1,18 +1,22 @@
-"""The stages the worker can run: `exif`, `thumb`, `embed_img`, `faces`, `ocr` and `embed_txt`."""
+"""Stages the worker can run: `exif`, `thumb`, `embed_img`, `faces`, `ocr`, `docs`, `embed_txt`."""
 
+import json
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
+import numpy as np
 import sqlcipher3
 
 from pixelpal.db.sql import load_sql
 from pixelpal.ingest.jobs import (
+    DOCS_MODEL_ID,
     EMBED_MODEL_ID,
     EXIF_MODEL_ID,
     FACES_MODEL_ID,
     OCR_MODEL_ID,
+    STAGE_DOCS,
     STAGE_EMBED_IMG,
     STAGE_EMBED_TXT,
     STAGE_EXIF,
@@ -24,10 +28,12 @@ from pixelpal.ingest.jobs import (
     requeue,
 )
 from pixelpal.ingest.workers import SourceFile
+from pixelpal.memory.documents import link_photo, unlink_photo
 from pixelpal.perception.embedder import Embedder
 from pixelpal.perception.exif_tags import read_exif_tags
 from pixelpal.perception.exif_time import ResolvedTime, resolve_time
 from pixelpal.perception.faces import FaceDetector, FaceEmbedder, FaceParams, FoundFace, find_faces
+from pixelpal.perception.id_docs import DocParams, IdDetection, classify_document
 from pixelpal.perception.masking import MaskedText, mask_ids
 from pixelpal.perception.ocr import OcrEngine, read_text
 from pixelpal.perception.thumbs import THUMB_SIZE, make_thumbnail
@@ -109,6 +115,7 @@ class OcrStage:
         old = conn.execute(load_sql("internal/select_photo_text.sql"), (content_hash,)).fetchone()
         if old is None or old[0] != result.text:
             requeue(conn, content_hash, STAGE_EMBED_TXT, EMBED_MODEL_ID, self.now())
+            requeue(conn, content_hash, STAGE_DOCS, DOCS_MODEL_ID, self.now())  # input changed
         else:
             enqueue(conn, content_hash, STAGE_EMBED_TXT, EMBED_MODEL_ID, self.now())
         stamp = utc_text(self.now())
@@ -246,3 +253,77 @@ class EmbedTxtStage:
         conn.execute(load_sql("internal/delete_vec_txt.sql"), (content_hash,))
         year = _taken_year(conn, content_hash)
         conn.execute(load_sql("internal/insert_vec_txt.sql"), (content_hash, year, result))
+
+
+@dataclass(frozen=True)
+class _DocInput:
+    text: str  # masked OCR text
+    prototype: bytes  # float32 vector of the prototype prompt
+
+
+@dataclass(frozen=True)
+class DocStage:
+    """Is this photo an ID document? Which one? (spec 04; `classify_document`).
+
+    It reads the stored masked text (`needs_text`: with no text the job waits, unchanged), the
+    stored `id_detections`, and the stored image vector. `compute` only embeds the prototype
+    prompt (CPU, once per stage object). `save` classifies and writes `doc_detections` and, when
+    the document has a number, links the photo to its `documents` entity. A photo with no document
+    signal gets no row: a re-run that finds no signal removes the old row and link. Same input,
+    same output (idempotent).
+    """
+
+    embedder: Embedder
+    prompt: str
+    params: DocParams
+    now: Callable[[], datetime]
+    name: str = STAGE_DOCS
+    model_id: str = DOCS_MODEL_ID
+    needs_text: bool = True
+    _prototype: list[bytes] = field(default_factory=list, compare=False, repr=False)
+
+    def compute(self, source: SourceFile) -> _DocInput:
+        if not self._prototype:  # one short text per run, not one per photo
+            self._prototype.append(bytes(self.embedder.embed_text([self.prompt])[0].tobytes()))
+        return _DocInput(source.data.decode("utf-8"), self._prototype[0])
+
+    def save(self, conn: sqlcipher3.Connection, content_hash: str, result: _DocInput) -> None:
+        rows = conn.execute(load_sql("internal/select_id_detections.sql"), (content_hash,))
+        detections = [IdDetection(r[0], r[1], r[2]) for r in rows.fetchall()]
+        similarity = _image_similarity(conn, content_hash, result.prototype)
+        found = classify_document(result.text, detections, similarity, params=self.params)
+        unlink_photo(conn, content_hash)
+        if found.doc_type == "none":
+            conn.execute(load_sql("internal/delete_doc_detection.sql"), (content_hash,))
+            return
+        stamp = utc_text(self.now())
+        conn.execute(
+            load_sql("internal/upsert_doc_detection.sql"),
+            (
+                content_hash,
+                found.doc_type,
+                found.confidence,
+                found.masked_number,
+                found.number_hmac,
+                json.dumps(list(found.signals)),
+                stamp,
+            ),
+        )
+        if found.masked_number is not None and found.number_hmac is not None:
+            link_photo(
+                conn, content_hash, found.doc_type, found.masked_number, found.number_hmac, stamp
+            )
+
+
+def _image_similarity(
+    conn: sqlcipher3.Connection, content_hash: str, prototype: bytes
+) -> float | None:
+    """Cosine of the stored image vector and the prototype. Both are unit length: a dot product."""
+    row = conn.execute(load_sql("internal/select_vec_img.sql"), (content_hash,)).fetchone()
+    if row is None:
+        return None
+    image = np.frombuffer(row[0], dtype=np.float32)
+    text = np.frombuffer(prototype, dtype=np.float32)
+    if image.shape != text.shape:
+        return None
+    return float(np.dot(image, text))
