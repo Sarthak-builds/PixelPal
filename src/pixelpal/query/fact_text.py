@@ -15,7 +15,7 @@ import sqlcipher3
 from pixelpal.db.sql import load_sql
 from pixelpal.memory.facts import Fact, current_facts
 from pixelpal.memory.predicates import HOLDS_PREDICATES
-from pixelpal.perception.embedder import Embedder
+from pixelpal.perception.embedder import Embedder, normalise_float32
 
 MIN_SCORE = 0.5  # start value; no measurement yet (ADR 0020)
 
@@ -122,7 +122,7 @@ def embed_fact_texts(conn: sqlcipher3.Connection, embedder: Embedder, now: datet
     pending = pending_fact_texts(conn, now)
     if not pending:
         return 0
-    vectors = embedder.embed_documents([text for _, text in pending])
+    vectors = normalise_float32(embedder.embed_documents([text for _, text in pending]))
     for (fact, text), vector in zip(pending, vectors, strict=True):
         identified = {"id": int(fact.id)}
         conn.execute(load_sql("internal/delete_vec_txt_fact.sql"), identified)
