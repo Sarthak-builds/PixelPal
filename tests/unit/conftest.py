@@ -2,6 +2,7 @@ import io
 import os
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 from PIL import ExifTags, Image
@@ -41,6 +42,10 @@ def make_jpeg(
     offset: str | None = None,
     gps_date: str | None = None,
     gps_time: tuple[float, float, float] | None = None,
+    gps_lat: tuple[tuple[Any, ...], str] | None = None,
+    gps_lon: tuple[tuple[Any, ...], str] | None = None,
+    make: str | None = None,
+    model: str | None = None,
 ) -> bytes:
     """A tiny fake JPEG (flat colour) with the EXIF tags given. No real photo is ever used."""
     exif = Image.Exif()
@@ -53,6 +58,14 @@ def make_jpeg(
         gps_ifd[29] = gps_date
     if gps_time is not None:
         gps_ifd[7] = gps_time
+    if gps_lat is not None:
+        gps_ifd[1], gps_ifd[2] = gps_lat[1], gps_lat[0]
+    if gps_lon is not None:
+        gps_ifd[3], gps_ifd[4] = gps_lon[1], gps_lon[0]
+    if make is not None:
+        exif[0x010F] = make
+    if model is not None:
+        exif[0x0110] = model
     buffer = io.BytesIO()
     Image.new("RGB", (8, 8), (10, 20, 30)).save(buffer, "JPEG", exif=exif)
     return buffer.getvalue()
