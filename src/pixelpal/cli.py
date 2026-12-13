@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import NoReturn
+from typing import Annotated, NoReturn
 
 import typer
 
@@ -42,6 +42,8 @@ from pixelpal.memory.consolidate import (
     consolidate,
     tables_exist,
 )
+from pixelpal.memory.people import InputError, correct, list_people
+from pixelpal.memory.review import answer_item, card, open_items
 from pixelpal.memory.service import search_photos
 from pixelpal.perception.embedder import Embedder, SentenceEmbedder
 from pixelpal.perception.faces import FaceEngine, FaceParams, OpenCvFaceEngine
@@ -102,6 +104,26 @@ def _consolidate_line(report: ConsolidateReport) -> str:
 def _refuse(message: str, prefix: str = "Not changed") -> NoReturn:
     typer.echo(f"{prefix}: {message}", err=True)
     raise typer.Exit(code=1)
+
+
+def _open_writer(store_factory: Callable[[], KeyStore], prefix: str) -> Writer:
+    """Open the writer with the keyring key, or stop with a clear error and exit code 1."""
+    settings = Settings()
+    key = store_factory().get_key()
+    if key is None or not settings.db_path.exists():
+        _refuse("no key in the key store, or no database. Run `pp init` first.", prefix)
+    try:
+        return Writer(settings.db_path, key)
+    except (WrongKeyError, InvalidKeyError):
+        _refuse("the stored key does not open the database.", prefix)
+
+
+def _ask_choice() -> str:
+    """Ask until the owner gives y, n, s (skip, item stays open) or q (stop)."""
+    while True:
+        choice = str(typer.prompt("yes / no / skip / quit [y/n/s/q]")).strip().lower()[:1]
+        if choice in ("y", "n", "s", "q"):
+            return choice
 
 
 def _build[T](factory: Callable[[], T], extra: str, prefix: str = "Index failed") -> T:
@@ -321,6 +343,83 @@ def make_app(
                 f"{h.retriever}#{h.rank}" + ("*" if h.exact else "") for h in result.hits
             )
             typer.echo(f"{result.content_hash[:HASH_PREFIX_LENGTH]}  {result.score:.4f}  {where}")
+
+    @app.command()
+    def people(
+        all_: bool = typer.Option(False, "--all", help="Include hidden persons."),
+    ) -> None:
+        """List persons: id, name, face count, self marker, alias count. Counts only."""
+        with _open_writer(store_factory, "People failed") as writer:
+            rows = writer.submit(lambda c: list_people(c, include_hidden=all_)).result()
+        for p in rows:
+            typer.echo(
+                f"{p.id}  {p.display_name or 'unnamed'}  "
+                f"{'visible' if p.visible else 'hidden'}  faces={p.faces}  "
+                f"aliases={p.aliases}" + ("  self" if p.is_self else "")
+            )
+
+    @app.command()
+    def review(limit: int | None = typer.Option(None, min=1, help="Ask at most N items.")) -> None:
+        """Answer open review items one by one, oldest first. Nothing applies without an answer."""
+        with _open_writer(store_factory, "Review failed") as writer:
+            items = writer.submit(lambda c: open_items(c, limit)).result()
+            if not items:
+                typer.echo("No open items.")
+            for item in items:
+                typer.echo(card(item))
+                choice = _ask_choice()
+                if choice == "q":
+                    break
+                if choice != "s":
+                    answer_item(writer, item, yes=choice == "y")
+
+    correct_app = typer.Typer(no_args_is_help=True, help="Change people directly.")
+    app.add_typer(correct_app, name="correct")
+
+    def run_correction(op: str, **args: object) -> None:
+        with _open_writer(store_factory, "Correction failed") as writer:
+            try:
+                correct(writer, op, **args)
+            except InputError as error:
+                _refuse(str(error), "Correction failed")
+        typer.echo("Correction saved.")
+
+    @correct_app.command("rename")
+    def correct_rename(person: int, name: str) -> None:
+        """Set the display name of a person."""
+        run_correction("rename", person_id=person, display_name=name)
+
+    @correct_app.command("add-alias")
+    def correct_add_alias(person: int, alias: str) -> None:
+        """Add an alias to a person."""
+        run_correction("add_alias", person_id=person, alias=alias)
+
+    @correct_app.command("merge")
+    def correct_merge(source: int, target: int) -> None:
+        """Merge the source person into the target. The source stays as a tombstone."""
+        run_correction("merge_person", source=source, target=target)
+
+    @correct_app.command("split")
+    def correct_split(
+        faces: Annotated[list[str], typer.Argument(help="<photo id>:<face number>")],
+    ) -> None:
+        """Move the faces to a new person."""
+        run_correction("split_person", faces=faces)
+
+    @correct_app.command("assign")
+    def correct_assign(face: str, person: int) -> None:
+        """Say that a face belongs to a person."""
+        run_correction("assign_face", face=face, person_id=person)
+
+    @correct_app.command("not-this-person")
+    def correct_not_this_person(face: str, person: int) -> None:
+        """Say that a face does not belong to a person."""
+        run_correction("not_this_person", face=face, person_id=person)
+
+    @correct_app.command("confirm-self")
+    def correct_confirm_self(person: int) -> None:
+        """Say that this person is you."""
+        run_correction("confirm_self", person_id=person)
 
     @app.command()
     def recover() -> None:

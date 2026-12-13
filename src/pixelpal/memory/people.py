@@ -1,0 +1,96 @@
+"""People for the owner: a counts-only listing and checked corrections (spec 03, ticket 3.5).
+
+Nothing here prints a path or text from a photo. Ids and counts only (ADR 0010). Every write goes
+through `apply_correction_conn`, so it is a row in `corrections` first, then its effect.
+"""
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+import sqlcipher3
+
+from pixelpal.db.sql import load_sql
+from pixelpal.db.writer import Writer
+from pixelpal.memory.corrections import apply_correction_conn
+from pixelpal.memory.faces_assign import FaceId
+from pixelpal.times import utc_text
+
+HEX = frozenset("0123456789abcdef")
+MIN_HASH_PREFIX = 6
+PERSON_KEYS = ("person_id", "source", "target")
+
+
+class InputError(ValueError):
+    """The owner's input does not name something real. The message is safe to print."""
+
+
+@dataclass(frozen=True)
+class PersonRow:
+    id: int
+    display_name: str | None
+    visible: bool
+    is_self: bool
+    faces: int
+    aliases: int
+
+
+def list_people(conn: sqlcipher3.Connection, *, include_hidden: bool) -> list[PersonRow]:
+    rows = conn.execute(load_sql("internal/select_people_summary.sql"), (int(include_hidden),))
+    return [PersonRow(r[0], r[1], bool(r[2]), bool(r[3]), r[4], r[5]) for r in rows.fetchall()]
+
+
+def require_live_person(conn: sqlcipher3.Connection, person_id: int) -> None:
+    row = conn.execute(load_sql("internal/select_person_merge.sql"), (person_id,)).fetchone()
+    if row is None:
+        raise InputError(f"person {person_id} does not exist.")
+    if row[0] is not None:
+        raise InputError(f"person {person_id} was merged into person {row[0]}.")
+
+
+def person_is_live(conn: sqlcipher3.Connection, person_id: int) -> bool:
+    row = conn.execute(load_sql("internal/select_person_merge.sql"), (person_id,)).fetchone()
+    return row is not None and row[0] is None
+
+
+def resolve_face(conn: sqlcipher3.Connection, text: str) -> FaceId:
+    """Read '<content_hash or prefix>:<face_index>'. The prefix must name one stored face."""
+    prefix, _, index = text.rpartition(":")
+    if not index.isdigit() or len(prefix) < MIN_HASH_PREFIX or not set(prefix) <= HEX:
+        raise InputError(f"'{text}' is not a face. Use <photo id>:<face number>.")
+    rows = conn.execute(
+        load_sql("internal/select_face_by_hash_prefix.sql"), (prefix, int(index))
+    ).fetchall()
+    if not rows:
+        raise InputError(f"no face matches '{text}'.")
+    if len(rows) > 1:
+        raise InputError(f"'{text}' matches more than one face. Use a longer photo id.")
+    return str(rows[0][0]), int(rows[0][1])
+
+
+def _check(conn: sqlcipher3.Connection, op: str, args: dict[str, Any]) -> dict[str, Any]:
+    """Validate the owner's input and turn face text into stable keys."""
+    checked = dict(args)
+    for key in PERSON_KEYS:
+        if key in checked:
+            require_live_person(conn, int(checked[key]))
+    if "face" in checked:
+        checked["face"] = resolve_face(conn, checked["face"])
+    if "faces" in checked:
+        checked["faces"] = [resolve_face(conn, text) for text in checked["faces"]]
+    if op == "merge_person" and checked["source"] == checked["target"]:
+        raise InputError("source and target are the same person.")
+    for key in ("display_name", "alias"):
+        if key in checked and not str(checked[key]).strip():
+            raise InputError("the name is empty.")
+    return checked
+
+
+def correct(writer: Writer, op: str, **args: Any) -> int:
+    """Check the input, then append the correction and run its effect in one writer job."""
+    stamp = utc_text(datetime.now(UTC))
+
+    def job(conn: sqlcipher3.Connection) -> int:
+        return apply_correction_conn(conn, op, now=stamp, **_check(conn, op, args))
+
+    return writer.submit(job).result()
