@@ -19,7 +19,7 @@ from eval.metrics.faces import BCubed, bcubed, merge_rate, split_rate
 from pixelpal.config import Settings
 from pixelpal.db.migrate import migrate
 from pixelpal.db.sql import SQL_DIR
-from pixelpal.memory.faces_assign import assign_faces
+from pixelpal.memory.faces_assign import AssignParams, assign_faces
 
 NOW = "2026-01-01T00:00:00Z"
 SIBLING_PAIR = ("id00", "id01")
@@ -88,15 +88,7 @@ def run_faces_eval(
     s = Settings()
     keys = [(f.content_hash, f.face_index) for f in faces]
     for _ in range(2):  # second pass: what `pp consolidate` does for deferred faces
-        assign_faces(
-            conn,
-            keys,
-            max_dist=s.faces_max_dist,
-            now=NOW,
-            min_faces=s.faces_min_faces,
-            margin_min=s.faces_margin_min,
-            max_exemplars=s.faces_exemplars_max,
-        )
+        assign_faces(conn, keys, AssignParams.from_settings(s), now=NOW)
     rows = {
         (r[0], r[1]): int(r[2])
         for r in conn.execute("select content_hash, face_index, person_id from face_assignments")

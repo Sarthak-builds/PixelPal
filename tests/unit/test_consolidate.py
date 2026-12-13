@@ -3,13 +3,14 @@ import json
 import pytest
 import sqlcipher3
 from tests.unit.test_faces_assign import NOW, add_face, add_person, vec
+from tests.unit.test_faces_assign import PARAMS as ASSIGN
 from tests.unit.test_fts import connect_memory
 
 from pixelpal.db.migrate import migrate
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.memory.consolidate import ConsolidateParams, consolidate_connection
 
-PARAMS = ConsolidateParams(max_dist=0.637, merge_dist=0.5)
+PARAMS = ConsolidateParams(assign=ASSIGN, merge_dist=0.5)
 
 
 @pytest.fixture

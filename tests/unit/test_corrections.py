@@ -2,7 +2,7 @@ import json
 
 import pytest
 import sqlcipher3
-from tests.unit.test_faces_assign import MAX_DIST, NOW, add_face, person_of, vec
+from tests.unit.test_faces_assign import NOW, PARAMS, add_face, person_of, vec
 from tests.unit.test_fts import connect_memory
 
 from pixelpal.db.migrate import migrate
@@ -22,7 +22,7 @@ def cluster_two_people(conn: sqlcipher3.Connection) -> tuple[list[FaceId], list[
     """Five faces near axis 0 and five near axis 1, assigned by the model."""
     a = [add_face(conn, f"a{n}", vec(0, 9, 0.05 * n)) for n in range(5)]
     b = [add_face(conn, f"b{n}", vec(1, 9, 0.05 * n)) for n in range(5)]
-    assign_faces(conn, a + b, max_dist=MAX_DIST, now=NOW)
+    assign_faces(conn, a + b, PARAMS, now=NOW)
     return a, b
 
 
@@ -32,7 +32,7 @@ def test_user_assignment_survives_recluster(conn: sqlcipher3.Connection) -> None
     assert bob is not None
     apply_correction_conn(conn, "assign_face", now=NOW, face=a[2], person_id=bob)
 
-    recluster_conn(conn, model_id="face-v2", max_dist=MAX_DIST, now=NOW)
+    recluster_conn(conn, model_id="face-v2", params=PARAMS, now=NOW)
 
     assert person_of(conn, a[2]) == bob
     source = conn.execute(
@@ -111,7 +111,7 @@ def test_merge_then_recluster_with_new_model_keeps_every_user_assignment(
     apply_correction_conn(conn, "merge_person", now=NOW, source=ann, target=bob)
     before = user_rows(conn)
 
-    recluster_conn(conn, model_id="face-v2", max_dist=MAX_DIST, now=NOW)
+    recluster_conn(conn, model_id="face-v2", params=PARAMS, now=NOW)
 
     assert user_rows(conn) == before
     assert {person_of(conn, f) for f in a + b} == {bob}
@@ -167,7 +167,7 @@ def test_not_this_person_pair_is_never_assigned_after_recluster(
 
     assert person_of(conn, a[4]) is None  # the link is cut at once
 
-    recluster_conn(conn, model_id="face-v2", max_dist=MAX_DIST, now=NOW)
+    recluster_conn(conn, model_id="face-v2", params=PARAMS, now=NOW)
 
     assert person_of(conn, a[4]) != ann
 

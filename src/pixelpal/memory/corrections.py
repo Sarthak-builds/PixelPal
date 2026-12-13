@@ -21,6 +21,7 @@ from pixelpal.db.sql import load_sql
 from pixelpal.db.writer import Writer
 from pixelpal.memory.faces_assign import (
     DEFAULT_MAX_EXEMPLARS,
+    AssignParams,
     FaceId,
     assign_faces,
     face_key,
@@ -160,10 +161,8 @@ def recluster_conn(
     conn: sqlcipher3.Connection,
     *,
     model_id: str,
-    max_dist: float,
+    params: AssignParams,
     now: str,
-    min_faces: int = 3,
-    margin_min: float = 0.05,
 ) -> None:
     """Forced full re-cluster: drop model rows only, assign again, replay corrections.
 
@@ -175,9 +174,7 @@ def recluster_conn(
     conn.execute(load_sql("internal/set_faces_model_id.sql"), (model_id,))
     keys = conn.execute(load_sql("internal/select_clustered_face_keys.sql")).fetchall()
     faces = [split_key(r[0]) for r in keys]
-    assign_faces(
-        conn, faces, max_dist=max_dist, now=now, min_faces=min_faces, margin_min=margin_min
-    )
+    assign_faces(conn, faces, params, now=now)
     replay_conn(conn, now=now)
 
 

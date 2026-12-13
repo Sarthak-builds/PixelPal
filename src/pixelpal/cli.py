@@ -42,6 +42,7 @@ from pixelpal.memory.consolidate import (
     consolidate,
     tables_exist,
 )
+from pixelpal.memory.faces_assign import AssignParams
 from pixelpal.memory.people import InputError, correct, list_people
 from pixelpal.memory.review import answer_item, card, open_items
 from pixelpal.memory.service import search_photos
@@ -84,11 +85,8 @@ def _real_factories() -> Factories:
 
 def _consolidate_params(settings: Settings) -> ConsolidateParams:
     return ConsolidateParams(
-        max_dist=settings.faces_max_dist,
+        assign=AssignParams.from_settings(settings),
         merge_dist=1.0 - settings.faces_merge_cosine_min,
-        min_faces=settings.faces_min_faces,
-        margin_min=settings.faces_margin_min,
-        max_exemplars=settings.faces_exemplars_max,
     )
 
 

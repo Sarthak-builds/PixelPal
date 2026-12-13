@@ -16,7 +16,7 @@ from numpy.typing import NDArray
 
 from pixelpal.db.sql import load_sql
 from pixelpal.db.writer import Writer
-from pixelpal.memory.faces_assign import FaceId, assign_faces
+from pixelpal.memory.faces_assign import AssignParams, FaceId, assign_faces
 from pixelpal.times import utc_text
 
 Vector = NDArray[np.float32]
@@ -24,11 +24,8 @@ Vector = NDArray[np.float32]
 
 @dataclass(frozen=True)
 class ConsolidateParams:
-    max_dist: float  # assignment: cosine distance, 1 - faces_match_cosine_min
+    assign: AssignParams
     merge_dist: float  # merge proposal: cosine distance, 1 - faces_merge_cosine_min
-    min_faces: int = 3
-    margin_min: float = 0.05
-    max_exemplars: int = 20
 
 
 @dataclass(frozen=True)
@@ -70,7 +67,7 @@ def _refresh_person(
     conn: sqlcipher3.Connection, person_id: int, params: ConsolidateParams, now: str
 ) -> None:
     keys, vectors = _person_faces(conn, person_id)
-    chosen = {keys[i] for i in farthest_point_indexes(vectors, params.max_exemplars)}
+    chosen = {keys[i] for i in farthest_point_indexes(vectors, params.assign.max_exemplars)}
     held = {
         r[0]
         for r in conn.execute(
@@ -155,15 +152,7 @@ def consolidate_connection(
     conn: sqlcipher3.Connection, params: ConsolidateParams, now: str
 ) -> ConsolidateReport:
     """Run the whole pass on the writer connection. Use `consolidate` from outside."""
-    results = assign_faces(
-        conn,
-        _deferred_faces(conn),
-        max_dist=params.max_dist,
-        now=now,
-        min_faces=params.min_faces,
-        margin_min=params.margin_min,
-        max_exemplars=params.max_exemplars,
-    )
+    results = assign_faces(conn, _deferred_faces(conn), params.assign, now=now)
     refresh_exemplars(conn, params, now)
     return ConsolidateReport(
         assigned=sum(r.outcome in ("joined", "created") for r in results),
