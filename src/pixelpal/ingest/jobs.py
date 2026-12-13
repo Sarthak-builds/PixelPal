@@ -14,6 +14,9 @@ STAGE_THUMB = "thumb"
 THUMB_MODEL_ID = "thumb-v1"  # version of our own thumbnail code
 STAGE_OCR = "ocr"
 OCR_MODEL_ID = "ocr-v1"  # version of our gate and masking code; bump it to re-run OCR
+STAGE_EMBED_IMG = "embed_img"
+STAGE_EMBED_TXT = "embed_txt"
+EMBED_MODEL_ID = "eg2-768-v1"  # version of our embedding code and prompts; bump it to re-embed
 STALE_AFTER = timedelta(minutes=10)  # start value (ADR 0010)
 MAX_ATTEMPTS = 3  # ADR 0010: after 3 failed attempts a job stays failed
 
@@ -26,6 +29,11 @@ def enqueue(
         load_sql("internal/enqueue_job.sql"), (content_hash, stage, model_id, utc_text(now))
     )
     return cursor.rowcount == 1
+
+
+def count_pending(conn: sqlcipher3.Connection, stage: str, model_id: str) -> int:
+    row = conn.execute(load_sql("internal/count_pending_jobs.sql"), (stage, model_id)).fetchone()
+    return int(row[0])
 
 
 def reset_stale(conn: sqlcipher3.Connection, now: datetime) -> int:

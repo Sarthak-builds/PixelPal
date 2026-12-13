@@ -11,8 +11,12 @@ from pixelpal.db.sql import load_sql
 from pixelpal.db.writer import Writer
 from pixelpal.ingest.hashing import sha256_file
 from pixelpal.ingest.jobs import (
+    EMBED_MODEL_ID,
     EXIF_MODEL_ID,
+    OCR_MODEL_ID,
+    STAGE_EMBED_IMG,
     STAGE_EXIF,
+    STAGE_OCR,
     STAGE_THUMB,
     THUMB_MODEL_ID,
     enqueue,
@@ -21,6 +25,14 @@ from pixelpal.times import utc_text
 
 # ADR 0010: JPEG, HEIC, PNG and WebP.
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".heic", ".png", ".webp"}
+# Stage order: exif, thumb, embed_img, ocr, embed_txt. `embed_txt` is queued by the OCR stage,
+# when text was stored.
+PHOTO_STAGES = (
+    (STAGE_EXIF, EXIF_MODEL_ID),
+    (STAGE_THUMB, THUMB_MODEL_ID),
+    (STAGE_EMBED_IMG, EMBED_MODEL_ID),
+    (STAGE_OCR, OCR_MODEL_ID),
+)
 MIN_AGE = timedelta(seconds=8)  # start value (ADR 0010)
 
 
@@ -97,7 +109,7 @@ def _apply(
             load_sql("internal/upsert_file.sql"),
             (str(item.path), item.content_hash, item.size_bytes, item.mtime_ns, stamp, stamp),
         )
-        for stage, model_id in ((STAGE_EXIF, EXIF_MODEL_ID), (STAGE_THUMB, THUMB_MODEL_ID)):
+        for stage, model_id in PHOTO_STAGES:
             if enqueue(conn, item.content_hash, stage, model_id, now):
                 report.jobs_created += 1
     for path, (content_hash, status) in known.items():

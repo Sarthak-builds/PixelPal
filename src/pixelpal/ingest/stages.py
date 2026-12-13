@@ -1,4 +1,4 @@
-"""The stages the worker can run. `exif`, `thumb` and `ocr`."""
+"""The stages the worker can run: `exif`, `thumb`, `embed_img`, `ocr` and `embed_txt`."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -8,14 +8,19 @@ import sqlcipher3
 
 from pixelpal.db.sql import load_sql
 from pixelpal.ingest.jobs import (
+    EMBED_MODEL_ID,
     EXIF_MODEL_ID,
     OCR_MODEL_ID,
+    STAGE_EMBED_IMG,
+    STAGE_EMBED_TXT,
     STAGE_EXIF,
     STAGE_OCR,
     STAGE_THUMB,
     THUMB_MODEL_ID,
+    enqueue,
 )
 from pixelpal.ingest.workers import SourceFile
+from pixelpal.perception.embedder import Embedder
 from pixelpal.perception.exif_tags import read_exif_tags
 from pixelpal.perception.exif_time import ResolvedTime, resolve_time
 from pixelpal.perception.masking import MaskedText, mask_ids
@@ -92,6 +97,8 @@ class OcrStage:
     ) -> None:
         if result is None:
             return
+        # The text exists now, so its vector can be made. Same transaction as the text.
+        enqueue(conn, content_hash, STAGE_EMBED_TXT, EMBED_MODEL_ID, self.now())
         conn.execute(
             load_sql("internal/upsert_photo_text.sql"),
             (
@@ -103,3 +110,48 @@ class OcrStage:
                 utc_text(self.now()),
             ),
         )
+
+
+def _taken_year(conn: sqlcipher3.Connection, content_hash: str) -> int:
+    row = conn.execute(load_sql("internal/select_taken_year.sql"), (content_hash,)).fetchone()
+    return int(row[0]) if row is not None else 0
+
+
+@dataclass(frozen=True)
+class EmbedImgStage:
+    """The image vector, stored with the photo year so a year filter runs inside the KNN."""
+
+    embedder: Embedder
+    name: str = STAGE_EMBED_IMG
+    model_id: str = EMBED_MODEL_ID
+
+    def compute(self, source: SourceFile) -> bytes:
+        return bytes(self.embedder.embed_images([source.data])[0].tobytes())
+
+    def save(self, conn: sqlcipher3.Connection, content_hash: str, result: bytes) -> None:
+        conn.execute(load_sql("internal/delete_vec_img.sql"), (content_hash,))
+        year = _taken_year(conn, content_hash)
+        conn.execute(load_sql("internal/insert_vec_img.sql"), (content_hash, year, result))
+
+
+@dataclass(frozen=True)
+class EmbedTxtStage:
+    """The vector of the masked OCR text, with the document prefix.
+
+    It reads the stored text, not the file: `needs_text` tells the worker to hand over the text
+    as `source.data`. With no stored text the job waits, unchanged.
+    """
+
+    embedder: Embedder
+    name: str = STAGE_EMBED_TXT
+    model_id: str = EMBED_MODEL_ID
+    needs_text: bool = True
+
+    def compute(self, source: SourceFile) -> bytes:
+        text = source.data.decode("utf-8")
+        return bytes(self.embedder.embed_documents([text])[0].tobytes())
+
+    def save(self, conn: sqlcipher3.Connection, content_hash: str, result: bytes) -> None:
+        conn.execute(load_sql("internal/delete_vec_txt.sql"), (content_hash,))
+        year = _taken_year(conn, content_hash)
+        conn.execute(load_sql("internal/insert_vec_txt.sql"), (content_hash, year, result))
