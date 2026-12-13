@@ -135,6 +135,9 @@ class OcrStage:
             requeue(conn, content_hash, STAGE_DOCS, DOCS_MODEL_ID, self.now())  # input changed
         else:
             enqueue(conn, content_hash, STAGE_EMBED_TXT, EMBED_MODEL_ID, self.now())
+            if _stored_detections(conn, content_hash) != _new_detections(result):
+                # Same text, other detections (the masking code changed): the verdict is stale.
+                requeue(conn, content_hash, STAGE_DOCS, DOCS_MODEL_ID, self.now())
         stamp = utc_text(self.now())
         conn.execute(load_sql("internal/delete_id_detections.sql"), (content_hash,))
         for d in result.detections:
@@ -153,6 +156,15 @@ class OcrStage:
                 stamp,
             ),
         )
+
+
+def _stored_detections(conn: sqlcipher3.Connection, content_hash: str) -> set[tuple[str, str, str]]:
+    rows = conn.execute(load_sql("internal/select_id_detections.sql"), (content_hash,))
+    return {(str(r[0]), str(r[1]), str(r[2])) for r in rows.fetchall()}
+
+
+def _new_detections(result: MaskedText) -> set[tuple[str, str, str]]:
+    return {(d.kind, d.masked, d.hmac_hex) for d in result.detections}
 
 
 def _drop_document(conn: sqlcipher3.Connection, content_hash: str, now: datetime) -> None:

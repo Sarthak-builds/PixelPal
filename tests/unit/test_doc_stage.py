@@ -296,3 +296,22 @@ def test_photo_without_text_stays_untouched_when_rerun_finds_too_few_boxes(
     after = rows(db, "select content_hash, stage, status, attempts from jobs order by 1, 2")
     assert [r for r in after if r[1] != "ocr"] == [r for r in before if r[1] != "ocr"]
     assert rows(db, "select count(*) from photo_text") == [(0,)]
+
+
+def test_docs_job_requeued_when_text_is_same_but_detections_differ(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    index(tmp_path, writer, {FRONT: FRONT_LINES})
+    # What a change in the masking code looks like: the same text, other stored detections.
+    writer.submit(
+        lambda c: c.execute("update id_detections set masked_number = 'old mask'")
+    ).result()
+    writer.submit(
+        lambda c: c.execute("update jobs set status = 'pending' where stage = 'ocr'")
+    ).result()
+    assert rows(db, "select status from jobs where stage = 'docs'") == [("done",)]
+
+    run(writer, OcrStage(FakeOcrEngine({FRONT: FRONT_LINES}), HMAC_KEY, 3, lambda: NOW))
+
+    assert rows(db, "select status from jobs where stage = 'docs'") == [("pending",)]
+    assert rows(db, "select masked_number from id_detections") == [(f"XXXX XXXX {NUMBER[-4:]}",)]
