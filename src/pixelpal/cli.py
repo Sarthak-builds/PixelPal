@@ -1,6 +1,7 @@
 """The `pp` command line. No business logic here: commands call into the library."""
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import NoReturn
 
 import typer
@@ -10,7 +11,9 @@ from pixelpal.db.backup import backup_database
 from pixelpal.db.connection import InvalidKeyError, WrongKeyError, open_encrypted
 from pixelpal.db.init import AlreadyInitialisedError, init_database
 from pixelpal.db.sql import SQL_DIR
+from pixelpal.db.writer import Writer
 from pixelpal.doctor import exit_code, format_report, run_doctor
+from pixelpal.ingest.scanner import scan_folders
 from pixelpal.security.keys import (
     InvalidRecoveryCodeError,
     KeyringStore,
@@ -64,6 +67,29 @@ def make_app(store_factory: Callable[[], KeyStore]) -> typer.Typer:
         except InvalidKeyError:
             _refuse("the stored key is not valid.", "Backup failed")
         typer.echo(f"Backup saved: {saved}")
+
+    @app.command()
+    def scan() -> None:
+        """Look for new, moved and missing photos in your source folders."""
+        settings = Settings()
+        if not settings.source_folders:
+            _refuse("no source folders. Set PP_SOURCE_FOLDERS.", "Scan failed")
+        key = store_factory().get_key()
+        if key is None or not settings.db_path.exists():
+            _refuse("no key in the key store, or no database. Run `pp init` first.", "Scan failed")
+        try:
+            writer = Writer(settings.db_path, key)
+        except (WrongKeyError, InvalidKeyError):
+            _refuse("the stored key does not open the database.", "Scan failed")
+        with writer:
+            report = scan_folders(settings.source_folders, writer, datetime.now(UTC))
+        # Counts only: paths and file names are private and never printed (ADR 0010).
+        typer.echo(
+            f"Scan done: {report.new_photos} new photos, {report.jobs_created} jobs added, "
+            f"{report.edited} edited, {report.moved} moved, {report.missing} missing, "
+            f"{report.waiting} waiting, {report.unreadable} unreadable, "
+            f"{report.folders_not_found} folders not found."
+        )
 
     @app.command()
     def recover() -> None:

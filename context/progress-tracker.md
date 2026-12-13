@@ -3,12 +3,12 @@
 updated: 2026-12-13
 phase: 01 Foundations and L0 (in progress)
 spec: context/feature-specs/01-foundations.md
-task: wave 2 done on `phase/01-wave-2`: 1.3 Writer, 1.4 `pp backup`, 1.5 time resolution, 1.9 `pp doctor`, 1.11 `pp recover`, plus the review fixes (80 unit tests pass, coverage 96.85%). Tickets 1.1 and 1.2 are in `main`. Next: 1.6 `pp scan`, then 1.7, 1.8; 1.10 generator.
-branch: phase/01-wave-2 (integration branch for wave 2, based on `main`; not pushed)
-status: wave 2 complete locally. PR not yet opened (waiting for owner approval). The sub-agent worktrees can be removed after the merge.
+task: ticket 1.6 `pp scan` built and reviewed on `phase/01-wave-3` (94 unit tests pass, coverage 97.10%), not yet committed. Wave 2 is merged into `main` (PR #7, CI green). Next: 1.7 worker loop and `exif` stage, then 1.8 `thumb`; 1.10 generator.
+branch: phase/01-wave-3 (stacked on `phase/01-wave-2`; not pushed)
+status: ticket 1.6 not yet committed (waiting for owner approval).
 
 ## Next
-1. Owner: approve pushing `phase/01-wave-2` and the PR draft for wave 2 (tickets 1.3, 1.4, 1.5, 1.9, 1.11 and fixes). CI must pass before the merge.
+1. Owner: approve the commit of ticket 1.6 (then push and PR when ready). Then plan ticket 1.7 (worker loop, `pp index`, `exif` stage, async file I/O).
 2. **Owner, S3 (SFace threshold):** the tool is built (`spikes/s3_*.py`, 10 tests pass on synthetic data). Run the 3 steps in `spikes/s3_results.md`: extract, label about 200 faces into folders, sweep. Paste the `S3` lines back. Real faces stay on the owner's machine; the agent never reads them.
 3. **Owner, S5:** review the 24 expected answers in `spikes/test_s5_dates.py` (they are the agent's defaults for product decisions such as "last week = Monday to Sunday").
 4. **Owner, task 0.7:** finalise the ADRs from the drafts at the end of `spikes/s1_results.md` to `s6_results.md`. Main points: S4 adds Hindi (a Devanagari model is needed) and is weak evidence on engine order, so ADR 0009's order stays until a real-card test; S6 prefers `pywebview` only because it can show our HTML (new dependency); S5 keeps own-rules-first and needs `languages=["en","hi"]`; S2 limits the vision budget to 280.
@@ -18,6 +18,8 @@ status: wave 2 complete locally. PR not yet opened (waiting for owner approval).
 
 ## Blockers
 - Notes from the wave-2 review (not defects): `pp doctor` does not yet check CUDA/bf16, `pillow-heif` or model file hashes (ADR 0010 lists them; they come with the phases that use them). `MIN_FREE_GB = 2` is a start value. The backup-failure test uses `monkeypatch.setattr` (a stub), not a fake (CLAUDE.md §8); a fake needs a new parameter in `backup_database`, owner to decide.
+- Ticket 1.7 must know: an edited file leaves its old photo with a `pending` job and no present file. The worker leaves such a job `pending`; it does not fail it (spec 1.7). A file with a future modified time waits until the clock catches up (accepted).
+- Another project on this machine (ExcelRAG) has a `pytest` run that has been going for hours and slows ours. Not ours; the owner may want to check it.
 - Approved dependencies so far: `sqlcipher3-wheels`, `keyring`, `typer`, `pydantic-settings`, `sqlite-vec`, `tzdata` (runtime); `pytest`, `pytest-cov`, `ruff`, `mypy`, `hypothesis` (dev).
 - Known limit (ticket 1.2): `sql/` sits outside `src/`, so a built wheel would not contain it. Run from the repo with `uv run` (editable install). Fix when packaging is decided.
 - Open decision (ticket 1.2): `pp init` refuses when the DB file exists, but if only a key is in the keyring (DB missing), a new `pp init` replaces that key. Safe if the DB was deleted on purpose; unsafe if the DB moved (`PP_DB_PATH`). The owner decides; `pp recover` (ticket 1.11) is related.
