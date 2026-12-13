@@ -1,4 +1,5 @@
 import asyncio
+import io
 import logging
 import os
 from collections.abc import Iterator
@@ -7,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from conftest import FakeKeyStore, make_jpeg
+from PIL import Image
 
 from pixelpal.db.connection import open_encrypted
 from pixelpal.db.init import init_database
@@ -14,7 +16,7 @@ from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
 from pixelpal.ingest.jobs import EXIF_MODEL_ID, STAGE_EXIF, claim
 from pixelpal.ingest.scanner import scan_folders
-from pixelpal.ingest.stages import ExifStage
+from pixelpal.ingest.stages import ExifStage, ThumbStage
 from pixelpal.ingest.workers import SourceFile, run_stage
 
 NOW = datetime(2026, 12, 13, 12, 0, 0, tzinfo=UTC)
@@ -66,7 +68,7 @@ def test_exif_stage_writes_taken_at_utc_and_time_source_when_job_runs(
     assert query(db, "select taken_at_utc, time_source, time_confidence from photos") == [
         ("2026-11-14T13:00:05Z", "exif_offset", 1.0)
     ]
-    assert query(db, "select status from jobs") == [("done",)]
+    assert query(db, "select status from jobs where stage = 'exif'") == [("done",)]
 
 
 def test_killed_worker_resumes_without_duplicate_rows(
@@ -78,15 +80,15 @@ def test_killed_worker_resumes_without_duplicate_rows(
     # A worker takes the job and is killed before it saves anything: the job stays `running`.
     died_at = NOW - timedelta(minutes=30)
     writer.submit(lambda conn: claim(conn, STAGE_EXIF, EXIF_MODEL_ID, 32, died_at)).result()
-    assert query(db, "select status from jobs") == [("running",)]
+    assert query(db, "select status from jobs where stage = 'exif'") == [("running",)]
 
     first = asyncio.run(run_stage(writer, ExifStage(home_tz="Asia/Kolkata"), lambda: NOW))
     second = asyncio.run(run_stage(writer, ExifStage(home_tz="Asia/Kolkata"), lambda: NOW))
 
     assert (first.done, second.done) == (1, 0)  # finished once, and not again
     assert query(db, "select count(*) from photos") == [(1,)]
-    assert query(db, "select count(*) from jobs") == [(1,)]
-    assert query(db, "select status from jobs") == [("done",)]
+    assert query(db, "select count(*) from jobs where stage = 'exif'") == [(1,)]
+    assert query(db, "select status from jobs where stage = 'exif'") == [("done",)]
 
 
 class ExplodingStage:
@@ -113,7 +115,7 @@ def test_job_gives_up_and_log_has_no_path_when_stage_fails_three_times(
         runs = [asyncio.run(run_stage(writer, ExplodingStage(), lambda: NOW)) for _ in range(4)]
 
     assert [(r.retry_later, r.gave_up) for r in runs] == [(1, 0), (1, 0), (0, 1), (0, 0)]
-    assert query(db, "select status, attempts from jobs") == [("failed", 3)]
+    assert query(db, "select status, attempts from jobs where stage = 'exif'") == [("failed", 3)]
     record = caplog.records[0]
     assert (record.stage, record.error) == (STAGE_EXIF, "ValueError")  # type and stage are logged
     assert len(record.content_hash) == 64  # and the photo's hash
@@ -134,4 +136,26 @@ def test_job_waits_unchanged_when_photo_has_no_present_file(
     report = asyncio.run(run_stage(writer, ExifStage(home_tz="Asia/Kolkata"), lambda: NOW))
 
     assert (report.no_file, report.done) == (1, 0)
-    assert query(db, "select status, attempts from jobs") == [("pending", 0)]  # it did not fail
+    assert query(db, "select status, attempts from jobs where stage = 'exif'") == [
+        ("pending", 0)
+    ]  # it did not fail
+
+
+def test_thumb_stage_stores_a_jpeg_without_gps_when_job_runs(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    source = tmp_path / "photos"
+    add_photo(
+        source,
+        "beach.jpg",
+        make_jpeg(taken="2026:11:14 18:30:05", gps_date="2026:11:14", gps_time=(13, 0, 5)),
+    )
+    scan_folders([source], writer, NOW)
+
+    report = asyncio.run(run_stage(writer, ThumbStage(now=lambda: NOW), lambda: NOW))
+
+    assert report.done == 1
+    [(blob,)] = query(db, "select jpeg from thumbnails")
+    assert isinstance(blob, bytes)
+    assert len(Image.open(io.BytesIO(blob)).getexif()) == 0
+    assert query(db, "select status from jobs where stage = 'thumb'") == [("done",)]

@@ -1,0 +1,24 @@
+"""Make a 256 px JPEG thumbnail from the bytes of a photo (ADR 0007).
+
+Pure: bytes in, bytes out. The thumbnail is built from pixels only and saved without EXIF, so it
+holds no GPS. HEIC opens through pillow-heif.
+"""
+
+import io
+
+from PIL import Image, ImageOps
+from pillow_heif import register_heif_opener
+
+THUMB_SIZE = 256
+
+register_heif_opener()
+
+
+def make_thumbnail(data: bytes) -> bytes:
+    with Image.open(io.BytesIO(data)) as image:
+        # Apply the camera rotation to the pixels first: the EXIF tag is not kept.
+        upright = ImageOps.exif_transpose(image).convert("RGB")
+    upright.thumbnail((THUMB_SIZE, THUMB_SIZE))
+    out = io.BytesIO()
+    upright.save(out, "JPEG", quality=80)  # no exif= argument: nothing is copied over
+    return out.getvalue()
