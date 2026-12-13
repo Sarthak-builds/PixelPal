@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import NoReturn
+from typing import Annotated, NoReturn
 
 import typer
 
@@ -14,21 +14,40 @@ from pixelpal.db.connection import InvalidKeyError, WrongKeyError, open_encrypte
 from pixelpal.db.init import AlreadyInitialisedError, init_database
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
-from pixelpal.doctor import exit_code, format_report, run_doctor
+from pixelpal.doctor import DiskFree, exit_code, format_report, run_doctor
 from pixelpal.ingest.jobs import (
     EMBED_MODEL_ID,
+    FACES_MODEL_ID,
     OCR_MODEL_ID,
     STAGE_EMBED_IMG,
     STAGE_EMBED_TXT,
+    STAGE_FACES,
     STAGE_OCR,
     count_pending,
 )
 from pixelpal.ingest.scanner import scan_folders
-from pixelpal.ingest.stages import EmbedImgStage, EmbedTxtStage, ExifStage, OcrStage, ThumbStage
+from pixelpal.ingest.stages import (
+    EmbedImgStage,
+    EmbedTxtStage,
+    ExifStage,
+    FaceStage,
+    OcrStage,
+    ThumbStage,
+)
 from pixelpal.ingest.workers import Stage, StageReport, run_stage
 from pixelpal.logs import configure_logging
+from pixelpal.memory.consolidate import (
+    ConsolidateParams,
+    ConsolidateReport,
+    consolidate,
+    tables_exist,
+)
+from pixelpal.memory.faces_assign import AssignParams
+from pixelpal.memory.people import InputError, correct, list_people
+from pixelpal.memory.review import answer_item, card, open_items
 from pixelpal.memory.service import search_photos
 from pixelpal.perception.embedder import Embedder, SentenceEmbedder
+from pixelpal.perception.faces import FaceEngine, FaceParams, OpenCvFaceEngine
 from pixelpal.perception.ocr import OcrEngine, RapidOcrEngine
 from pixelpal.query.find_photos import SearchFilters
 from pixelpal.security.keys import (
@@ -49,6 +68,7 @@ class Factories:
 
     text_embedder: Callable[[], Embedder]  # CPU: queries and OCR text
     image_embedder: Callable[[], Embedder]  # GPU: images
+    face_engine: Callable[[], FaceEngine]
     ocr_engine: Callable[[], OcrEngine]
     hmac_store: Callable[[], KeyStore]
 
@@ -57,14 +77,51 @@ def _real_factories() -> Factories:
     return Factories(
         text_embedder=lambda: SentenceEmbedder(Settings(), Settings().embedder_text_device),
         image_embedder=lambda: SentenceEmbedder(Settings(), Settings().embedder_device),
+        face_engine=lambda: OpenCvFaceEngine(Settings()),
         ocr_engine=lambda: RapidOcrEngine(Settings()),
         hmac_store=lambda: KeyringStore(user=KEYRING_HMAC_USER),
+    )
+
+
+def _consolidate_params(settings: Settings) -> ConsolidateParams:
+    return ConsolidateParams(
+        assign=AssignParams.from_settings(settings),
+        merge_dist=1.0 - settings.faces_merge_cosine_min,
+    )
+
+
+def _consolidate_line(report: ConsolidateReport) -> str:
+    # Counts only: persons, faces and paths are private (ADR 0010).
+    return (
+        f"Consolidate done: {report.assigned} faces assigned, {report.deferred} deferred, "
+        f"{report.merges_proposed} merges proposed, {report.low_margin_queued} low-margin "
+        f"queued, {report.self_proposed} self proposed."
     )
 
 
 def _refuse(message: str, prefix: str = "Not changed") -> NoReturn:
     typer.echo(f"{prefix}: {message}", err=True)
     raise typer.Exit(code=1)
+
+
+def _open_writer(store_factory: Callable[[], KeyStore], prefix: str) -> Writer:
+    """Open the writer with the keyring key, or stop with a clear error and exit code 1."""
+    settings = Settings()
+    key = store_factory().get_key()
+    if key is None or not settings.db_path.exists():
+        _refuse("no key in the key store, or no database. Run `pp init` first.", prefix)
+    try:
+        return Writer(settings.db_path, key)
+    except (WrongKeyError, InvalidKeyError):
+        _refuse("the stored key does not open the database.", prefix)
+
+
+def _ask_choice() -> str:
+    """Ask until the owner gives y, n, s (skip, item stays open) or q (stop)."""
+    while True:
+        choice = str(typer.prompt("yes / no / skip / quit [y/n/s/q]")).strip().lower()[:1]
+        if choice in ("y", "n", "s", "q"):
+            return choice
 
 
 def _build[T](factory: Callable[[], T], extra: str, prefix: str = "Index failed") -> T:
@@ -90,11 +147,16 @@ async def _run_if_pending[R](
 
 
 async def _run_all_stages(writer: Writer, settings: Settings, factories: Factories) -> StageReport:
-    """Stage order: exif, thumb, embed_img, ocr, embed_txt. One model at a time."""
+    """Stage order: exif, thumb, embed_img, faces, ocr, embed_txt. One model at a time."""
     now = lambda: datetime.now(UTC)  # noqa: E731 - one clock for all stages
 
     def embed_img() -> EmbedImgStage:
         return EmbedImgStage(embedder=_build(factories.image_embedder, "embed"))
+
+    def faces() -> FaceStage:
+        engine = _build(factories.face_engine, "faces")
+        params = FaceParams.from_settings(settings)
+        return FaceStage(detector=engine, embedder=engine, params=params, now=now)
 
     def ocr() -> OcrStage:
         hmac_key = get_or_create_hmac_key(factories.hmac_store())
@@ -108,6 +170,7 @@ async def _run_all_stages(writer: Writer, settings: Settings, factories: Factori
         await run_stage(writer, ExifStage(home_tz=settings.home_tz), now),
         await run_stage(writer, ThumbStage(now=now), now),
         await _run_if_pending(writer, STAGE_EMBED_IMG, EMBED_MODEL_ID, embed_img, now),
+        await _run_if_pending(writer, STAGE_FACES, FACES_MODEL_ID, faces, now),
         await _run_if_pending(writer, STAGE_OCR, OCR_MODEL_ID, ocr, now),
         await _run_if_pending(writer, STAGE_EMBED_TXT, EMBED_MODEL_ID, embed_txt, now),
     ]
@@ -119,28 +182,9 @@ async def _run_all_stages(writer: Writer, settings: Settings, factories: Factori
     )
 
 
-def make_app(
-    store_factory: Callable[[], KeyStore],
-    *,
-    text_embedder_factory: Callable[[], Embedder] | None = None,
-    image_embedder_factory: Callable[[], Embedder] | None = None,
-    ocr_engine_factory: Callable[[], OcrEngine] | None = None,
-    hmac_store_factory: Callable[[], KeyStore] | None = None,
-) -> typer.Typer:
-    """Build the app. Tests pass a fake key store and fakes; the real app passes the OS keyring."""
-    real = _real_factories()
-    factories = Factories(
-        text_embedder=text_embedder_factory or real.text_embedder,
-        image_embedder=image_embedder_factory or real.image_embedder,
-        ocr_engine=ocr_engine_factory or real.ocr_engine,
-        hmac_store=hmac_store_factory or real.hmac_store,
-    )
-    app = typer.Typer(no_args_is_help=True, add_completion=False)
-
-    @app.callback()
-    def main() -> None:
-        """PixelPal: a local memory for your photo gallery."""
-
+def _register_init_doctor(
+    app: typer.Typer, store_factory: Callable[[], KeyStore], disk_free: DiskFree | None
+) -> None:
     @app.command()
     def init() -> None:
         """Create the encrypted database and show the recovery code once."""
@@ -155,10 +199,17 @@ def make_app(
     @app.command()
     def doctor() -> None:
         """Check that this machine can run PixelPal."""
-        results = run_doctor(Settings(), store_factory())
+        settings, store = Settings(), store_factory()
+        results = (
+            run_doctor(settings, store)
+            if disk_free is None
+            else run_doctor(settings, store, disk_free=disk_free)
+        )
         typer.echo(format_report(results))
         raise typer.Exit(code=exit_code(results))
 
+
+def _register_backup_recover(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
     @app.command()
     def backup() -> None:
         """Save an encrypted snapshot of the database. The last 3 are kept."""
@@ -175,19 +226,31 @@ def make_app(
         typer.echo(f"Backup saved: {saved}")
 
     @app.command()
+    def recover() -> None:
+        """Put the key back in the key store from the recovery code."""
+        db_path = Settings().db_path
+        if not db_path.exists():
+            _refuse("there is no database to recover. Run `pp init` first.")
+        code = typer.prompt("Recovery code", hide_input=True)
+        try:
+            key = key_from_recovery_code(code)
+            open_encrypted(db_path, key).close()
+        except InvalidRecoveryCodeError:
+            _refuse("the recovery code is not valid.")
+        except WrongKeyError:
+            _refuse("this code does not open the database.")
+        store_factory().set_key(key)
+        typer.echo("Key restored.")
+
+
+def _register_scan(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
+    @app.command()
     def scan() -> None:
         """Look for new, moved and missing photos in your source folders."""
         settings = Settings()
         if not settings.source_folders:
             _refuse("no source folders. Set PP_SOURCE_FOLDERS.", "Scan failed")
-        key = store_factory().get_key()
-        if key is None or not settings.db_path.exists():
-            _refuse("no key in the key store, or no database. Run `pp init` first.", "Scan failed")
-        try:
-            writer = Writer(settings.db_path, key)
-        except (WrongKeyError, InvalidKeyError):
-            _refuse("the stored key does not open the database.", "Scan failed")
-        with writer:
+        with _open_writer(store_factory, "Scan failed") as writer:
             report = scan_folders(settings.source_folders, writer, datetime.now(UTC))
         # Counts only: paths and file names are private and never printed (ADR 0010).
         typer.echo(
@@ -197,25 +260,44 @@ def make_app(
             f"{report.folders_not_found} folders not found."
         )
 
+
+def _register_index(
+    app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories
+) -> None:
     @app.command()
     def index() -> None:
         """Run the pending jobs (photo time) and stop when none are left."""
         settings = Settings()
-        key = store_factory().get_key()
-        if key is None or not settings.db_path.exists():
-            _refuse("no key in the key store, or no database. Run `pp init` first.", "Index failed")
-        try:
-            writer = Writer(settings.db_path, key)
-        except (WrongKeyError, InvalidKeyError):
-            _refuse("the stored key does not open the database.", "Index failed")
+        writer = _open_writer(store_factory, "Index failed")
         configure_logging()
         with writer:
             report = asyncio.run(_run_all_stages(writer, settings, factories))
+            people = (
+                consolidate(writer, _consolidate_params(settings))
+                if writer.submit(tables_exist).result()
+                else None
+            )
         typer.echo(
             f"Index done: {report.done} done, {report.retry_later} to retry, "
             f"{report.gave_up} gave up, {report.no_file} waiting for input."
         )
+        if people is not None:
+            typer.echo(_consolidate_line(people))
 
+    @app.command("consolidate")
+    def consolidate_command() -> None:
+        """Assign faces, refresh exemplars, and queue merge, low-margin and self items."""
+        settings = Settings()
+        writer = _open_writer(store_factory, "Consolidate failed")
+        configure_logging()
+        with writer:
+            report = consolidate(writer, _consolidate_params(settings))
+        typer.echo(_consolidate_line(report))
+
+
+def _register_ask(
+    app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories
+) -> None:
     @app.command()
     def ask(
         query: str = typer.Argument(..., help="What to look for."),
@@ -245,23 +327,120 @@ def make_app(
             )
             typer.echo(f"{result.content_hash[:HASH_PREFIX_LENGTH]}  {result.score:.4f}  {where}")
 
-    @app.command()
-    def recover() -> None:
-        """Put the key back in the key store from the recovery code."""
-        db_path = Settings().db_path
-        if not db_path.exists():
-            _refuse("there is no database to recover. Run `pp init` first.")
-        code = typer.prompt("Recovery code", hide_input=True)
-        try:
-            key = key_from_recovery_code(code)
-            open_encrypted(db_path, key).close()
-        except InvalidRecoveryCodeError:
-            _refuse("the recovery code is not valid.")
-        except WrongKeyError:
-            _refuse("this code does not open the database.")
-        store_factory().set_key(key)
-        typer.echo("Key restored.")
 
+def _register_people_review(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
+    @app.command()
+    def people(
+        all_: bool = typer.Option(False, "--all", help="Include hidden persons."),
+    ) -> None:
+        """List persons: id, name, face count, self marker, alias count. Counts only."""
+        with _open_writer(store_factory, "People failed") as writer:
+            rows = writer.submit(lambda c: list_people(c, include_hidden=all_)).result()
+        for p in rows:
+            typer.echo(
+                f"{p.id}  {p.display_name or 'unnamed'}  "
+                f"{'visible' if p.visible else 'hidden'}  faces={p.faces}  "
+                f"aliases={p.aliases}" + ("  self" if p.is_self else "")
+            )
+
+    @app.command()
+    def review(limit: int | None = typer.Option(None, min=1, help="Ask at most N items.")) -> None:
+        """Answer open review items one by one, oldest first. Nothing applies without an answer."""
+        with _open_writer(store_factory, "Review failed") as writer:
+            items = writer.submit(lambda c: open_items(c, limit)).result()
+            if not items:
+                typer.echo("No open items.")
+            for item in items:
+                typer.echo(card(item))
+                choice = _ask_choice()
+                if choice == "q":
+                    break
+                if choice != "s":
+                    answer_item(writer, item, yes=choice == "y")
+
+
+def _register_correct(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
+    correct_app = typer.Typer(no_args_is_help=True, help="Change people directly.")
+    app.add_typer(correct_app, name="correct")
+
+    def run_correction(op: str, **args: object) -> None:
+        with _open_writer(store_factory, "Correction failed") as writer:
+            try:
+                correct(writer, op, **args)
+            except InputError as error:
+                _refuse(str(error), "Correction failed")
+        typer.echo("Correction saved.")
+
+    @correct_app.command("rename")
+    def correct_rename(person: int, name: str) -> None:
+        """Set the display name of a person."""
+        run_correction("rename", person_id=person, display_name=name)
+
+    @correct_app.command("add-alias")
+    def correct_add_alias(person: int, alias: str) -> None:
+        """Add an alias to a person."""
+        run_correction("add_alias", person_id=person, alias=alias)
+
+    @correct_app.command("merge")
+    def correct_merge(source: int, target: int) -> None:
+        """Merge the source person into the target. The source stays as a tombstone."""
+        run_correction("merge_person", source=source, target=target)
+
+    @correct_app.command("split")
+    def correct_split(
+        faces: Annotated[list[str], typer.Argument(help="<photo id>:<face number>")],
+    ) -> None:
+        """Move the faces to a new person."""
+        run_correction("split_person", faces=faces)
+
+    @correct_app.command("assign")
+    def correct_assign(face: str, person: int) -> None:
+        """Say that a face belongs to a person."""
+        run_correction("assign_face", face=face, person_id=person)
+
+    @correct_app.command("not-this-person")
+    def correct_not_this_person(face: str, person: int) -> None:
+        """Say that a face does not belong to a person."""
+        run_correction("not_this_person", face=face, person_id=person)
+
+    @correct_app.command("confirm-self")
+    def correct_confirm_self(person: int) -> None:
+        """Say that this person is you."""
+        run_correction("confirm_self", person_id=person)
+
+
+def make_app(
+    store_factory: Callable[[], KeyStore],
+    *,
+    text_embedder_factory: Callable[[], Embedder] | None = None,
+    image_embedder_factory: Callable[[], Embedder] | None = None,
+    face_engine_factory: Callable[[], FaceEngine] | None = None,
+    ocr_engine_factory: Callable[[], OcrEngine] | None = None,
+    hmac_store_factory: Callable[[], KeyStore] | None = None,
+    disk_free: DiskFree | None = None,
+) -> typer.Typer:
+    """Build the app. Tests pass a fake key store and fakes; the real app passes the OS keyring."""
+    real = _real_factories()
+    factories = Factories(
+        text_embedder=text_embedder_factory or real.text_embedder,
+        image_embedder=image_embedder_factory or real.image_embedder,
+        face_engine=face_engine_factory or real.face_engine,
+        ocr_engine=ocr_engine_factory or real.ocr_engine,
+        hmac_store=hmac_store_factory or real.hmac_store,
+    )
+    app = typer.Typer(no_args_is_help=True, add_completion=False)
+
+    @app.callback()
+    def main() -> None:
+        """PixelPal: a local memory for your photo gallery."""
+
+    _register_init_doctor(app, store_factory, disk_free)
+    _register_backup_recover(app, store_factory)
+    _register_scan(app, store_factory)
+    _register_index(app, store_factory, factories)
+    _register_ask(app, store_factory, factories)
+    _register_people_review(app, store_factory)
+    _register_correct(app, store_factory)
     return app
 
 

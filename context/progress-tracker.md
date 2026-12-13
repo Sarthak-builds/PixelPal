@@ -1,14 +1,14 @@
 # Progress Tracker
 
 updated: 2026-12-13
-phase: 02 Search (built, review open)
-spec: context/feature-specs/02-search.md
-task: tickets 2.1 to 2.6 are built and merged on `phase/02-search` (sub-agents, modes switched to AI by the owner). 193 unit tests pass, coverage 95%. Not pushed. Open: code review, owner decisions below, real-model runs.
-branch: phase/02-search (from `main`)
-status: phase 02 code complete; Done list open (CI on a PR; real-model numbers `not measured`).
+phase: 03 People and corrections (built; review fixes running)
+spec: context/feature-specs/03-people-corrections.md
+task: phase 02 is merged (PR #13). Phase 03 tickets 3.1 to 3.6 are built and merged on `phase/03-people-corrections` (sub-agents, modes switched to AI by the owner). 261 unit tests pass, coverage 94%. A review-fix agent is running. Not pushed.
+branch: phase/03-people-corrections (from `main`)
+status: phase 03 code built; fixes from code review pending merge; Done list open (CI on a PR; real-face numbers `not measured`).
 
 ## Next
-1. **Owner, phase 02:** (a) approve push and PR for `phase/02-search`; (b) run once on your machine: `uv sync --extra embed --extra ocr`, then the real-model integration tests, the 100k KNN p95 test, and a real `pp index` + `pp ask` on a small folder (results into `docs/eval-reports/`); (c) decide: mask a valid number split by spaces inside a longer spaced run? (not covered now); (d) re-embed text when OCR text changes (needs an `EMBED_MODEL_ID` bump now). Tell the agent which D: venv to use; `uv sync` without extras removes torch from the venv.
+1. **Owner, phase 03:** approve push and PR for `phase/03-people-corrections`. On your machine: `uv sync --extra faces`, run the face integration test, then S3 (see `spikes/s3_results.md`) and the local merge-rate check on your labelled faces. Phase 02 items still open: real-model runs (`--extra embed --extra ocr`), the spaced-run masking decision, the stale text vector decision. C: has under 1 GB free: free space (page file, Recycle Bin); venvs for agents live on D:.
 2. **Owner, S3 (SFace threshold):** the tool is built (`spikes/s3_*.py`, 10 tests pass on synthetic data). Run the 3 steps in `spikes/s3_results.md`: extract, label about 200 faces into folders, sweep. Paste the `S3` lines back. Real faces stay on the owner's machine; the agent never reads them.
 3. **Owner, S5:** review the 24 expected answers in `spikes/test_s5_dates.py` (they are the agent's defaults for product decisions such as "last week = Monday to Sunday").
 4. **Owner, task 0.7:** finalise the ADRs from the drafts at the end of `spikes/s1_results.md` to `s6_results.md`. Main points: S4 adds Hindi (a Devanagari model is needed) and is weak evidence on engine order, so ADR 0009's order stays until a real-card test; S6 prefers `pywebview` only because it can show our HTML (new dependency); S5 keeps own-rules-first and needs `languages=["en","hi"]`; S2 limits the vision budget to 280.
@@ -33,8 +33,8 @@ status: phase 02 code complete; Done list open (CI on a PR; real-model numbers `
 |---|---|---|
 | 00 | Spikes and ADRs | code merged (S1–S6); S3 real run and ADRs open |
 | 01 | Foundations and L0 | done (PR #12) |
-| 02 | Search | built; review and CI open |
-| 03 | People and corrections | not started |
+| 02 | Search | done (PR #13); real-model runs open |
+| 03 | People and corrections | built on `phase/03-people-corrections`; PR open items |
 | 04 | Documents and sensitive tier | not started |
 | 05 | Places and episodes | not started |
 | 06 | Facts, provenance, consolidation, deletion | not started |

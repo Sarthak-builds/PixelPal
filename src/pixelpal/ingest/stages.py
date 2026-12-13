@@ -1,5 +1,6 @@
-"""The stages the worker can run: `exif`, `thumb`, `embed_img`, `ocr` and `embed_txt`."""
+"""The stages the worker can run: `exif`, `thumb`, `embed_img`, `faces`, `ocr` and `embed_txt`."""
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -10,10 +11,12 @@ from pixelpal.db.sql import load_sql
 from pixelpal.ingest.jobs import (
     EMBED_MODEL_ID,
     EXIF_MODEL_ID,
+    FACES_MODEL_ID,
     OCR_MODEL_ID,
     STAGE_EMBED_IMG,
     STAGE_EMBED_TXT,
     STAGE_EXIF,
+    STAGE_FACES,
     STAGE_OCR,
     STAGE_THUMB,
     THUMB_MODEL_ID,
@@ -23,10 +26,13 @@ from pixelpal.ingest.workers import SourceFile
 from pixelpal.perception.embedder import Embedder
 from pixelpal.perception.exif_tags import read_exif_tags
 from pixelpal.perception.exif_time import ResolvedTime, resolve_time
+from pixelpal.perception.faces import FaceDetector, FaceEmbedder, FaceParams, FoundFace, find_faces
 from pixelpal.perception.masking import MaskedText, mask_ids
 from pixelpal.perception.ocr import OcrEngine, read_text
 from pixelpal.perception.thumbs import THUMB_SIZE, make_thumbnail
 from pixelpal.times import utc_text
+
+log = logging.getLogger("pixelpal.ingest")
 
 
 @dataclass(frozen=True)
@@ -132,6 +138,78 @@ class EmbedImgStage:
         conn.execute(load_sql("internal/delete_vec_img.sql"), (content_hash,))
         year = _taken_year(conn, content_hash)
         conn.execute(load_sql("internal/insert_vec_img.sql"), (content_hash, year, result))
+
+
+@dataclass(frozen=True)
+class FaceStage:
+    """Faces in the photo: boxes, crops and vectors. Small faces are stored but not clustered.
+
+    Face crops and vectors are personal data. They are never logged. Running again replaces the
+    rows of the photo, so the result is the same (idempotent).
+
+    A re-run keeps each person link whose `face_index` is found again, user links too: the same
+    file gives the same faces in the same order. A link whose face is gone is deleted with its
+    exemplar, so no link points at a missing face. The owner's choice stays in `corrections`.
+    """
+
+    detector: FaceDetector
+    embedder: FaceEmbedder
+    params: FaceParams
+    now: Callable[[], datetime]
+    name: str = STAGE_FACES
+    model_id: str = FACES_MODEL_ID
+
+    def compute(self, source: SourceFile) -> list[FoundFace]:
+        return find_faces(self.detector, self.embedder, source.data, self.params)
+
+    def _drop_links_of_removed_faces(
+        self, conn: sqlcipher3.Connection, content_hash: str, result: list[FoundFace]
+    ) -> None:
+        sql = load_sql("internal/select_face_indexes.sql")
+        old = {int(r[0]) for r in conn.execute(sql, (content_hash,)).fetchall()}
+        removed = old - {face.face_index for face in result}
+        for index in sorted(removed):
+            conn.execute(load_sql("internal/delete_face_assignment.sql"), (content_hash, index))
+            conn.execute(
+                load_sql("internal/delete_face_exemplars.sql"), (f"{content_hash}:{index}",)
+            )
+        if removed:
+            log.warning("face re-run removed faces", extra={"removed": len(removed)})
+
+    def save(self, conn: sqlcipher3.Connection, content_hash: str, result: list[FoundFace]) -> None:
+        self._drop_links_of_removed_faces(conn, content_hash, result)
+        keys = conn.execute(load_sql("internal/select_face_keys.sql"), (content_hash,)).fetchall()
+        for (key,) in keys:
+            conn.execute(load_sql("internal/delete_vec_face.sql"), (key,))
+        conn.execute(load_sql("internal/delete_faces.sql"), (content_hash,))
+        stamp = utc_text(self.now())
+        for face in result:
+            conn.execute(
+                load_sql("internal/insert_face.sql"),
+                (
+                    content_hash,
+                    face.face_index,
+                    face.x,
+                    face.y,
+                    face.w,
+                    face.h,
+                    face.score,
+                    face.size,
+                    face.quality,
+                    int(face.clustered),
+                    face.crop_jpeg,
+                    stamp,
+                    self.model_id,
+                ),
+            )
+            conn.execute(
+                load_sql("internal/insert_vec_face.sql"),
+                (
+                    f"{content_hash}:{face.face_index}",
+                    int(face.clustered),
+                    face.embedding.tobytes(),
+                ),
+            )
 
 
 @dataclass(frozen=True)

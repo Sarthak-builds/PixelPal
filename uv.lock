@@ -1075,6 +1075,9 @@ embed = [
     { name = "torch" },
     { name = "torchvision" },
 ]
+faces = [
+    { name = "opencv-python-headless" },
+]
 ocr = [
     { name = "onnxruntime" },
     { name = "rapidocr" },
@@ -1094,6 +1097,7 @@ requires-dist = [
     { name = "keyring", specifier = ">=25.7.0" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "onnxruntime", marker = "extra == 'ocr'", specifier = ">=1.32.0" },
+    { name = "opencv-python-headless", marker = "extra == 'faces'", specifier = ">=4.10.0" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "pillow-heif", specifier = ">=1.9.0" },
     { name = "pydantic-settings" },
@@ -1106,7 +1110,7 @@ requires-dist = [
     { name = "typer", specifier = ">=0.29.3" },
     { name = "tzdata", specifier = ">=2026.6" },
 ]
-provides-extras = ["embed", "ocr"]
+provides-extras = ["embed", "ocr", "faces"]
 
 [package.metadata.requires-dev]
 dev = [

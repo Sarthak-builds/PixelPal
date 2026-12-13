@@ -49,7 +49,8 @@ def test_doctor_prints_report_and_exits_zero_when_not_initialised(
 ) -> None:
     monkeypatch.setenv("PP_DB_PATH", str(tmp_path / "pixelpal.db"))
 
-    result = CliRunner().invoke(make_app(lambda: key_store), ["doctor"])
+    app = make_app(lambda: key_store, disk_free=lambda folder: 5 * 1024**3)
+    result = CliRunner().invoke(app, ["doctor"])
 
     assert result.exit_code == 0
     assert "OK  sqlite-vec" in result.output
