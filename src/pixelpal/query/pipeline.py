@@ -26,7 +26,16 @@ from pixelpal.query.render import render
 from pixelpal.query.sessions import inherited_intent, record_session
 from pixelpal.query.slots import build_gazetteer, extract_slots
 from pixelpal.query.temporal import resolve
-from pixelpal.query.types import Answer, Chip, PlanResult, QueryState, Slots, Stage, TimeRange
+from pixelpal.query.types import (
+    Answer,
+    ArmSwitches,
+    Chip,
+    PlanResult,
+    QueryState,
+    Slots,
+    Stage,
+    TimeRange,
+)
 from pixelpal.times import utc_text
 
 ONE_DAY = timedelta(days=1)
@@ -39,6 +48,11 @@ SUGGESTIONS = (
 )
 
 
+EPISODE_INTENTS = frozenset(
+    {"who_with", "last_seen_person", "count_events", "where_was_i", "timeline", "about_entity"}
+)
+
+
 @dataclass(frozen=True)
 class PipelineDeps:
     embedder: Embedder
@@ -46,6 +60,7 @@ class PipelineDeps:
     hmac_key: bytes
     home_tz: ZoneInfo
     intents: IntentModels = field(init=False)  # built on the first non-rule query
+    arm: ArmSwitches | None = None  # eval arms only; None is the product behaviour
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "intents", IntentModels(self.embedder))
@@ -103,19 +118,30 @@ def _intent_stage(conn: sqlcipher3.Connection, deps: PipelineDeps, new: bool) ->
     return stage
 
 
+def _effective_intent(intent: str, arm: ArmSwitches | None) -> str:
+    """An arm without episodes searches photos instead of running an episode intent."""
+    if arm is not None and not arm.episode_intents and intent in EPISODE_INTENTS:
+        return "find_photos"
+    return intent
+
+
 def _run_plan(conn: sqlcipher3.Connection, deps: PipelineDeps, state: QueryState) -> PlanResult:
     if state["intent"] == "find_photos":
-        runner = build_runner(deps.embedder, deps.settings, state["text"])
+        keep_filters = deps.arm is None or deps.arm.person_place_filters
+        runner = build_runner(
+            deps.embedder, deps.settings, state["text"], person_place_filters=keep_filters
+        )
         return runner(conn, state["slots"])
     return run_intent(conn, state["intent"], state["slots"])
 
 
 def _plan_stage(conn: sqlcipher3.Connection, deps: PipelineDeps) -> Stage:
     def stage(state: QueryState) -> dict[str, object]:
-        plan = _run_plan(conn, deps, state)
+        intent = _effective_intent(state["intent"], deps.arm)
+        plan = _run_plan(conn, deps, {**state, "intent": intent})
         unclear = state["intent_source"] == "fallback" and not _has_any_slot(state["slots"])
         if not unclear or plan.rows:
-            return {"plan": plan}
+            return {"plan": plan, "intent": intent}
         hits = search_facts(conn, deps.embedder, state["text"])  # before out_of_scope (ADR 0014)
         if not hits:
             return {"plan": PlanResult(), "intent": "out_of_scope"}

@@ -26,15 +26,15 @@ Targets come from the research report. **Values are filled in only from real run
 | Metric | Target | Measured |
 |---|---|---|
 | Face merge rate (two identities in one person) | < 1% of persons | not measured |
-| Episode boundary F1 at ±15 min (synthetic) | ≥ 0.85 | not measured |
-| Document-type F1 (specimen set) | ≥ 0.95 | not measured |
-| Unmasked ID numbers in the database | 0 | not measured |
-| Provenance coverage of answers | 100% | not measured |
-| Hard-forget residues after sweep | 0 | not measured |
-| Structured query latency p95, warm | < 500 ms | not measured |
+| Episode boundary F1 at ±15 min (synthetic) | ≥ 0.85 | 0.909 synthetic ([05](eval-reports/05-places-episodes.md)) |
+| Document-type F1 (specimen set) | ≥ 0.95 | 1.000 synthetic, fake OCR engine ([04](eval-reports/phase-04-documents.md)); real cards not measured |
+| Unmasked ID numbers in the database | 0 | 0 synthetic ([09](eval-reports/09-evaluation.md)) |
+| Provenance coverage of answers | 100% | 100% on 22 traced synthetic answers ([09](eval-reports/09-evaluation.md)) |
+| Hard-forget residues after sweep | 0 | 0 synthetic ([09](eval-reports/09-evaluation.md)) |
+| Structured query latency p95, warm | < 500 ms | 5.84 ms with a fake embedder, model time not included ([07](eval-reports/07-query-pipeline.md)) |
 | Vector search p95 on 100k rows | < 150 ms | not measured |
-| Junk rate of stored facts | < 2% | not measured |
-| who_with Jaccard (synthetic QA) | ≥ 0.8 | not measured |
+| Junk rate of stored facts | < 2% | 0.000 synthetic, tier-2 gate ([09](eval-reports/09-evaluation.md)) |
+| who_with Jaccard (synthetic QA) | ≥ 0.8 | 0.973, arm A5, test split ([09](eval-reports/09-evaluation.md)) |
 
 ## Core user flows
 1. **Index:** the user points PixelPal at photo folders. It scans, hashes, and runs the perception stages. It resumes after a crash.
@@ -56,7 +56,7 @@ Targets come from the research report. **Values are filled in only from real run
 | 06 | Facts, provenance, consolidation, deletion | [06-facts-provenance-deletion](feature-specs/06-facts-provenance-deletion.md) |
 | 07 | Query pipeline | [07-query-pipeline](feature-specs/07-query-pipeline.md) |
 | 08 | Interfaces (web UI, floating launcher) | `context/feature-specs/08-interfaces.md` |
-| 09 | Evaluation release | not written yet |
+| 09 | Evaluation release | [09-evaluation-release](feature-specs/09-evaluation-release.md) |
 | 10 | Optional LLM layer | not written yet |
 | 11 | Android spike | not written yet |
 

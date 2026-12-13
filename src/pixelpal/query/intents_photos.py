@@ -21,26 +21,31 @@ Runner = Callable[[sqlcipher3.Connection, Slots], PlanResult]
 RUNNERS: dict[str, Runner] = {}
 
 
-def build_runner(embedder: Embedder, settings: Settings, text: str) -> Runner:
+def build_runner(
+    embedder: Embedder, settings: Settings, text: str, *, person_place_filters: bool = True
+) -> Runner:
     """Build the find_photos runner. The query is the leftover words, else the whole text."""
 
     def runner(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
-        filters = _filters_from_slots(slots)
+        filters = _filters_from_slots(slots, person_place_filters)
         results = find_photos(conn, embedder, slots.leftover or text, filters, settings)
         return _plan_result(results)
 
     return runner
 
 
-def _filters_from_slots(slots: Slots) -> SearchFilters:
-    """Time, people, and places from the slots become hard filters."""
+def _filters_from_slots(slots: Slots, person_place_filters: bool = True) -> SearchFilters:
+    """Time, people, and places from the slots become hard filters. Eval arms may drop people
+    and places (ticket 9.5); the product always keeps them."""
     start = slots.time.start if slots.time else None
     end = slots.time.end if slots.time else None
+    people = slots.people if person_place_filters else ()
+    places = slots.places if person_place_filters else ()
     return SearchFilters(
         taken_from_utc=utc_text(start) if start else None,
         taken_to_utc=utc_text(end) if end else None,
-        person_ids=tuple(dict.fromkeys(int(slot.id) for slot in slots.people)),
-        place_ids=tuple(dict.fromkeys(int(slot.id) for slot in slots.places)),
+        person_ids=tuple(dict.fromkeys(int(s.id) for s in people)),
+        place_ids=tuple(dict.fromkeys(int(s.id) for s in places)),
     )
 
 

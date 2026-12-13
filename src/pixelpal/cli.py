@@ -1,6 +1,7 @@
 """The `pp` command line. No business logic here: commands call into the library."""
 
 import asyncio
+import importlib
 import logging
 import os
 import sys
@@ -8,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated, NoReturn
+from typing import Annotated, Any, NoReturn, Protocol
 from zoneinfo import ZoneInfo
 
 import typer
@@ -101,6 +102,19 @@ from pixelpal.security.pin import (
     verify_pin,
 )
 from pixelpal.times import utc_text
+
+
+class EvalOutcome(Protocol):
+    """What `pp eval` needs from a tier run. The eval code stays outside `src` (typed here)."""
+
+    report: str
+    passed: bool
+    gates: Any
+
+
+class TierRunner(Protocol):
+    def __call__(self, tier: int, *, seed: int, out_dir: Path | None) -> EvalOutcome: ...
+
 
 Opener = Callable[[Path], None]
 HASH_PREFIX_LENGTH = 12  # a photo id is shown as the first 12 characters of its content_hash
@@ -867,6 +881,45 @@ def _register_launcher(
                 _refuse(str(error), "Launcher failed")
 
 
+def _load_eval(tier_runner: TierRunner | None) -> tuple[TierRunner, Callable[[Any], str]]:
+    """Load the eval code when the command runs, so `pp` starts fast.
+
+    `eval/` sits beside `src/` (like `sql/`), so it is found from the repo root, not from a wheel.
+    """
+    root = Path(__file__).resolve().parents[2]
+    if (root / "eval").is_dir() and str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    try:
+        gates = importlib.import_module("eval.gates")
+        tiers = importlib.import_module("eval.tiers")
+    except ModuleNotFoundError:
+        _refuse(
+            "run this from the repo checkout (the eval code is not in the package).", "Eval failed"
+        )
+    return tier_runner or tiers.run_tier, gates.format_gates
+
+
+def _register_eval(app: typer.Typer, tier_runner: TierRunner | None) -> None:
+    @app.command("eval")
+    def eval_command(
+        tier: Annotated[int, typer.Option(help="2 = CI smoke, 3 = owner, full.")],
+        seed: Annotated[int, typer.Option(help="Synthetic world seed.")] = 1,
+        out: Annotated[Path | None, typer.Option(help="Directory for the report file.")] = None,
+    ) -> None:
+        """Run an evaluation tier on synthetic data and check the gates."""
+        if tier == 4:
+            typer.echo("tier 4 is owner-only and not built")
+            raise typer.Exit(code=2)
+        if tier not in (2, 3):
+            typer.echo(f"unknown tier {tier}; use 2 or 3")
+            raise typer.Exit(code=2)
+        runner, format_gates = _load_eval(tier_runner)
+        result = runner(tier, seed=seed, out_dir=out)
+        typer.echo(result.report)
+        typer.echo(format_gates(result.gates))
+        raise typer.Exit(code=0 if result.passed else 1)
+
+
 def make_app(
     store_factory: Callable[[], KeyStore],
     *,
@@ -877,6 +930,7 @@ def make_app(
     hmac_store_factory: Callable[[], KeyStore] | None = None,
     disk_free: DiskFree | None = None,
     opener: Opener | None = None,
+    tier_runner: TierRunner | None = None,
 ) -> typer.Typer:
     """Build the app. Tests pass a fake key store and fakes; the real app passes the OS keyring."""
     real = _real_factories()
@@ -908,6 +962,7 @@ def make_app(
     _register_docs(app, store_factory, factories, opener or _default_opener)
     _register_serve(app, store_factory, factories)
     _register_launcher(app, store_factory, factories)
+    _register_eval(app, tier_runner)
     return app
 
 

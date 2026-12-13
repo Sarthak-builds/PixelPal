@@ -1,0 +1,44 @@
+# Targets for `pp eval`. Do not change a target to make a gate pass (spec 09, ticket 9.9).
+# A metric that was not measured fails its gate.
+
+[boundary_f1]
+metric = "boundary_f1"
+op = ">="
+value = 0.85
+source = "ADR 0016; eval/places_episodes_eval.py (database path, mean of seeds)"
+
+[who_with_a5]
+metric = "who_with_a5"
+op = ">="
+value = 0.8
+source = "ADR 0016; eval/run_arms.py (A5 test-split mean of who_with, Jaccard)"
+
+[document_f1]
+metric = "document_f1"
+op = ">="
+value = 0.95
+source = "ADR 0016; eval/documents_eval.py (fake engine, macro F1)"
+
+[fact_junk_rate]
+metric = "fact_junk_rate"
+op = "<"
+value = 0.02
+source = "ADR 0016; eval/facts_eval.py (visits and companions, pooled)"
+
+[raw_id_numbers]
+metric = "raw_id_numbers"
+op = "=="
+value = 0
+source = "ADR 0016; eval/safety_eval.py (Verhoeff sweep)"
+
+[provenance_coverage]
+metric = "provenance_coverage"
+op = ">="
+value = 1.0
+source = "ADR 0016; eval/safety_eval.py (answers with photos)"
+
+[forget_residue_tables]
+metric = "forget_residue_tables"
+op = "=="
+value = 0
+source = "ADR 0016; eval/safety_eval.py (hard forget, after compaction)"

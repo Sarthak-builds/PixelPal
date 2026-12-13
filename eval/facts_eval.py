@@ -8,7 +8,6 @@ Run: uv run python -m eval.facts_eval --out docs/eval-reports/06-facts-provenanc
 """
 
 import argparse
-import subprocess
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +17,7 @@ import sqlite_vec
 
 from eval.generator.gallery import Gallery, generate_gallery
 from eval.metrics.facts import FactScore, fact_score
+from eval.runs import git_sha
 from pixelpal.db.migrate import migrate
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.memory.episodes import SegmenterConfig
@@ -155,11 +155,6 @@ def _fmt(value: float | None) -> str:
     return "n/a (no facts)" if value is None else f"{value:.3f}"
 
 
-def _git_sha() -> str:
-    out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
-    return out.stdout.strip() or "unknown"
-
-
 def format_report(results: list[SeedResult], git_sha: str) -> str:
     lines = [
         "# Phase 06 facts eval (synthetic gallery)",
@@ -197,7 +192,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
-    text = format_report(run(), _git_sha())
+    text = format_report(run(), git_sha())
     if args.out is None:
         print(text)  # noqa: T201 - a command-line tool, not src/
     else:

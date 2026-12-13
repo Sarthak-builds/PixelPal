@@ -18,7 +18,6 @@ import argparse
 import asyncio
 import hashlib
 import os
-import subprocess
 import tempfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -29,6 +28,7 @@ import sqlcipher3
 from eval._common import MemoryKeyStore
 from eval.generator.cards import DOC_TYPES, EASY, HARD, Card, Noise, card_lines, generate_cards
 from eval.metrics.documents import ClassScore, dedup_accuracy, detection_scores, macro_f1
+from eval.runs import git_sha
 from pixelpal.config import Settings
 from pixelpal.db.connection import open_encrypted
 from pixelpal.db.init import init_database
@@ -182,11 +182,6 @@ link, not OCR. Only a `rapidocr` run measures OCR on the rendered pixels.
 """
 
 
-def _git_sha() -> str:
-    out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
-    return out.stdout.strip() or "unknown"
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", choices=["fake", "rapidocr", "both"], default="fake")
@@ -207,7 +202,7 @@ def main() -> None:
             f"--entities {entities} --seed {args.seed}"
         )
         runs.append((result, command))
-    text = format_report(runs, _git_sha())
+    text = format_report(runs, git_sha())
     args.out.write_text(text, encoding="utf-8", newline="\n")
 
 
