@@ -1,10 +1,10 @@
 # Progress Tracker
 
 updated: 2026-12-13
-phase: 05 Places and episodes (all tickets built; owner review pending)
+phase: 05 Places and episodes (done; merged as PR #16)
 spec: context/feature-specs/05-places-episodes.md
-task: phase 05 code is merged on the branch (tickets 5.1 to 5.9, plus 5.3c and 5.3d, and the code-review fixes). 492 unit tests pass, ruff and mypy are clean. Next: owner review, then push and PR (needs the owner's yes). Full suite, integration tests, coverage gate and CI are not run.
-branch: phase/05-places-episodes (not pushed)
+task: phase 05 is merged into `main` (PR #16, CI green: 2 checks). Next: the phase 06 grill and code (facts, provenance, consolidation, deletion). Another session already works on `phase/06-facts-provenance-deletion`; check its state first.
+branch: main (docs branch `chore/tracker-phase-05-closed`)
 status: phases 00 to 05 closed on the code side. Owner runs open: real faces (S3, merge rate), real models (phase 02), real cards (phase 04). Owner decisions open: `other`-type photos cannot be revealed; passport and licence patterns mask all OCR text.
 
 ## Next
@@ -12,7 +12,7 @@ status: phases 00 to 05 closed on the code side. Owner runs open: real faces (S3
 2. **Owner, S3 (SFace threshold):** the tool is built (`spikes/s3_*.py`, 10 tests pass on synthetic data). Run the 3 steps in `spikes/s3_results.md`: extract, label about 200 faces into folders, sweep. Paste the `S3` lines back. Real faces stay on the owner's machine; the agent never reads them.
 3. **Owner, S5:** review the 24 expected answers in `spikes/test_s5_dates.py` (they are the agent's defaults for product decisions such as "last week = Monday to Sunday").
 4. **Owner, task 0.7:** finalise the ADRs from the drafts at the end of `spikes/s1_results.md` to `s6_results.md`. Main points: S4 adds Hindi (a Devanagari model is needed) and is weak evidence on engine order, so ADR 0009's order stays until a real-card test; S6 prefers `pywebview` only because it can show our HTML (new dependency); S5 keeps own-rules-first and needs `languages=["en","hi"]`; S2 limits the vision budget to 280.
-5. Phase 05 is built (spec `context/feature-specs/05-places-episodes.md`, ADR 0018, report `docs/eval-reports/05-places-episodes.md`). **Owner:** (a) review the branch, then say yes to a push and a PR; (b) download GeoNames and OSM dumps, build the reference file with `scripts/build_reference.py`, set `PP_PLACES_REFERENCE_PATH`, and run `pp scan`, `pp index`, `pp episodes`, `pp places` on your gallery (real numbers are `not measured`); (c) decide: OSM polygon centroids in the reference build (parks and many cafes are polygons; today only Points are kept); (d) answer the home card in `pp review` when it appears. Later grill: phase 11 (Android).
+5. Phase 05 is merged (spec `context/feature-specs/05-places-episodes.md`, ADR 0018, report `docs/eval-reports/05-places-episodes.md`). **Owner:** (a) download GeoNames and OSM dumps, build the reference file with `scripts/build_reference.py`, set `PP_PLACES_REFERENCE_PATH`, and run `pp scan`, `pp index`, `pp episodes`, `pp places` on your gallery (real numbers are `not measured`); (b) decide: OSM polygon centroids in the reference build (parks and many cafes are polygons; today only Points are kept; recommended as a small follow-up ticket); (c) answer the home card in `pp review` when it appears. Later grill: phase 11 (Android).
 6. `/teach` workspace is in `docs/learning/`. Lesson 1 waits for the owner. Teach the memory layer before phases 03 to 06.
 7. Phase 01: 10 tickets are published in `context/feature-specs/01-foundations.md` (owner approved the breakdown on 2026-12-13). Start with 1.1 (repo, config, CI): the agent plans it and waits for approval. Tickets 1.1 and 1.2 run interactively. Standing approval for the trial: after 1.2, tickets 1.3, 1.4, 1.9 may run as sub-agents via `/implement-spec`; sub-agents may commit on worktree branches and merge into `phase/01-foundations`. Pushes, PRs, and `main` need the owner's yes each time. Tickets 1.5 and 1.10 are the owner's (`You-test`).
 
@@ -37,7 +37,7 @@ status: phases 00 to 05 closed on the code side. Owner runs open: real faces (S3
 | 02 | Search | done (PR #13); real-model runs open |
 | 03 | People and corrections | done (PR #14); real-face runs open |
 | 04 | Documents and sensitive tier | done (PR #15); real-card runs open |
-| 05 | Places and episodes | built on branch; owner review, push, and PR open |
+| 05 | Places and episodes | done (PR #16); real-gallery runs open |
 | 06 | Facts, provenance, consolidation, deletion | not started |
 | 07 | Query pipeline | not started |
 | 08 | Interfaces | not started |
