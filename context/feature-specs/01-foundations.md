@@ -1,5 +1,5 @@
 # 01 — Foundations and L0
-- status: not started
+- status: done (PR #12 merged 2026-12-13)
 - branch: phase/01-foundations
 - arch: architecture.md §3, §4, §5, §6 (time), §10
 - adr: 0002 (CI first), 0004 (SQL, Writer, migrations), 0005 (key, backup), 0006, 0007, 0008 (time), 0010 (ingestion), 0016 (generator)
@@ -112,6 +112,6 @@ Photos are served by ID only. Thumbnails carry no EXIF or GPS. Key comes from th
 Generator v0 is the base for all later gates.
 
 ## Done
-- [ ] Criteria pass, CI green
-- [ ] Coverage gate met
-- [ ] Tracker updated
+- [x] Criteria pass, CI green
+- [x] Coverage gate met (97.59%)
+- [x] Tracker updated

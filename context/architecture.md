@@ -105,7 +105,7 @@ Arrows mean "may import".
 - Photo identity: SHA-256 of file bytes (`content_hash`). Time is UTC ISO 8601 text (ADR 0006).
 - KNN is brute force. 100k × ≤1024-d is under 75 ms on the library author's M1 benchmark. No ANN index in the MVP.
 - Public reference data (POI, GeoNames) lives in a separate read-only attached file. It needs no encryption.
-- Open risks: sqlite-vec inside SQLCipher **[unverified]**; WAL frame encryption **[unverified]**; `secure_delete` does not scrub vec0 or FTS shadow tables (assume so; `VACUUM` after hard delete, then scan the DB, `-wal`, and `-shm` for the canary); `unicode61` on Devanagari **[untested]**; the 75 ms KNN figure must be measured on Windows.
+- Open risks: sqlite-vec inside SQLCipher **[unverified]**; WAL frame encryption **[unverified]**; `secure_delete` does not scrub vec0 or FTS shadow tables (assume so; `VACUUM` after hard delete, then scan the DB, `-wal`, and `-shm` for the canary); `unicode61` on Devanagari splits words at vowel signs: whole-word and prefix queries match, inner parts do not; `trigram` matches parts of 3 or more characters (measured, `tests/unit/test_fts.py`); the 75 ms KNN figure must be measured on Windows.
 
 ## 6. Perception algorithms
 - **Embedder:** `SentenceTransformer("google/embeddinggemma-2", config_kwargs={"audio_config": None})`. bf16 if supported, else fp32. **Never fp16** (silent NaN). Query prefix `task: search result | query: {q}`; document prefix `title: none | text: {content}`; images take no prefix. Throughput **[unverified]**; spike S2 gates it (ADR 0009). One model at a time on the 4 GB GPU; query embeddings run on CPU (ADRs 0007, 0014).

@@ -1,14 +1,14 @@
 # Progress Tracker
 
 updated: 2026-12-13
-phase: 01 Foundations and L0 (in progress)
-spec: context/feature-specs/01-foundations.md
-task: phase 01 tickets 1.1 to 1.11 are built. `phase/01-wave-5` holds 1.10 (committed `2066d7d`) and two test fixes (uncommitted): index leaves sources unchanged, writer test stabilised. 121 unit tests pass, coverage 97.59%. Waiting: push, PR, CI green, then tick the `Done` list in the spec.
-branch: phase/01-wave-5 (from `main`; not pushed)
-status: phase 01 code complete; Done list open (needs CI on the PR).
+phase: 02 Search (built, review open)
+spec: context/feature-specs/02-search.md
+task: tickets 2.1 to 2.6 are built and merged on `phase/02-search` (sub-agents, modes switched to AI by the owner). 193 unit tests pass, coverage 95%. Not pushed. Open: code review, owner decisions below, real-model runs.
+branch: phase/02-search (from `main`)
+status: phase 02 code complete; Done list open (CI on a PR; real-model numbers `not measured`).
 
 ## Next
-1. Owner: approve commit, push and PR for `phase/01-wave-5`. Then CI must pass; the agent then ticks the spec `Done` list. Then phase 02 needs a spec (`to-spec` or a grill).
+1. **Owner, phase 02:** (a) approve push and PR for `phase/02-search`; (b) run once on your machine: `uv sync --extra embed --extra ocr`, then the real-model integration tests, the 100k KNN p95 test, and a real `pp index` + `pp ask` on a small folder (results into `docs/eval-reports/`); (c) decide: mask a valid number split by spaces inside a longer spaced run? (not covered now); (d) re-embed text when OCR text changes (needs an `EMBED_MODEL_ID` bump now). Tell the agent which D: venv to use; `uv sync` without extras removes torch from the venv.
 2. **Owner, S3 (SFace threshold):** the tool is built (`spikes/s3_*.py`, 10 tests pass on synthetic data). Run the 3 steps in `spikes/s3_results.md`: extract, label about 200 faces into folders, sweep. Paste the `S3` lines back. Real faces stay on the owner's machine; the agent never reads them.
 3. **Owner, S5:** review the 24 expected answers in `spikes/test_s5_dates.py` (they are the agent's defaults for product decisions such as "last week = Monday to Sunday").
 4. **Owner, task 0.7:** finalise the ADRs from the drafts at the end of `spikes/s1_results.md` to `s6_results.md`. Main points: S4 adds Hindi (a Devanagari model is needed) and is weak evidence on engine order, so ADR 0009's order stays until a real-card test; S6 prefers `pywebview` only because it can show our HTML (new dependency); S5 keeps own-rules-first and needs `languages=["en","hi"]`; S2 limits the vision budget to 280.
@@ -20,7 +20,7 @@ status: phase 01 code complete; Done list open (needs CI on the PR).
 - Notes from the wave-2 review (not defects): `pp doctor` does not yet check CUDA/bf16, `pillow-heif` or model file hashes (ADR 0010 lists them; they come with the phases that use them). `MIN_FREE_GB = 2` is a start value. The backup-failure test uses `monkeypatch.setattr` (a stub), not a fake (CLAUDE.md §8); a fake needs a new parameter in `backup_database`, owner to decide.
 - Ticket 1.7 must know: an edited file leaves its old photo with a `pending` job and no present file. The worker leaves such a job `pending`; it does not fail it (spec 1.7). A file with a future modified time waits until the clock catches up (accepted).
 - Another project on this machine (ExcelRAG) has a `pytest` run that has been going for hours and slows ours. Not ours; the owner may want to check it.
-- Approved dependencies so far: `sqlcipher3-wheels`, `keyring`, `typer`, `pydantic-settings`, `sqlite-vec`, `tzdata` (runtime); `pytest`, `pytest-cov`, `ruff`, `mypy`, `hypothesis` (dev).
+- Approved dependencies so far: `sqlcipher3-wheels`, `keyring`, `typer`, `pydantic-settings`, `sqlite-vec`, `tzdata` (runtime); `pytest`, `pytest-cov`, `ruff`, `mypy`, `hypothesis` (dev). Phase 02 (owner approved 2026-12-13): `numpy` (runtime); extra `embed`: `sentence-transformers`, `torch`, `torchvision`; extra `ocr`: `rapidocr`, `onnxruntime`.
 - Known limit (ticket 1.2): `sql/` sits outside `src/`, so a built wheel would not contain it. Run from the repo with `uv run` (editable install). Fix when packaging is decided.
 - Open decision (ticket 1.2): `pp init` refuses when the DB file exists, but if only a key is in the keyring (DB missing), a new `pp init` replaces that key. Safe if the DB was deleted on purpose; unsafe if the DB moved (`PP_DB_PATH`). The owner decides; `pp recover` (ticket 1.11) is related.
 - ADRs 0001–0016 are final. Spike results change or confirm some: S1 (option A passed) ADR 0005; S2, S4 ADR 0009; S5 ADR 0014; S6 ADR 0015. S3 is open.
@@ -32,8 +32,8 @@ status: phase 01 code complete; Done list open (needs CI on the PR).
 | Phase | Name | Status |
 |---|---|---|
 | 00 | Spikes and ADRs | code merged (S1–S6); S3 real run and ADRs open |
-| 01 | Foundations and L0 | not started |
-| 02 | Search | not started |
+| 01 | Foundations and L0 | done (PR #12) |
+| 02 | Search | built; review and CI open |
 | 03 | People and corrections | not started |
 | 04 | Documents and sensitive tier | not started |
 | 05 | Places and episodes | not started |
@@ -45,6 +45,8 @@ status: phase 01 code complete; Done list open (needs CI on the PR).
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
+- 2026-12-13: ticket 2.3 (sub-agent): `perception/ocr.py` (gate, fake and RapidOCR engines), `OcrStage`, HMAC key helper, masking fix for a valid window inside a run of 13+ digits, DB-wide sweep test. Extra `ocr` added. Not wired: scanner does not enqueue `ocr` jobs and `pp index` does not run it yet (merge task).
+- 2026-12-13: phase 01 closed (PR #12 merged). Grill on phase 02: masked storage now, one-pass OCR gate, equal-weight RRF, waves A and B, sub-agents only for `AI` tickets, migrations 0004 to 0006 reserved. Spec updated.
 - 2026-12-13: phase 00 closed on the code side. PR #3 (specs sync) and PR #4 (spikes S1–S6) merged. S3 tool built (real run waits for the owner). Mistake: S1 overwrote `.gitattributes`; restored, and rule 13 added to CLAUDE.md.
 - 2026-12-13: phase 00, tasks 0.4, 0.5, 0.6 in mode AI. OCR: RapidOCR and PaddleOCR mobile read all fields on 20 fake cards; RapidOCR faster; Hindi needs a Devanagari model. dateparser alone passes 12 of 24 phrases (gives days, not ranges). Launcher: hotkey Ctrl+Alt+Space is taken here; tkinter 145 ms start, pywebview 3.2 s start.
 - 2026-12-13: phase 00, task 0.2 (S2). bf16 budget 280 runs at 2.7 img/s and fits 4 GB; budget 1120 does not. Benchmark grid cut after memory spill filled the page file on C:. Model data and venv live on D: (`D:\pixelpal-cache`).

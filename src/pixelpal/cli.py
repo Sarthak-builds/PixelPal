@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import NoReturn
 
@@ -14,16 +15,51 @@ from pixelpal.db.init import AlreadyInitialisedError, init_database
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
 from pixelpal.doctor import exit_code, format_report, run_doctor
+from pixelpal.ingest.jobs import (
+    EMBED_MODEL_ID,
+    OCR_MODEL_ID,
+    STAGE_EMBED_IMG,
+    STAGE_EMBED_TXT,
+    STAGE_OCR,
+    count_pending,
+)
 from pixelpal.ingest.scanner import scan_folders
-from pixelpal.ingest.stages import ExifStage, ThumbStage
-from pixelpal.ingest.workers import StageReport, run_stage
+from pixelpal.ingest.stages import EmbedImgStage, EmbedTxtStage, ExifStage, OcrStage, ThumbStage
+from pixelpal.ingest.workers import Stage, StageReport, run_stage
 from pixelpal.logs import configure_logging
+from pixelpal.memory.service import search_photos
+from pixelpal.perception.embedder import Embedder, SentenceEmbedder
+from pixelpal.perception.ocr import OcrEngine, RapidOcrEngine
+from pixelpal.query.find_photos import SearchFilters
 from pixelpal.security.keys import (
+    KEYRING_HMAC_USER,
     InvalidRecoveryCodeError,
     KeyringStore,
     KeyStore,
+    get_or_create_hmac_key,
     key_from_recovery_code,
 )
+
+HASH_PREFIX_LENGTH = 12  # a photo id is shown as the first 12 characters of its content_hash
+
+
+@dataclass(frozen=True)
+class Factories:
+    """Builders for the heavy parts. Called only when a command needs them (tests pass fakes)."""
+
+    text_embedder: Callable[[], Embedder]  # CPU: queries and OCR text
+    image_embedder: Callable[[], Embedder]  # GPU: images
+    ocr_engine: Callable[[], OcrEngine]
+    hmac_store: Callable[[], KeyStore]
+
+
+def _real_factories() -> Factories:
+    return Factories(
+        text_embedder=lambda: SentenceEmbedder(Settings(), Settings().embedder_text_device),
+        image_embedder=lambda: SentenceEmbedder(Settings(), Settings().embedder_device),
+        ocr_engine=lambda: RapidOcrEngine(Settings()),
+        hmac_store=lambda: KeyringStore(user=KEYRING_HMAC_USER),
+    )
 
 
 def _refuse(message: str, prefix: str = "Not changed") -> NoReturn:
@@ -31,11 +67,49 @@ def _refuse(message: str, prefix: str = "Not changed") -> NoReturn:
     raise typer.Exit(code=1)
 
 
-async def _run_all_stages(writer: Writer, home_tz: str) -> StageReport:
-    now = lambda: datetime.now(UTC)  # noqa: E731 - one clock for both stages
+def _build[T](factory: Callable[[], T], extra: str, prefix: str = "Index failed") -> T:
+    """Build a heavy part. A missing optional extra gives a clear error, not a traceback."""
+    try:
+        return factory()
+    except ModuleNotFoundError:
+        _refuse(f"the optional extra is not installed. Run `uv sync --extra {extra}`.", prefix)
+
+
+async def _run_if_pending[R](
+    writer: Writer,
+    name: str,
+    model_id: str,
+    make_stage: Callable[[], Stage[R]],
+    now: Callable[[], datetime],
+) -> StageReport:
+    """Run a stage only when it has pending jobs, so its model is built only then."""
+    count = await asyncio.wrap_future(writer.submit(lambda c: count_pending(c, name, model_id)))
+    if count == 0:
+        return StageReport()
+    return await run_stage(writer, make_stage(), now)
+
+
+async def _run_all_stages(writer: Writer, settings: Settings, factories: Factories) -> StageReport:
+    """Stage order: exif, thumb, embed_img, ocr, embed_txt. One model at a time."""
+    now = lambda: datetime.now(UTC)  # noqa: E731 - one clock for all stages
+
+    def embed_img() -> EmbedImgStage:
+        return EmbedImgStage(embedder=_build(factories.image_embedder, "embed"))
+
+    def ocr() -> OcrStage:
+        hmac_key = get_or_create_hmac_key(factories.hmac_store())
+        engine = _build(factories.ocr_engine, "ocr")
+        return OcrStage(engine=engine, hmac_key=hmac_key, min_boxes=settings.ocr_min_boxes, now=now)
+
+    def embed_txt() -> EmbedTxtStage:
+        return EmbedTxtStage(embedder=_build(factories.text_embedder, "embed"))
+
     reports = [
-        await run_stage(writer, ExifStage(home_tz=home_tz), now),
+        await run_stage(writer, ExifStage(home_tz=settings.home_tz), now),
         await run_stage(writer, ThumbStage(now=now), now),
+        await _run_if_pending(writer, STAGE_EMBED_IMG, EMBED_MODEL_ID, embed_img, now),
+        await _run_if_pending(writer, STAGE_OCR, OCR_MODEL_ID, ocr, now),
+        await _run_if_pending(writer, STAGE_EMBED_TXT, EMBED_MODEL_ID, embed_txt, now),
     ]
     return StageReport(
         done=sum(r.done for r in reports),
@@ -45,8 +119,22 @@ async def _run_all_stages(writer: Writer, home_tz: str) -> StageReport:
     )
 
 
-def make_app(store_factory: Callable[[], KeyStore]) -> typer.Typer:
-    """Build the app. Tests pass a fake key store; the real app passes the OS keyring."""
+def make_app(
+    store_factory: Callable[[], KeyStore],
+    *,
+    text_embedder_factory: Callable[[], Embedder] | None = None,
+    image_embedder_factory: Callable[[], Embedder] | None = None,
+    ocr_engine_factory: Callable[[], OcrEngine] | None = None,
+    hmac_store_factory: Callable[[], KeyStore] | None = None,
+) -> typer.Typer:
+    """Build the app. Tests pass a fake key store and fakes; the real app passes the OS keyring."""
+    real = _real_factories()
+    factories = Factories(
+        text_embedder=text_embedder_factory or real.text_embedder,
+        image_embedder=image_embedder_factory or real.image_embedder,
+        ocr_engine=ocr_engine_factory or real.ocr_engine,
+        hmac_store=hmac_store_factory or real.hmac_store,
+    )
     app = typer.Typer(no_args_is_help=True, add_completion=False)
 
     @app.callback()
@@ -122,11 +210,40 @@ def make_app(store_factory: Callable[[], KeyStore]) -> typer.Typer:
             _refuse("the stored key does not open the database.", "Index failed")
         configure_logging()
         with writer:
-            report = asyncio.run(_run_all_stages(writer, settings.home_tz))
+            report = asyncio.run(_run_all_stages(writer, settings, factories))
         typer.echo(
             f"Index done: {report.done} done, {report.retry_later} to retry, "
-            f"{report.gave_up} gave up, {report.no_file} waiting for a file."
+            f"{report.gave_up} gave up, {report.no_file} waiting for input."
         )
+
+    @app.command()
+    def ask(
+        query: str = typer.Argument(..., help="What to look for."),
+        year: int | None = typer.Option(None, help="Keep only photos taken in this year."),
+        limit: int | None = typer.Option(None, min=1, help="Show at most this many photos."),
+    ) -> None:
+        """Find photos. Prints photo ids, score and which search found each one."""
+        settings = Settings()
+        key = store_factory().get_key()
+        if key is None or not settings.db_path.exists():
+            _refuse("no key in the key store, or no database. Run `pp init` first.", "Ask failed")
+        if limit is not None:
+            settings = settings.model_copy(update={"search_limit": limit})
+        try:
+            conn = open_encrypted(settings.db_path, key)
+        except (WrongKeyError, InvalidKeyError):
+            _refuse("the stored key does not open the database.", "Ask failed")
+        try:
+            embedder = _build(factories.text_embedder, "embed", "Ask failed")
+            results = search_photos(conn, embedder, query, SearchFilters(year=year), settings)
+        finally:
+            conn.close()
+        # Ids and provenance only: never a path, never OCR text (ADR 0010, CLAUDE.md section 10).
+        for result in results:
+            where = " ".join(
+                f"{h.retriever}#{h.rank}" + ("*" if h.exact else "") for h in result.hits
+            )
+            typer.echo(f"{result.content_hash[:HASH_PREFIX_LENGTH]}  {result.score:.4f}  {where}")
 
     @app.command()
     def recover() -> None:

@@ -5,6 +5,7 @@ description = "A local, Windows-first memory for a personal photo gallery."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "keyring>=25.7.0",
+    "numpy>=2.5.5",
     "pillow>=13.0.0",
     "pillow-heif>=1.9.0",
     "pydantic-settings",
@@ -16,6 +17,20 @@ dependencies = [
 
 [project.scripts]
 pp = "pixelpal.cli:app"
+
+[project.optional-dependencies]
+# Real embedder only (ADR 0009). Off by default so unit tests start fast: uv sync --extra embed
+embed = [
+    "sentence-transformers>=6.3.0",
+    "torch>=2.11.0",
+    "torchvision",
+]
+
+# Real OCR engine only (ADR 0009). Off by default so unit tests start fast: uv sync --extra ocr
+ocr = [
+    "onnxruntime>=1.32.0",
+    "rapidocr>=3.10.1",
+]
 
 [dependency-groups]
 dev = [
@@ -35,6 +50,16 @@ testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-ra"
 markers = ["integration: needs a model, a GPU, Docker, or a desktop"]
+
+[tool.uv.sources]
+# CUDA 12.8 build of torch (spike S2). The default PyPI build is CPU only on Windows.
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
 
 [tool.coverage.run]
 source = ["src"]

@@ -70,14 +70,15 @@ async def run_stage[R](
 
 def _claim_batch[R](
     conn: sqlcipher3.Connection, stage: Stage[R], limit: int, now: datetime, after: str
-) -> list[tuple[Job, Path | None]]:
+) -> list[tuple[Job, Path | str | None]]:
+    """Each job comes with its input: a file path, or the stored text for a text stage."""
     jobs = claim(conn, stage.name, stage.model_id, limit, now, after)
-    found: list[tuple[Job, Path | None]] = []
+    wants_text = bool(getattr(stage, "needs_text", False))
+    sql = "internal/select_photo_text.sql" if wants_text else "internal/select_present_file.sql"
+    found: list[tuple[Job, Path | str | None]] = []
     for job in jobs:
-        row = conn.execute(
-            load_sql("internal/select_present_file.sql"), (job.content_hash,)
-        ).fetchone()
-        found.append((job, Path(row[0]) if row is not None else None))
+        row = conn.execute(load_sql(sql), (job.content_hash,)).fetchone()
+        found.append((job, None if row is None else row[0] if wants_text else Path(row[0])))
     return found
 
 
@@ -85,17 +86,20 @@ async def _process[R](
     writer: Writer,
     stage: Stage[R],
     job: Job,
-    path: Path | None,
+    path: Path | str | None,
     now: Callable[[], datetime],
     report: StageReport,
 ) -> None:
     if path is None:
-        # The photo has no present file (edited or removed): the job waits, it did not fail.
+        # No input (no present file, or no stored text yet): the job waits, it did not fail.
         await _submit(writer, lambda conn: release(conn, job, now()))
         report.no_file += 1
         return
     try:
-        source = await asyncio.to_thread(_read_source, path)
+        if isinstance(path, str):  # a text stage: the stored text is the input
+            source = SourceFile(Path(), path.encode("utf-8"), now())
+        else:
+            source = await asyncio.to_thread(_read_source, path)
         result = await asyncio.to_thread(stage.compute, source)
     except Exception as error:  # noqa: BLE001 - a stage may raise anything: record the failed attempt
         # Only the hash, the stage and the error type are logged: never the path (ADR 0010).

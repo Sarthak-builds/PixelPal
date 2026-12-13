@@ -9,6 +9,7 @@ import keyring
 
 KEYRING_SERVICE = "pixelpal"
 KEYRING_USER = "db-key"
+KEYRING_HMAC_USER = "id-hmac-key"  # second entry: the key that tags masked ID numbers
 
 _CODE_LETTERS = re.compile(r"[A-Z2-7]{52}")
 
@@ -28,19 +29,33 @@ class KeyStore(Protocol):
 class KeyringStore:
     """The Windows Credential Manager through the `keyring` library."""
 
-    def __init__(self, service: str = KEYRING_SERVICE) -> None:
+    def __init__(self, service: str = KEYRING_SERVICE, user: str = KEYRING_USER) -> None:
         self._service = service
+        self._user = user
 
     def get_key(self) -> str | None:
-        return keyring.get_password(self._service, KEYRING_USER)
+        return keyring.get_password(self._service, self._user)
 
     def set_key(self, key_hex: str) -> None:
-        keyring.set_password(self._service, KEYRING_USER, key_hex)
+        keyring.set_password(self._service, self._user, key_hex)
 
 
 def generate_key() -> str:
     """A random 256-bit key as 64 hex characters."""
     return secrets.token_hex(32)
+
+
+def get_or_create_hmac_key(store: KeyStore) -> bytes:
+    """The key for masked-ID tags (ADR 0001). Use `KeyringStore(user=KEYRING_HMAC_USER)`.
+
+    Made on first use. It is a different key from the database key, so a leaked tag does not
+    help to open the database.
+    """
+    key_hex = store.get_key()
+    if key_hex is None:
+        key_hex = generate_key()
+        store.set_key(key_hex)
+    return bytes.fromhex(key_hex)
 
 
 def recovery_code(key_hex: str) -> str:
