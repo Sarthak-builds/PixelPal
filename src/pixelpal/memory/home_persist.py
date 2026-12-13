@@ -58,13 +58,21 @@ def queue_home(conn: sqlcipher3.Connection, config: HomeConfig, now: str) -> int
     return int(cursor.rowcount)
 
 
-def confirmed_home(conn: sqlcipher3.Connection) -> HomeCentre | None:
-    """Centroid of the latest confirmed home, or None. A later reject of it cancels it."""
-    current: tuple[str, HomeCentre] | None = None
+def confirmed_home_payload(conn: sqlcipher3.Connection) -> dict[str, object] | None:
+    """Payload of the latest confirmed home, or None. A later reject of it cancels it."""
+    current: dict[str, object] | None = None
     for op, raw in conn.execute(load_sql("internal/select_home_corrections.sql")).fetchall():
         payload = json.loads(raw)
         if op == CONFIRM_HOME:
-            current = (payload["key"], HomeCentre(lat=payload["lat"], lon=payload["lon"]))
-        elif current is not None and payload["key"] == current[0]:
+            current = payload
+        elif current is not None and payload["key"] == current["key"]:
             current = None
-    return None if current is None else current[1]
+    return current
+
+
+def confirmed_home(conn: sqlcipher3.Connection) -> HomeCentre | None:
+    """Centroid of the latest confirmed home, or None."""
+    payload = confirmed_home_payload(conn)
+    if payload is None:
+        return None
+    return HomeCentre(lat=float(str(payload["lat"])), lon=float(str(payload["lon"])))

@@ -30,22 +30,25 @@ Session start: read `context/progress-tracker.md` and the active spec only. Read
 Python 3.12 with uv. SQLite with SQLCipher, sqlite-vec, FTS5. EmbeddingGemma 2, YuNet + SFace, PaddleOCR. FastAPI + Jinja2 + HTMX. Details and fallbacks: `architecture.md` §1. All proposed until an ADR says otherwise.
 
 ## 5. Commands
-`pyproject.toml` exists. No Makefile exists. Built `pp` commands: `init`, `doctor`, `backup`, `recover`, `scan`, `index`, `consolidate`, `ask`, `people`, `review`, `correct`, `pin`, `docs`, `doc`, `places`, `episodes`. `serve` and `eval` are not built yet. The lines below are the plan. **Update them when a command changes.**
+`pyproject.toml` exists. No Makefile exists. Built `pp` commands: `init`, `doctor`, `backup`, `recover`, `scan`, `index`, `consolidate`, `ask`, `people`, `review`, `correct`, `pin`, `docs`, `doc`, `places`, `episodes`, `explain`, `forget`, `facts`. `serve` and `eval` are not built yet. The lines below are the plan. **Update them when a command changes.**
 ```
 setup:            uv sync
 run stack:        (none; one process)
 run API/UI:       uv run pp serve            # http://127.0.0.1:8000
-run worker:       uv run pp scan && uv run pp index   # index runs exif, thumb, embed_img, faces, ocr, docs, places, embed_txt; places waits when PP_PLACES_REFERENCE_PATH has no file; stops when no job is pending
+run worker:       uv run pp scan && uv run pp index   # index runs exif, thumb, embed_img, faces, ocr, docs, places, embed_txt, then consolidate (people, episodes, places in one step; each fact step alone, stops at the first failure); places waits when PP_PLACES_REFERENCE_PATH has no file; stops when no job is pending
 ask:              uv run pp ask "<query>" [--year N] [--limit N]   # photo ids, score, provenance
 people:           uv run pp people [--all]   # persons: id, name, face count, self, aliases (counts only)
 review:           uv run pp review [--limit N]   # answer open review items; no answer, no change
-correct:          uv run pp correct rename|add-alias|merge|split|assign|not-this-person|confirm-self|set-place|rename-place ...
+correct:          uv run pp correct rename|add-alias|merge|split|assign|not-this-person|confirm-self|set-place|rename-place|confirm-fact|reject-fact|retract-fact|state ...
 pin:              uv run pp pin set   # set or change the PIN (asks for the old PIN when one exists)
 places:           uv run pp places [--limit N]   # places: id, name, kind, episode count, photo count; then locality-only and no-place photo counts (no coordinates)
 episodes:         uv run pp episodes [--limit N]   # episodes, newest first: id, start_utc, end_utc, photo count, place or -, person count (no coordinates)
 docs:             uv run pp docs   # documents: id, type, masked number, photo count (counts and masked values only)
 doc show:         uv run pp doc show <id>   # type, masked number, photo count, masked OCR text of its photos
 doc reveal:       uv run pp doc reveal <id>   # asks for the PIN, audits, opens the original; prints no path
+facts:            uv run pp facts [--limit N]   # current facts: id, predicate, subject, object (ids), tier, support; no values
+explain:          uv run pp explain <kind> <id>   # provenance tree down to photo ids (no paths, no numbers)
+forget:           uv run pp forget photo|person|document <id> [--yes]   # hard delete, tombstone, audit; run pp consolidate after
 run frontend:     served by the API (Jinja2 + HTMX)
 unit tests:       uv run pytest -m "not integration"
 one test:         uv run pytest tests/unit/test_x.py::test_name

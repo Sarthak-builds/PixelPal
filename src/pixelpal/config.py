@@ -136,6 +136,20 @@ class Settings(BaseSettings):
     episode_merge_max_gap_hours: float = 2.0
     episode_merge_radius_m: float = 200.0
 
+    # Relations the owner may state about a person (ADR 0013; spec 06, ticket 6.6).
+    state_relations: list[str] = Field(
+        default_factory=lambda: [
+            "mother",
+            "father",
+            "sibling",
+            "partner",
+            "child",
+            "friend",
+            "relative",
+            "colleague",
+        ]
+    )
+
     # Trip grouping start values (ADR 0018; architecture.md section 7.2 step 6). Measured later.
     trip_min_distance_km: float = 75.0
     trip_max_gap_days: float = 2.0

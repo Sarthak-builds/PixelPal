@@ -78,7 +78,7 @@ Arrows mean "may import".
 | L0 Observations | `photos`, `files`, `faces`, `photo_text`, `place_candidates`, `doc_detections`, `vec_*`, `fts_*` | perception workers | `deterministic` / `model` |
 | L1 Entities | `entities`, `persons`, `places`, `documents`, aliases, exemplars | clustering, POI match, document dedup, user | `model` / `user` |
 | L2 Episodic | `episodes`, `episode_photos`, `episode_people`, `trips` | segmenter | `deterministic` |
-| L3 Semantic | `facts`, `fact_evidence`, `predicates` | consolidation rules, user statements | `deterministic` / `user` |
+| L3 Semantic | `facts` (evidence in `lineage`; the predicate registry is code, `memory/predicates.py`), `deletions` (tombstones) | consolidation rules, user statements | `deterministic` / `user` |
 | L4 Profile | no table: a SQL view over confirmed facts (home, work, self) (ADR 0013) | — | — |
 | Working | `sessions` | query pipeline | ephemeral |
 | Cross-cutting | `derivations`, `lineage`, `corrections`, `deletions` (keyed-HMAC tombstones), `review_items`, `audit_log`, `query_log`, `schema_migrations`, `jobs`, `settings` | everything | — |
@@ -88,12 +88,12 @@ Arrows mean "may import".
 - L0 rows are pure functions of (file bytes, `model_id`, params). Re-running a stage with the same `model_id` writes zero rows. A new `model_id` writes new rows beside the old ones (ADR 0007).
 - **Firewall:** no derivation reads `llm_generated` rows or recalled chat content. Every extractor SQL has `WHERE trust_tier IN ('user','deterministic','model')`. `llm_generated` rows exist only from phase 10.
 - Corrections point to stable L0 keys (a face is `(content_hash, face_index)`). Persons the owner creates are `user` rows that a rebuild never drops (ADR 0013).
-- Facts are never updated in place. Exception: `upsert_fact` increments `support_count` and extends `valid_to` for a live row with the same `fact_key`.
+- Facts are never updated in place. Exception: `upsert_fact` sets `support_count` to the larger of the old and the new total (every fact step recomputes its full evidence) and extends `valid_to` for a live row with the same `fact_key` (ADR 0019).
 - Every derived table can be rebuilt from L0 plus `corrections`. A migration of a derived table = drop, rebuild, replay corrections.
 - Model swap = build a new `vec_*` table in the background, then flip `settings.active_embedding_model`.
 
 ### 4.3 Vector tables
-`vec_img_eg2_768` (budget 280), `vec_img_eg2_768_hi` (budget 1120, document-like images only), `vec_txt_eg2_768` (masked OCR text), `vec_txt_fact` (template text of facts, masked, rebuilt with facts; ADR 0012), `vec_face_sface`. Vectors are L2-normalised. Do not mix budgets in one table. vec0 metadata columns: max 16, no NULL values, no `LIKE`.
+`vec_img_eg2_768` (budget 280), `vec_img_eg2_768_hi` (budget 1120, document-like images only), `vec_txt_eg2_768` (masked OCR text), `vec_txt_fact` (template text of facts, masked; built in phase 07 with its reader, ADR 0019), `vec_face_sface`. Vectors are L2-normalised. Do not mix budgets in one table. vec0 metadata columns: max 16, no NULL values, no `LIKE`.
 
 ## 5. Storage
 - Encryption (ADR 0005): plan **A** `sqlcipher3-wheels` + `sqlite_vec.load`. Only fallback **C** (stdlib sqlite + disk encryption + AES-GCM on the sensitive tier). Plan B is dropped. Spike S1 decides.
@@ -143,7 +143,7 @@ Mode `You-test` (ADR 0013). Two timelines per fact: world time (`valid_from`, `v
 `fact_key` = truncated SHA-256 of `subj|pred|obj|day-bucket(valid_from)`. For `one` predicates, a new fact with a different object closes the older one (`valid_to = new.valid_from`, `expired_at = now`, `superseded_by`). Quality gate before commit: predicate in registry, entities exist, support met, confidence ≥ 0.5. "Current" = `expired_at IS NULL AND (valid_to IS NULL OR valid_to > :t)`. Multi-hop questions use a recursive CTE capped at depth 3.
 
 ### 7.5 Consolidation
-Runs at the end of `pp index` and with `pp consolidate`. No scheduler, no idle or power detection in the MVP (ADRs 0010, 0011). Steps, each one derivation run: assign faces; re-segment all camera photos; refresh episode data; recompute facts and closure; recompute home (phase 05); rebuild `vec_txt_fact`; push low-margin items to the review queue. Optional LLM text is phase 10.
+Runs at the end of `pp index` and with `pp consolidate`. No scheduler, no idle or power detection in the MVP (ADRs 0010, 0011). Steps: (1) one atomic step: assign faces, refresh exemplars, re-segment all camera photos, rebuild places, propose home, group trips, queue review items; (2) one step per fact family (`facts_documents`, `facts_episodes`), each in its own transaction and recorded as one `derivations` row keyed by its input. The run stops at the first failed step; earlier steps stay, and the next run starts from the top (ADR 0019). `vec_txt_fact` waits for phase 07. Optional LLM text is phase 10.
 
 ### 7.6 Provenance
 `explain(kind, id)` walks `lineage` (L1–L4 rows) down to photo hashes and returns a tree (process, version, model, confidence, trust tier). Every answer stores a `provenance_id` listing the episode, fact, and photo ids it used. Metrics: coverage and precision.

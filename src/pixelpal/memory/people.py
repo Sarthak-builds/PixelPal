@@ -4,6 +4,7 @@ Nothing here prints a path or text from a photo. Ids and counts only (ADR 0010).
 through `apply_correction_conn`, so it is a row in `corrections` first, then its effect.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -12,8 +13,9 @@ import sqlcipher3
 
 from pixelpal.db.sql import load_sql
 from pixelpal.db.writer import Writer
-from pixelpal.memory.corrections import apply_correction_conn
+from pixelpal.memory.corrections import apply_correction_conn, check_retract
 from pixelpal.memory.faces_assign import FaceId
+from pixelpal.memory.predicates import LIVES_IN, RELATION_TO_SELF
 from pixelpal.times import utc_text
 
 HEX = frozenset("0123456789abcdef")
@@ -80,6 +82,61 @@ def resolve_photo(conn: sqlcipher3.Connection, text: str) -> str:
     return str(rows[0][0])
 
 
+def resolve_fact(conn: sqlcipher3.Connection, fact_id: int) -> dict[str, str]:
+    """The triple a fact id names. Corrections store the triple, not the id: a rebuild keeps it."""
+    row = conn.execute(load_sql("internal/select_fact_triple.sql"), (fact_id,)).fetchone()
+    if row is None:
+        raise InputError(f"fact {fact_id} does not exist.")
+    return {"subject": str(row[0]), "predicate": str(row[1]), "object": str(row[2])}
+
+
+def _check_fact(conn: sqlcipher3.Connection, op: str, checked: dict[str, Any]) -> None:
+    if "fact_id" not in checked:
+        return
+    checked.update(resolve_fact(conn, int(checked.pop("fact_id"))))
+    if op == "retract_fact":
+        try:
+            check_retract(conn, checked)
+        except ValueError as error:
+            raise InputError(str(error)) from error
+
+
+def _lives_in_object(conn: sqlcipher3.Connection, text: str) -> str:
+    """The object for `lives_in`: the place id must exist, and it is stored as `place:<id>`."""
+    place = str(text).strip()
+    if not place.isdigit():
+        raise InputError(f"'{place}' is not a place id.")
+    found = conn.execute(load_sql("internal/select_place_by_id.sql"), (int(place),)).fetchone()
+    if found is None:
+        raise InputError(f"place {int(place)} does not exist.")
+    return f"place:{int(place)}"
+
+
+def check_state_fact(
+    conn: sqlcipher3.Connection, args: dict[str, Any], relations: Sequence[str]
+) -> dict[str, Any]:
+    """Turn the owner's statement into a fact payload: `relation_to_self` or `lives_in`."""
+    predicate = str(args["predicate"])
+    if predicate not in (RELATION_TO_SELF, LIVES_IN):
+        raise InputError(f"'{predicate}' is not a predicate you can state.")
+    require_live_person(conn, int(args["person_id"]))
+    if predicate == LIVES_IN:
+        obj = _lives_in_object(conn, str(args["relation"]))
+    else:
+        relation = str(args["relation"]).strip().lower()
+        if relation not in relations:
+            raise InputError(
+                f"'{args['relation']}' is not a relation. Use: {', '.join(relations)}."
+            )
+        obj = f"relation:{relation}"
+    return {
+        "subject": f"person:{int(args['person_id'])}",
+        "predicate": predicate,
+        "object": obj,
+        "valid_from": args["valid_from"],
+    }
+
+
 def _check(conn: sqlcipher3.Connection, op: str, args: dict[str, Any]) -> dict[str, Any]:
     """Validate the owner's input and turn face text into stable keys."""
     checked = dict(args)
@@ -92,6 +149,7 @@ def _check(conn: sqlcipher3.Connection, op: str, args: dict[str, Any]) -> dict[s
         found = conn.execute(load_sql("internal/select_place_by_id.sql"), (checked["place_id"],))
         if found.fetchone() is None:
             raise InputError(f"place {checked['place_id']} does not exist.")
+    _check_fact(conn, op, checked)
     if "face" in checked:
         checked["face"] = resolve_face(conn, checked["face"])
     if "faces" in checked:
@@ -104,11 +162,15 @@ def _check(conn: sqlcipher3.Connection, op: str, args: dict[str, Any]) -> dict[s
     return checked
 
 
-def correct(writer: Writer, op: str, **args: Any) -> int:
+def correct(writer: Writer, op: str, *, relations: Sequence[str] = (), **args: Any) -> int:
     """Check the input, then append the correction and run its effect in one writer job."""
     stamp = utc_text(datetime.now(UTC))
 
     def job(conn: sqlcipher3.Connection) -> int:
+        if op == "state_fact":
+            return apply_correction_conn(
+                conn, op, now=stamp, **check_state_fact(conn, args, relations)
+            )
         return apply_correction_conn(conn, op, now=stamp, **_check(conn, op, args))
 
     return writer.submit(job).result()

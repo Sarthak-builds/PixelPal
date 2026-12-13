@@ -189,3 +189,27 @@ A measured target that must hold before a phase is done.
 
 **Spike**:
 A short test that answers one unverified risk and ends in an ADR.
+
+**Derivation**:
+One run of one step, recorded once per `(process, version, input_hash)`. A run on unchanged input writes nothing.
+
+**Lineage**:
+The link from a derived row to the rows it came from. `explain` walks it down to photo hashes.
+
+**Fact**:
+A statement with two timelines: when it was true (`valid_from`, `valid_to`) and when we knew it (`recorded_at`, `expired_at`). Never edited in place.
+
+**Predicate**:
+The kind of a fact (`visits`, `holds_aadhaar`). Its registry entry sets cardinality and the support gate.
+
+**Tombstone**:
+A keyed HMAC row in `deletions` that stops a forgotten photo, face set, or document number from coming back.
+
+**Closure**:
+Everything that depends on a photo, found by walking `lineage` upward. A hard forget deletes it.
+
+**Hard forget**:
+Deletion of a photo, person, or document, with tombstone, audit row, compaction, and a physical sweep.
+
+**Retract / reject**:
+Retract ends a fact the owner stated. Reject says a derived fact is false and blocks its triple.

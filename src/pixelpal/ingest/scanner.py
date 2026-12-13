@@ -8,6 +8,7 @@ from pathlib import Path
 import sqlcipher3
 
 from pixelpal.db.sql import load_sql
+from pixelpal.db.tombstones import has_tombstones, is_forgotten
 from pixelpal.db.writer import Writer
 from pixelpal.ingest.hashing import sha256_file
 from pixelpal.ingest.jobs import (
@@ -54,6 +55,7 @@ class ScanReport:
     waiting: int = 0
     unreadable: int = 0
     edited: int = 0
+    forgotten: int = 0
     folders_not_found: int = 0
 
 
@@ -70,6 +72,7 @@ def scan_folders(
     writer: Writer,
     now: datetime,
     hash_file: Callable[[Path], str] = sha256_file,
+    hmac_key: Callable[[], bytes] | None = None,
 ) -> ScanReport:
     here = [folder for folder in folders if folder.is_dir()]
     report = ScanReport(folders_not_found=len(folders) - len(here))
@@ -91,7 +94,9 @@ def scan_folders(
             # show the error text: it holds the path, and paths are private (ADR 0010).
             report.unreadable += 1
     on_disk_paths = {str(path) for path in on_disk}  # an unreadable file is still on disk
-    return writer.submit(lambda conn: _apply(conn, seen, on_disk_paths, here, now, report)).result()
+    return writer.submit(
+        lambda conn: _apply(conn, seen, on_disk_paths, here, now, report, hmac_key)
+    ).result()
 
 
 def _apply(
@@ -101,8 +106,16 @@ def _apply(
     here: list[Path],
     now: datetime,
     report: ScanReport,
+    hmac_key: Callable[[], bytes] | None,
 ) -> ScanReport:
     stamp = utc_text(now)
+    if hmac_key is not None and has_tombstones(conn):
+        # A hard forget leaves a tombstone: the same bytes stay out. The key is read only now,
+        # so a scan with nothing forgotten never asks the keyring.
+        key = hmac_key()
+        kept = [i for i in seen if not is_forgotten(conn, "photo", i.content_hash, key)]
+        report.forgotten += len(seen) - len(kept)
+        seen = kept
     known = {
         row[0]: (row[1], row[2]) for row in conn.execute(load_sql("internal/select_files.sql"))
     }

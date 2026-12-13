@@ -240,3 +240,22 @@ def test_edit_counted_and_old_photo_kept_when_file_content_changes(
     assert (report.edited, report.new_photos, report.jobs_created) == (1, 1, 7)
     # ADR 0010: an edited file is a new photo; the old photo stays until the owner forgets it.
     assert (count_rows(db, "photos"), count_rows(db, "files"), count_rows(db, "jobs")) == (2, 1, 14)
+
+
+def test_scan_skips_photo_when_tombstone_exists(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    from pixelpal.memory.forget import forget_photo_conn  # a hard forget leaves the file on disk
+
+    key = b"k" * 32
+    folder = tmp_path / "pics"
+    make_photo(folder, "a.jpg", b"one")
+    scan_folders([folder], writer, NOW, hmac_key=lambda: key)
+    photo = str(query(db, "select content_hash from photos")[0][0])
+    writer.submit(lambda conn: forget_photo_conn(conn, photo, now=NOW, hmac_key=key)).result()
+
+    report = scan_folders([folder], writer, NOW, hmac_key=lambda: key)
+
+    assert (report.new_photos, report.forgotten, report.jobs_created) == (0, 1, 0)
+    assert count_rows(db, "photos") == 0
+    assert count_rows(db, "files") == 0
