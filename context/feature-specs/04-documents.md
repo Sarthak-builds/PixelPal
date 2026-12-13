@@ -1,5 +1,5 @@
 # 04 — Documents and sensitive tier
-- status: not started
+- status: built (2026-12-13); review fixes, CI, PR, and owner's real-card runs open
 - branch: phase/04-documents
 - arch: architecture.md §6 (OCR, masking), §9 (security), §5 (L0, L1), ADR 0015 (PIN, audit)
 - adr: 0001, 0017 (masked text, keyed HMAC), 0009 (OCR), 0015, 0016 (eval)
@@ -56,13 +56,15 @@ Tests: 1. test_generator_is_deterministic_when_seed_fixed 2. test_per_type_f1_is
 Build: `eval/generator/cards.py` (Pillow, watermarked SPECIMEN), `eval/metrics/documents.py`, integration F1 run, report in `docs/eval-reports/`.
 
 ## Interfaces
-`mask_ids(text, *, hmac_key) -> MaskedText`; `classify_document(masked_text, detections, image_signal) -> DocumentType`; `verify_pin(conn, pin, now) -> PinResult`; `write_audit(conn, event, now)`.
+`mask_ids(text, *, hmac_key) -> MaskedText`; `classify_document(masked_text, detections, image_signal, *, params) -> DocumentResult`; `verify_pin(conn, pin, now, *, params, hmac_key, route) -> PinResult`; `write_audit(conn, event, now, *, route, hmac_key, ...)`.
 
 ## Security notes
 No raw number, name, date of birth, or address is stored. Logs and CLI output show masked values only and never a path. The PIN is never stored, only its scrypt hash and salt. `audit_log` never holds query text, photo content, or names. Test documents are fake SPECIMEN cards.
 
 ## Eval impact
 First per-type document F1 (arm A2 documents) for the evaluation report.
+
+Built notes (2026-12-13): migrations are `0012` `id_detections`, `0013` documents, `0014` `pin_state` and `audit_log`, `0015` `thumbnails.blurred` (sensitivity is derived from `doc_detections`, no flag column). Passport and licence patterns are masked in all OCR text. A photo of type `other` is blurred but has no `documents` entity, so `pp doc reveal` cannot open it (owner decision open). Old sharp thumbnail pages may stay in the DB file until a vacuum: phase 06 sweep must check. Measured (synthetic SPECIMEN cards, easy noise, seed 1; `docs/eval-reports/phase-04-documents.md`): F1 1.000 for all four types with the fake engine (40 entities) and the real RapidOCR engine (8 entities); hard noise and real cards `not measured`.
 
 ## Done
 - [ ] Criteria pass, CI green
