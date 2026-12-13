@@ -79,6 +79,9 @@ def test_no_database_locked_error_when_four_readers_and_one_writer(db_path: Path
     with Writer(db_path, KEY) as writer:
         for t in threads:
             t.start()
+        deadline = time.monotonic() + 10
+        while reads[0] == 0 and time.monotonic() < deadline:
+            time.sleep(0.01)  # the readers must be running before the writes start
         futures = [
             writer.submit(
                 lambda c, n=n: c.execute("insert into notes (body) values (?)", (str(n),))

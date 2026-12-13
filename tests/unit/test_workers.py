@@ -159,3 +159,25 @@ def test_thumb_stage_stores_a_jpeg_without_gps_when_job_runs(
     assert isinstance(blob, bytes)
     assert len(Image.open(io.BytesIO(blob)).getexif()) == 0
     assert query(db, "select status from jobs where stage = 'thumb'") == [("done",)]
+
+
+def test_source_folder_is_unchanged_when_scan_and_index_run(tmp_path: Path, writer: Writer) -> None:
+    source = tmp_path / "photos"
+    add_photo(source, "a.jpg", make_jpeg(taken="2026:11:14 18:30:05", offset="+05:30"))
+    add_photo(source / "sub", "b.jpg", make_jpeg())
+    before = [
+        (p.name, p.stat().st_size, p.stat().st_mtime_ns, p.read_bytes())
+        for p in sorted(source.rglob("*"))
+        if p.is_file()
+    ]
+
+    scan_folders([source], writer, NOW)
+    asyncio.run(run_stage(writer, ExifStage(home_tz="Asia/Kolkata"), lambda: NOW))
+    asyncio.run(run_stage(writer, ThumbStage(now=lambda: NOW), lambda: NOW))
+
+    after = [
+        (p.name, p.stat().st_size, p.stat().st_mtime_ns, p.read_bytes())
+        for p in sorted(source.rglob("*"))
+        if p.is_file()
+    ]
+    assert after == before  # same names, sizes, times and bytes: nothing was written
