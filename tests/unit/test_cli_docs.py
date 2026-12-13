@@ -49,9 +49,7 @@ class FakeOpener:
         self.opened.append(path)
 
 
-@pytest.fixture(autouse=True)
-def fast_scrypt(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PP_PIN_SCRYPT_N", "16")
+pytestmark = pytest.mark.usefixtures("fast_scrypt")
 
 
 class Cli:
