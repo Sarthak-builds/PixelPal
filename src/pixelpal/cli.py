@@ -36,6 +36,12 @@ from pixelpal.ingest.stages import (
 )
 from pixelpal.ingest.workers import Stage, StageReport, run_stage
 from pixelpal.logs import configure_logging
+from pixelpal.memory.consolidate import (
+    ConsolidateParams,
+    ConsolidateReport,
+    consolidate,
+    tables_exist,
+)
 from pixelpal.memory.service import search_photos
 from pixelpal.perception.embedder import Embedder, SentenceEmbedder
 from pixelpal.perception.faces import FaceEngine, FaceParams, OpenCvFaceEngine
@@ -71,6 +77,25 @@ def _real_factories() -> Factories:
         face_engine=lambda: OpenCvFaceEngine(Settings()),
         ocr_engine=lambda: RapidOcrEngine(Settings()),
         hmac_store=lambda: KeyringStore(user=KEYRING_HMAC_USER),
+    )
+
+
+def _consolidate_params(settings: Settings) -> ConsolidateParams:
+    return ConsolidateParams(
+        max_dist=settings.faces_max_dist,
+        merge_dist=1.0 - settings.faces_merge_cosine_min,
+        min_faces=settings.faces_min_faces,
+        margin_min=settings.faces_margin_min,
+        max_exemplars=settings.faces_exemplars_max,
+    )
+
+
+def _consolidate_line(report: ConsolidateReport) -> str:
+    # Counts only: persons, faces and paths are private (ADR 0010).
+    return (
+        f"Consolidate done: {report.assigned} faces assigned, {report.deferred} deferred, "
+        f"{report.merges_proposed} merges proposed, {report.low_margin_queued} low-margin "
+        f"queued, {report.self_proposed} self proposed."
     )
 
 
@@ -231,10 +256,36 @@ def make_app(
         configure_logging()
         with writer:
             report = asyncio.run(_run_all_stages(writer, settings, factories))
+            people = (
+                consolidate(writer, _consolidate_params(settings))
+                if writer.submit(tables_exist).result()
+                else None
+            )
         typer.echo(
             f"Index done: {report.done} done, {report.retry_later} to retry, "
             f"{report.gave_up} gave up, {report.no_file} waiting for input."
         )
+        if people is not None:
+            typer.echo(_consolidate_line(people))
+
+    @app.command("consolidate")
+    def consolidate_command() -> None:
+        """Assign faces, refresh exemplars, and queue merge, low-margin and self items."""
+        settings = Settings()
+        key = store_factory().get_key()
+        if key is None or not settings.db_path.exists():
+            _refuse(
+                "no key in the key store, or no database. Run `pp init` first.",
+                "Consolidate failed",
+            )
+        try:
+            writer = Writer(settings.db_path, key)
+        except (WrongKeyError, InvalidKeyError):
+            _refuse("the stored key does not open the database.", "Consolidate failed")
+        configure_logging()
+        with writer:
+            report = consolidate(writer, _consolidate_params(settings))
+        typer.echo(_consolidate_line(report))
 
     @app.command()
     def ask(

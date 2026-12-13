@@ -116,3 +116,29 @@ def test_index_names_missing_extra_when_part_is_not_installed(
 
     assert result.exit_code == 1
     assert f"--extra {extra}" in result.output
+
+
+def test_consolidate_prints_counts_only_when_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key_store: FakeKeyStore
+) -> None:
+    runner, app = prepare(tmp_path, monkeypatch, key_store)
+    runner.invoke(app, ["index"])  # type: ignore[arg-type]
+
+    result = runner.invoke(app, ["consolidate"])  # type: ignore[arg-type]
+
+    assert result.exit_code == 0
+    assert result.output.strip() == (
+        "Consolidate done: 0 faces assigned, 1 deferred, 0 merges proposed, "
+        "0 low-margin queued, 0 self proposed."
+    )
+    assert str(tmp_path) not in result.output
+
+
+def test_index_runs_consolidate_at_the_end(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key_store: FakeKeyStore
+) -> None:
+    runner, app = prepare(tmp_path, monkeypatch, key_store)
+
+    result = runner.invoke(app, ["index"])  # type: ignore[arg-type]
+
+    assert "Consolidate done:" in result.output.splitlines()[-1]

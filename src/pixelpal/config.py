@@ -79,6 +79,9 @@ class Settings(BaseSettings):
     faces_min_faces: int = 3  # core point size, and faces a person needs to become visible
     faces_margin_min: float = 0.05  # below this best-minus-second score the item goes to review
     faces_exemplars_max: int = 20
+    # Two persons are proposed for a merge when their exemplars reach this cosine similarity.
+    # Stricter than the match threshold: a start value, tuned on the owner's check (spike S3).
+    faces_merge_cosine_min: float = 0.5
 
     @property
     def faces_max_dist(self) -> float:
