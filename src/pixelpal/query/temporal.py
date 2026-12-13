@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from dateparser.search import search_dates  # type: ignore[import-untyped]
 
+from pixelpal.query.festivals import festival_range
 from pixelpal.query.types import TimeRange
 
 _WEEKDAYS = {
@@ -295,6 +296,9 @@ def resolve(text: str, now: datetime, home_tz: ZoneInfo) -> TimeRange | None:
     """Resolve the first time phrase in `text`. Return `None` when the phrase cannot be resolved."""
     local_now = now.astimezone(home_tz)
     lowered = text.lower()
+    festival = festival_range(lowered, local_now)
+    if festival is not None:
+        return festival
     own = _first_own_match(lowered, local_now)
     if own is not None:
         return own
