@@ -51,6 +51,11 @@ Thumbs.db
 # Test data: only fixtures are tracked
 !tests/fixtures/
 !tests/fixtures/**
+# Query data is product data, not personal gallery data (spec 07)
+!src/pixelpal/query/data/
+!src/pixelpal/query/data/*
+!tests/data/
+!tests/data/*
 
 # Real faces: never in the repo (S3)
 *.npz
