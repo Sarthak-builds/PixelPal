@@ -19,6 +19,23 @@ _Avoid_: event, album, session
 **Trip**:
 A group of episodes far from home and close in time.
 
+**Place**:
+A named spot a photo was taken at: a POI or an area. A derived place row exists only after 2 episodes there; a place the owner names is always kept.
+_Avoid_: location, venue
+
+**POI**:
+A point of interest from the reference file, such as a cafe or a gym. Matched to a photo by distance (ADR 0018).
+
+**Locality**:
+A named populated area from GeoNames, such as a town. A photo with a locality but no POI gets the locality only.
+
+**Reference file**:
+The read-only, unencrypted file of localities and POIs built once from public dumps. It holds no personal data and is not the user database (ADR 0006, 0018).
+
+**Home proposal**:
+The cluster where the owner spent most nights, offered as a review card. Nothing uses it until the owner confirms it.
+_Avoid_: home fact
+
 **Fact**:
 A claim with two timelines: when it was true in the world, and when the system recorded it. Never edited in place.
 _Avoid_: memory, belief
