@@ -30,11 +30,12 @@ Session start: read `context/progress-tracker.md` and the active spec only. Read
 Python 3.12 with uv. SQLite with SQLCipher, sqlite-vec, FTS5. EmbeddingGemma 2, YuNet + SFace, PaddleOCR. FastAPI + Jinja2 + HTMX. Details and fallbacks: `architecture.md` §1. All proposed until an ADR says otherwise.
 
 ## 5. Commands
-`pyproject.toml` exists. No Makefile exists. Built `pp` commands: `init`, `doctor`, `backup`, `recover`, `scan`, `index`, `consolidate`, `ask`, `people`, `review`, `correct`, `pin`, `docs`, `doc`, `places`, `episodes`, `explain`, `forget`, `facts`. `serve` and `eval` are not built yet. The lines below are the plan. **Update them when a command changes.**
+`pyproject.toml` exists. No Makefile exists. Built `pp` commands: `init`, `doctor`, `backup`, `recover`, `scan`, `index`, `consolidate`, `ask`, `people`, `review`, `correct`, `pin`, `docs`, `doc`, `places`, `episodes`, `explain`, `forget`, `facts`, `serve`, `launcher`. `eval` is not built yet. The lines below are the plan. **Update them when a command changes.**
 ```
 setup:            uv sync
 run stack:        (none; one process)
-run API/UI:       uv run pp serve            # http://127.0.0.1:8000
+run API/UI:       uv run pp serve            # http://127.0.0.1:8000, opens the browser with a one-time token
+launcher:         uv run pp launcher         # needs `uv sync --extra launcher`; hotkey from PP_LAUNCHER_HOTKEY
 run worker:       uv run pp scan && uv run pp index   # index runs exif, thumb, embed_img, faces, ocr, docs, places, embed_txt, then consolidate (people, episodes, places in one step; each fact step alone, stops at the first failure), then embeds changed fact texts into `vec_txt_fact`; places waits when PP_PLACES_REFERENCE_PATH has no file; stops when no job is pending
 ask:              uv run pp ask "<question>" [--year N] [--limit N] [--new]   # English or Hinglish; answer text, photo ids, chips, "Sources: pp explain answer <id>"
 people:           uv run pp people [--all]   # persons: id, name, face count, self, aliases (counts only)

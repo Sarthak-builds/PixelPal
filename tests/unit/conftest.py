@@ -1,14 +1,25 @@
 import io
 import os
 import re
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 from PIL import ExifTags, Image
 
+from pixelpal.api.app import create_app
+from pixelpal.api.state import AppState
+from pixelpal.config import Settings
 from pixelpal.db.connection import open_encrypted
+from pixelpal.db.init import init_database
+from pixelpal.db.sql import SQL_DIR
+from pixelpal.db.writer import Writer
+from pixelpal.perception.embedder import FakeEmbedder
 from pixelpal.perception.id_docs import verhoeff_valid
+from pixelpal.security.keys import KeyStore
 
 
 class FakeKeyStore:
@@ -124,3 +135,73 @@ def valid_number_places(db_path: Path, key: str) -> list[str]:
         if file.exists() and has_valid_window(file.read_bytes().decode("latin-1")):
             found.append(file.name)
     return found
+
+
+# --- Web UI fixtures (tests/unit/api) ---
+BASE = "http://127.0.0.1:8000"
+NOW = datetime(2026, 12, 14, 12, 0, 0, tzinfo=UTC)
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = NOW
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **kw: float) -> None:
+        self.now += timedelta(**kw)
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
+@pytest.fixture
+def state(tmp_path: Path, key_store: KeyStore, clock: Clock) -> Iterator[AppState]:
+    db = tmp_path / "pp.db"
+    init_database(db, SQL_DIR / "schema", key_store)
+    settings = Settings(db_path=db, pin_scrypt_n=16)
+    key = key_store.get_key()
+    assert key is not None
+    with Writer(db, key) as writer:
+        yield AppState(
+            settings=settings,
+            writer=writer,
+            hmac_key=b"test-hmac-key-not-a-secret",
+            embedder_factory=FakeEmbedder,
+            clock=clock,
+        )
+
+
+@pytest.fixture
+def anon(state: AppState) -> TestClient:
+    """A client with no session."""
+    return TestClient(create_app(state), base_url=BASE)
+
+
+@pytest.fixture
+def client(state: AppState) -> TestClient:
+    """A client with a valid session cookie and the CSRF header preset."""
+    c = TestClient(create_app(state), base_url=BASE)
+    r = c.get(f"/auth?token={state.new_launch_token()}", follow_redirects=False)
+    assert r.status_code == 303
+    sid = c.cookies["pp_session"]
+    c.headers["x-csrf-token"] = state.sessions[sid]
+    return c
+
+
+PIN = "483920"
+
+
+@pytest.fixture
+def pin_set(state: AppState) -> str:
+    """Set the PIN through the real function, with fast scrypt."""
+    from pixelpal.security.pin import PinParams, set_pin
+
+    params = PinParams.from_settings(state.settings)
+    state.writer.submit(
+        lambda conn: set_pin(conn, PIN, state.clock(), params=params, hmac_key=state.hmac_key)
+    ).result()
+    return PIN

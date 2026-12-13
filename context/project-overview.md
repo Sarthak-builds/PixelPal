@@ -55,7 +55,7 @@ Targets come from the research report. **Values are filled in only from real run
 | 05 | Places and episodes | [05-places-episodes](feature-specs/05-places-episodes.md) |
 | 06 | Facts, provenance, consolidation, deletion | [06-facts-provenance-deletion](feature-specs/06-facts-provenance-deletion.md) |
 | 07 | Query pipeline | [07-query-pipeline](feature-specs/07-query-pipeline.md) |
-| 08 | Interfaces (web UI, floating launcher) | not written yet |
+| 08 | Interfaces (web UI, floating launcher) | `context/feature-specs/08-interfaces.md` |
 | 09 | Evaluation release | not written yet |
 | 10 | Optional LLM layer | not written yet |
 | 11 | Android spike | not written yet |

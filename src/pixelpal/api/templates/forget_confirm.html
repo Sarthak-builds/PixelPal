@@ -1,0 +1,9 @@
+<form class="card" hx-post="/forget/run" hx-target="#forget-step" hx-swap="innerHTML">
+  <h2>This {{ kind }} will be deleted</h2>
+  <ul>{% for name, n in counts.items() %}<li>{{ n }} {{ name }}</li>{% endfor %}</ul>
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <input type="hidden" name="target" value="{{ target }}">
+  <p><label>Type <strong>{{ word }}</strong> to confirm <input type="text" name="confirm" required autocomplete="off"></label></p>
+  <p><label>PIN <input type="password" name="pin" required autocomplete="current-password"></label></p>
+  <button type="submit" class="danger">Delete for good</button>
+</form>

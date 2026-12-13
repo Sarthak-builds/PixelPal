@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Jobs · PixelPal{% endblock %}
+{% block content %}
+<h1>Jobs</h1>
+
+<div class="card">
+  <p>Photos: <span class="mono">{{ photo_total }}</span></p>
+  <p>Free disk: <span class="mono">{{ free_gb }} GB</span></p>
+  {% if low_disk %}
+  <p class="warn">Low disk space: below {{ min_free_gb }} GB free. Free some space before you run `pp index`.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <table>
+    <thead>
+      <tr>
+        <th>Stage</th>
+        <th>Pending</th>
+        <th>Running</th>
+        <th>Done</th>
+        <th>Failed</th>
+        <th>Max attempts</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="mono">{{ row.stage }}</td>
+        <td>{{ row.pending }}</td>
+        <td>{{ row.running }}</td>
+        <td>{{ row.done }}</td>
+        {% if row.failed %}<td class="error">{{ row.failed }}</td>{% else %}<td>{{ row.failed }}</td>{% endif %}
+        <td>{{ row.max_attempts }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

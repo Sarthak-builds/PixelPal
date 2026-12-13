@@ -1,0 +1,26 @@
+{% from "_blocks.html" import photo_cell %}
+<section class="card" aria-label="Answer">
+{% if error %}
+  <p class="error">{{ error }}</p>
+{% elif hint %}
+  <p class="muted">{{ hint }}</p>
+{% else %}
+  {% if photos %}
+  <p>{{ answer.text }}</p>
+  <div class="grid">
+    {% for content_hash, sensitive in photos %}{{ photo_cell(content_hash, sensitive=sensitive) }}{% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">{{ answer.text }}</p>
+  {% endif %}
+  {% if answer.chips %}
+  <p>{% for chip in answer.chips %}<span class="chip">{{ chip.kind }}: {{ chip.label }}</span> {% endfor %}</p>
+  {% endif %}
+  {% for source in sources %}
+  <p class="mono result-line">{{ source.id }} score {{ source.score }} hits {{ source.hits }}</p>
+  {% endfor %}
+  {% if answer.provenance_id is not none %}
+  <p class="result-line"><a href="/why/answer/{{ answer.provenance_id }}">Why</a></p>
+  {% endif %}
+{% endif %}
+</section>

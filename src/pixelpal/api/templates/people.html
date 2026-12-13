@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}People - PixelPal{% endblock %}
+{% block content %}
+<h1>People and places</h1>
+
+{# A 422 is an answer, not a failure: show its error fragment instead of dropping it. #}
+<div id="people-result" aria-live="polite"></div>
+
+<section class="card" aria-labelledby="people-h">
+  <h2 id="people-h">People</h2>
+  {% if persons %}
+  <table>
+    <thead><tr><th>Id</th><th>Name</th><th>Faces</th><th>You</th><th>Aliases</th><th>Corrections</th></tr></thead>
+    <tbody>
+      {% for p in persons %}{% include "people_person.html" %}{% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No people yet.</p>
+  {% endif %}
+</section>
+
+<section class="card" aria-labelledby="merge-h">
+  <h2 id="merge-h">Merge two people</h2>
+  <p class="muted">The first send only shows a preview. Tick confirm to merge.</p>
+  <form hx-post="/people/merge" hx-target="#people-result">
+    <label>Source id <input type="text" name="source" inputmode="numeric" required></label>
+    <label>Target id <input type="text" name="target" inputmode="numeric" required></label>
+    <label><input type="checkbox" name="confirm" value="yes"> Confirm merge</label>
+    <button type="submit">Merge</button>
+  </form>
+</section>
+
+<section class="card" aria-labelledby="places-h">
+  <h2 id="places-h">Places</h2>
+  {% if places %}
+  <table>
+    <thead><tr><th>Id</th><th>Name</th><th>Kind</th><th>Episodes</th><th>Photos</th><th>Rename</th></tr></thead>
+    <tbody>
+      {% for pl in places %}{% include "people_place.html" %}{% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No places yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

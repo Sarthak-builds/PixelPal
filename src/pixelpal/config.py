@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -159,3 +160,12 @@ class Settings(BaseSettings):
     trip_max_gap_days: float = 2.0
     trip_min_episodes: int = 2
     trip_min_span_days: float = 1.0
+
+    # Web UI and launcher (ADR 0015, ADR 0021; spec 08). All start values.
+    serve_host: Literal["127.0.0.1"] = "127.0.0.1"  # loopback only (CLAUDE.md section 10)
+    serve_port: int = 8000
+    page_size: int = 24
+    reveal_minutes: int = 5
+    forget_confirm_word: str = "forget"
+    # `Ctrl+Alt+Space` is taken on the owner's machine, so the default differs.
+    launcher_hotkey: str = "ctrl+shift+space"

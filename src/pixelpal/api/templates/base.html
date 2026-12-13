@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PixelPal{% endblock %}</title>
+  <link rel="stylesheet" href="/static/tokens.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/htmx.min.js"></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
+  <nav class="top" aria-label="Main">
+    <ul>
+      {% for href, label in [("/", "Search"), ("/people", "People"), ("/review", "Review"), ("/documents", "Documents"), ("/jobs", "Jobs"), ("/graph", "Explore")] %}
+      <li><a href="{{ href }}"{% if active == href %} aria-current="page"{% endif %}>{{ label }}</a></li>
+      {% endfor %}
+      {% if revealed_until %}<li><span class="chip sensitive">Revealed until {{ revealed_until.strftime("%H:%M") }} UTC</span></li>{% endif %}
+      <li><a href="/forget">Forget</a></li>
+    </ul>
+  </nav>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

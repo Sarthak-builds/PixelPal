@@ -1,0 +1,14 @@
+<div class="card" role="status">
+  <h2>Forgotten</h2>
+  <p>One {{ kind }} was deleted. Run <span class="mono">pp consolidate</span> to rebuild what depended on it.</p>
+  {% if not swept %}
+  <p class="warn">Sweep not run: a person has no id string to search for. The database file was compacted.</p>
+  {% elif leaks %}
+  <p class="error">Sweep failed: data may remain in {{ leaks|length }} table(s): <span class="mono">{{ leaks|join(", ") }}</span></p>
+  {% else %}
+  <p class="ok">Sweep passed: no trace found in the database file.</p>
+  {% endif %}
+  {% if backups %}
+  <p class="warn">{{ backups|length }} backup(s) may still hold it: <span class="mono">{{ backups|join(", ") }}</span>. They go when newer backups push them out (the last 3 are kept).</p>
+  {% endif %}
+</div>

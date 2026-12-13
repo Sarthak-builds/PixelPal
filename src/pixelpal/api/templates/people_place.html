@@ -1,0 +1,13 @@
+<tr data-place-id="{{ pl.id }}">
+  <td class="mono">{{ pl.id }}</td>
+  <td>{{ pl.name }}</td>
+  <td>{{ pl.kind }}</td>
+  <td>{{ pl.episodes }}</td>
+  <td>{{ pl.photos }}</td>
+  <td>
+    <form hx-post="/places/{{ pl.id }}/rename" hx-target="#people-result">
+      <label>Name <input type="text" name="name"></label>
+      <button type="submit">Rename</button>
+    </form>
+  </td>
+</tr>
