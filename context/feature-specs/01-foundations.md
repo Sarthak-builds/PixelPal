@@ -93,6 +93,7 @@ Delivers: one report of SQLite version, vec version, FTS5, trigram, cipher statu
 **Blocked by:** 1.1.
 Tests: 1. test_generator_is_deterministic_when_seed_fixed 2. test_ground_truth_lists_every_photo
 Build: `eval/generator/`. It injects L0 observations (timeline, EXIF, GPS) with `ground_truth.jsonl`; no models (ADR 0016).
+Also: top-level `eval/` package (pytest `pythonpath = ["."]`); noise model: 70% full EXIF, 15% no offset, 15% no EXIF; a third test links the generator to `resolve_time`.
 Delivers: 500 photos of seeded observations with exact ground truth.
 
 ### 1.11 `pp recover` — AI
