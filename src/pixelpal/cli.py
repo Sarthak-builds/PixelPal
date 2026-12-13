@@ -425,7 +425,7 @@ def _register_people_review(app: typer.Typer, store_factory: Callable[[], KeySto
 
 
 def _register_correct(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
-    correct_app = typer.Typer(no_args_is_help=True, help="Change people directly.")
+    correct_app = typer.Typer(no_args_is_help=True, help="Change people and places directly.")
     app.add_typer(correct_app, name="correct")
 
     def run_correction(op: str, **args: object) -> None:
@@ -467,6 +467,16 @@ def _register_correct(app: typer.Typer, store_factory: Callable[[], KeyStore]) -
     def correct_not_this_person(face: str, person: int) -> None:
         """Say that a face does not belong to a person."""
         run_correction("not_this_person", face=face, person_id=person)
+
+    @correct_app.command("set-place")
+    def correct_set_place(photo: str, name: str) -> None:
+        """Set the place of one photo (a POI key, a place name, or a new name)."""
+        run_correction("set_place", content_hash=photo, name=name)
+
+    @correct_app.command("rename-place")
+    def correct_rename_place(place: int, name: str) -> None:
+        """Give a place a new name. Its id stays."""
+        run_correction("rename_place", place_id=place, name=name)
 
     @correct_app.command("confirm-self")
     def correct_confirm_self(person: int) -> None:
