@@ -129,7 +129,7 @@ def test_consolidate_prints_counts_only_when_run(
     assert result.exit_code == 0
     assert result.output.strip() == (
         "Consolidate done: 0 faces assigned, 1 deferred, 0 merges proposed, "
-        "0 low-margin queued, 0 self proposed."
+        "0 low-margin queued, 0 self proposed, 0 episodes."
     )
     assert str(tmp_path) not in result.output
 

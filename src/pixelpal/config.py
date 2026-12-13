@@ -126,3 +126,12 @@ class Settings(BaseSettings):
     places_scale_m: float = 40.0
     places_min_score: float = 0.3
     places_min_lead: float = 0.1
+
+    # Episode segmenter start values (ADR 0011; architecture.md section 7.2). Measured later.
+    episode_gap_ratio: float = 17.0
+    episode_gap_window: int = 10
+    episode_min_split_minutes: float = 5.0
+    episode_max_gap_hours: float = 6.0
+    episode_gps_jump_m: float = 1500.0
+    episode_merge_max_gap_hours: float = 2.0
+    episode_merge_radius_m: float = 200.0
