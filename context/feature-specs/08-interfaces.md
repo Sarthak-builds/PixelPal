@@ -1,5 +1,5 @@
 # 08 — Interfaces
-- status: built on branch (owner review pending); drift notes at the end
+- status: built, PR #21 open (owner review pending); drift notes at the end
 - branch: phase/08-interfaces (start from `main` after 06 and 07 merge)
 - arch: architecture.md §3 (api/ and launcher hold no business logic), §10 (security)
 - adr: 0001 (security), 0013 (forget, provenance), 0015 (interfaces), 0021 (reveal of `other`, launcher library)

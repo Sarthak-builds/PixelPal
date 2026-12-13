@@ -1,11 +1,11 @@
 # Progress Tracker
 
 updated: 2026-12-14
-phase: 07 Query pipeline (built; PR #19 open)
-spec: context/feature-specs/07-query-pipeline.md
-task: phase 06 is merged (PR #18). Phase 07 tickets 7.1 to 7.14 are built and committed on `phase/07-query-pipeline`; code review done (fixes in the last commit). Pushed; PR #19 open (CI running). Next: the owner reviews and merges PR #19. Phase 08 (interfaces) needs a grill first.
-branch: phase/07-query-pipeline (worktree D:\PixelPal\wt-phase07, from main after PR #18)
-status: phases 00 to 05 closed on the code side; phases 06 merged (PR #18); phase 07 built, PR #19 open. Owner runs open: real faces (S3, merge rate), real models (phase 02), real cards (phase 04). Owner decisions open: `other`-type photos cannot be revealed; passport and licence patterns mask all OCR text.
+phase: 08 Interfaces (built; PR #21 open)
+spec: context/feature-specs/08-interfaces.md
+task: phase 07 is merged (PR #19). Phase 08 tickets 8.1 to 8.12 are built and committed on `phase/08-interfaces`; code review done and fixed. PR #21 is open; the CI `tier1` check failed on mypy (missing `webview` stubs); fixed in `56233d8`, CI is re-running. Next: the owner reviews and merges PR #21, then runs `uv run pp serve` and `uv run pp launcher` on the real gallery. Phase 09 (evaluation release) needs a grill first.
+branch: phase/08-interfaces
+status: phases 00 to 07 merged; phase 08 built, PR #21 open. Owner runs open: real faces (S3, merge rate), real models (phase 02), real cards (phase 04), real launcher and UI (phase 08). Owner decisions open: passport and licence patterns mask all OCR text (kept, ADR 0021); `GET /card` writes the query log (make it a POST?); UI for split, assign, not-this-person, set-place and undo (follow-up ticket).
 
 ## Next
 1. **Owner:** (a) on your machine: `uv sync --extra faces --extra embed --extra ocr`, then the integration tests, S3, the local merge-rate check on your labelled faces, and a local test on real ID cards (phase 04; real-card results are `not measured`); (b) decisions open: recall fix for face fragmentation (second merge-proposal pass in `pp consolidate`; synthetic recall is 0.38 to 0.45), `other`-type photos blurred but not revealable, passport and licence patterns mask all OCR text; (c) free space on C: and move the page file to D: (user variables point temp, uv cache, venv and `PP_DB_PATH` to D:); delete `C:\Workspace\PixelPal\.venv` (a hook blocks the agent). Phase 02 items spaced-run masking and stale text vector are done (ticket 4.1).
@@ -40,14 +40,14 @@ status: phases 00 to 05 closed on the code side; phases 06 merged (PR #18); phas
 | 04 | Documents and sensitive tier | done (PR #15); real-card runs open |
 | 05 | Places and episodes | done (PR #16); real-gallery runs open |
 | 06 | Facts, provenance, consolidation, deletion | done (PR #18); report `docs/eval-reports/06-facts-provenance-deletion.md` |
-| 07 | Query pipeline | built (7.1 to 7.14), PR #19 open; report `docs/eval-reports/07-query-pipeline.md` |
-| 08 | Interfaces | built on `phase/08-interfaces` (uncommitted; owner review pending); report `docs/eval-reports/08-interfaces.md` |
+| 07 | Query pipeline | done (PR #19); report `docs/eval-reports/07-query-pipeline.md` |
+| 08 | Interfaces | built (8.1 to 8.12), PR #21 open; report `docs/eval-reports/08-interfaces.md` |
 | 09 | Evaluation release | not started |
 | 10 | Optional LLM layer | not started |
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
-- 2026-12-14: phase 08 built (8.1 to 8.12) uncommitted on `phase/08-interfaces`. Haiku sub-agents built screens 8.4 to 8.8 and documents; main agent built auth, photos, PIN, reveal, forget, launcher, graph. New deps: `fastapi`, `uvicorn`, `jinja2`, `httpx` (dev), `pywebview` (extra `launcher`). ADR 0021, 0022. 1039 unit tests pass. Review fixed 6 issues. Open: undo and 4 correction routes, real launcher run, accessibility audit, `GET /card` writes. Mistake: API tests with the same file name as existing tests broke collection (renamed `test_api_*`).
+- 2026-12-14: phase 08 built (8.1 to 8.12) on `phase/08-interfaces`, PR #21. CI fix `56233d8`: mypy override for the optional `webview` module. Haiku sub-agents built screens 8.4 to 8.8 and documents; main agent built auth, photos, PIN, reveal, forget, launcher, graph. New deps: `fastapi`, `uvicorn`, `jinja2`, `httpx` (dev), `pywebview` (extra `launcher`). ADR 0021, 0022. 1039 unit tests pass. Review fixed 6 issues. Open: undo and 4 correction routes, real launcher run, accessibility audit, `GET /card` writes. Mistake: API tests with the same file name as existing tests broke collection (renamed `test_api_*`).
 - 2026-12-14: grill on phase 08. Spec `08-interfaces.md` (12 tickets, waves A/B/C) and ADR 0021 written (0019 and 0020 were taken). Haiku sub-agents only for screens 8.4 to 8.8; security tickets use a stronger model.
 - 2026-12-14: phase 07 built (7.1 to 7.14) on `phase/07-query-pipeline`. Grill: ADR 0020. Opencode (deepseek) built 7.2, 7.4, 7.5, 7.6, 7.9 and 7.13; its agents stalled on 7.7, 7.8, 7.10, 7.11, so Claude agents built 7.7, 7.8, 7.10 and I built 7.11, 7.3 hook, 7.12, 7.14. Migrations 0026 to 0029. Fixes: `propose_merges` crash for a person with no exemplars; intent rules; centroids built once. Review found a copied SQL block in 7 files (now one shared file). Synthetic gallery: pipeline p95 about 6 ms with a fake embedder; held-out intent accuracy 0.94 with a fake embedder; real values `not measured`. Mistake: a fake embedder that hashed the shared prefix made gibberish look like a confident intent; fixed in the test fake.
 - 2026-12-13: phase 06 built (6.1 to 6.13) in worktree `D:\PixelPal\wt-phase06` on `phase/06-facts-provenance-deletion`, uncommitted by owner decision. Migrations 0022 to 0025 (0022 renumbered after a clash with phase 05). Sub-agents built 6.2, 6.5, 6.6; opencode built 6.9. New: derivations and lineage, facts store, fact corrections, `pp explain`, `pp facts`, `pp forget`, tombstones in `db/tombstones.py`, audit event `forget`, `pp doctor` provenance check. ADR 0019. Synthetic gallery: precision and recall 1.000 on 3 seeds (injected places; real results `not measured`). Mistakes: a sub-agent venv is shared by all worktrees (`uv run` repoints it); a test could not fail first when code and test were written together (mutation checks used instead). Wave B defaults were decided by the agent (owner said do not stop): closure deletes dependent facts; see spec 06.
