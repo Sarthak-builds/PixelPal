@@ -12,6 +12,7 @@ from pixelpal.db.init import init_database
 from pixelpal.db.migrate import migrate
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
+from pixelpal.memory.corrections import apply_correction_conn
 from pixelpal.memory.faces_assign import assign_faces, assign_new_faces
 
 NOW = "2026-12-13T12:00:00Z"
@@ -131,6 +132,34 @@ def test_not_this_person_pair_is_skipped(conn: sqlcipher3.Connection) -> None:
     anna = add_person(conn, [add_face(conn, "a1", vec(0)), add_face(conn, "a2", vec(0, 9, 0.1))])
     new = add_face(conn, "new", vec(0, 9, 0.2))
     add_not_this_person(conn, new, anna)
+
+    assign_faces(conn, [new], max_dist=MAX_DIST, now=NOW)
+
+    assert person_of(conn, new) != anna
+
+
+def test_not_this_person_follows_merge_when_excluded_person_is_merged(
+    conn: sqlcipher3.Connection,
+) -> None:
+    anna = add_person(conn, [add_face(conn, "a1", vec(0)), add_face(conn, "a2", vec(0, 9, 0.1))])
+    bob = add_person(conn, [add_face(conn, "b1", vec(1)), add_face(conn, "b2", vec(1, 9, 0.1))])
+    new = add_face(conn, "new", vec(0, 9, 0.2))
+    add_not_this_person(conn, new, anna)
+    apply_correction_conn(conn, "merge_person", now=NOW, source=anna, target=bob)
+
+    assign_faces(conn, [new], max_dist=MAX_DIST, now=NOW)
+
+    assert person_of(conn, new) != bob
+
+
+def test_not_this_person_follows_merge_when_excluded_person_is_target(
+    conn: sqlcipher3.Connection,
+) -> None:
+    anna = add_person(conn, [add_face(conn, "a1", vec(0)), add_face(conn, "a2", vec(0, 9, 0.1))])
+    bob = add_person(conn, [add_face(conn, "b1", vec(1)), add_face(conn, "b2", vec(1, 9, 0.1))])
+    new = add_face(conn, "new", vec(0, 9, 0.2))
+    add_not_this_person(conn, new, bob)
+    apply_correction_conn(conn, "merge_person", now=NOW, source=bob, target=anna)
 
     assign_faces(conn, [new], max_dist=MAX_DIST, now=NOW)
 

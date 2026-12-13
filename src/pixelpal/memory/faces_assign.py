@@ -5,6 +5,10 @@ centroids. A face joins the person whose exemplar is nearest. A face with enough
 neighbours starts a new hidden person. Any other face waits for a later call. Nothing here merges
 persons, and a face that already has an assignment row (model or user) is never touched.
 
+`not_this_person` follows `merged_into`. Limit: after a forced re-cluster an empty model person is
+rebuilt under a new id, so an exclusion that named it no longer matches. There are no anchors to
+carry it over; the face can join the rebuilt person again.
+
 Distances are cosine distance (1 - similarity), as vec0 reports them. Scores are cosine similarity.
 """
 
@@ -118,9 +122,31 @@ def _new_person(conn: sqlcipher3.Connection, now: str) -> int:
     return person_id
 
 
+def final_person(conn: sqlcipher3.Connection, person_id: int) -> int | None:
+    """Follow tombstones to the live person. None when the person does not exist."""
+    sql = load_sql("internal/select_person_merge.sql")
+    seen: set[int] = set()
+    while person_id not in seen:
+        seen.add(person_id)
+        row = conn.execute(sql, (person_id,)).fetchone()
+        if row is None:
+            return None
+        if row[0] is None:
+            return person_id
+        person_id = int(row[0])
+    return None  # a merge cycle: treat as no target
+
+
 def _excluded(conn: sqlcipher3.Connection, face: FaceId) -> set[int]:
+    """Persons the owner ruled out, each followed to its live merge target.
+
+    A merge after the exclusion must not undo it: if A was excluded and A is merged into B, then
+    B is excluded too. Both the named person and its target are returned.
+    """
     rows = conn.execute(load_sql("internal/select_excluded_persons.sql"), face).fetchall()
-    return {int(r[0]) for r in rows if r[0] is not None}
+    named = {int(r[0]) for r in rows if r[0] is not None}
+    live = {final_person(conn, pid) for pid in named}
+    return named | {pid for pid in live if pid is not None}
 
 
 def _record(
