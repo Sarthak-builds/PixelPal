@@ -19,6 +19,7 @@ import sqlcipher3
 
 from pixelpal.db.sql import load_sql
 from pixelpal.db.writer import Writer
+from pixelpal.ingest.jobs import PLACES_MODEL_ID, STAGE_PLACES, requeue
 from pixelpal.memory.faces_assign import (
     DEFAULT_MAX_EXEMPLARS,
     AssignParams,
@@ -108,6 +109,40 @@ def _fx_confirm_self(
         conn.execute(load_sql("internal/set_self.sql"), (person,))
 
 
+def _fx_set_place(
+    conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
+) -> None:
+    """The owner's place for one photo. The place is made again under its id if it is missing."""
+    conn.execute(
+        load_sql("internal/insert_user_place.sql"),
+        (
+            payload["place_id"],
+            payload["kind"],
+            payload["poi_key"],
+            payload["name"],
+            payload["category"],
+            now,
+        ),
+    )
+    conn.execute(
+        load_sql("internal/upsert_user_photo_place.sql"),
+        (payload["content_hash"], payload["place_id"]),
+    )
+
+
+def _fx_clear_place(
+    conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
+) -> None:
+    """Undo of set_place: drop the owner's row. The derived row comes back from the stage."""
+    conn.execute(load_sql("internal/delete_user_photo_place.sql"), (payload["content_hash"],))
+
+
+def _fx_rename_place(
+    conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
+) -> None:
+    conn.execute(load_sql("internal/set_place_name.sql"), (payload["name"], payload["place_id"]))
+
+
 _EFFECTS: dict[str, Effect] = {
     "assign_face": _fx_assign_face,
     "merge_person": _fx_merge_person,
@@ -116,7 +151,12 @@ _EFFECTS: dict[str, Effect] = {
     "rename": _fx_rename,
     "add_alias": _fx_add_alias,
     "confirm_self": _fx_confirm_self,
+    "set_place": _fx_set_place,
+    "clear_place": _fx_clear_place,
+    "rename_place": _fx_rename_place,
 }
+# These ops aim at a photo alone: the row has `content_hash` and no `face_index`.
+_PHOTO_OPS = frozenset({"set_place", "clear_place"})
 
 
 def _face_target(args: dict[str, Any]) -> FaceId | None:
@@ -129,32 +169,100 @@ def _payload(args: dict[str, Any]) -> Payload:
     return {k: v for k, v in args.items() if k != "face"}
 
 
+def _place_for_set(conn: sqlcipher3.Connection, photo: str, text: str, now: str) -> Payload:
+    """Pick the place the owner named: a candidate POI of the photo, an old place, or a new area.
+
+    The place id goes in the payload, so replay brings back the same place.
+    """
+    candidate = conn.execute(load_sql("internal/select_place_candidate_match.sql"), (photo, text))
+    match = candidate.fetchone()
+    old = conn.execute(load_sql("internal/select_place_match.sql"), (match[0] if match else text,))
+    row = old.fetchone()
+    if row is not None:
+        return {
+            "place_id": row[0],
+            "kind": row[1],
+            "poi_key": row[2],
+            "name": row[3],
+            "category": row[4],
+        }
+    fields = ("poi", match[0], match[1], match[2]) if match else ("area", None, text.strip(), None)
+    made = conn.execute(load_sql("internal/insert_user_place.sql"), (None, *fields, now))
+    return dict(zip(("kind", "poi_key", "name", "category"), fields, strict=True)) | {
+        "place_id": made.lastrowid
+    }
+
+
 def apply_correction_conn(conn: sqlcipher3.Connection, op: str, *, now: str, **args: Any) -> int:
     """Append the correction row, then run its effect. Returns the correction id."""
     if op not in _EFFECTS:
         raise ValueError(f"unknown correction op: {op}")
     face = _face_target(args)
     payload = _payload(args)
+    photo: str | None = None
+    if op in _PHOTO_OPS:
+        photo = str(payload.pop("content_hash"))
+        if op == "set_place":
+            payload = _place_for_set(conn, photo, str(payload["name"]), now)
     if op == "split_person":  # the id is made before the row, so the row can name it
         new_id = conn.execute(load_sql("internal/insert_user_person.sql"), (now,)).lastrowid
         payload["new_person_id"] = new_id
     cursor = conn.execute(
         load_sql("internal/insert_correction.sql"),
-        (op, *(face or (None, None)), json.dumps(payload, sort_keys=True), now),
+        (op, *(face or (photo, None)), json.dumps(payload, sort_keys=True), now),
     )
     correction_id = cursor.lastrowid
     assert correction_id is not None
-    _EFFECTS[op](conn, face, payload, now)
+    _EFFECTS[op](conn, face, payload | ({"content_hash": photo} if photo else {}), now)
+    if op == "clear_place" and photo is not None:  # the derived row must come back
+        requeue(conn, photo, STAGE_PLACES, PLACES_MODEL_ID, datetime.fromisoformat(now))
     return correction_id
 
 
 def replay_conn(conn: sqlcipher3.Connection, *, since: int = 0, now: str) -> int:
     """Run the effects of rows with id > since, in id order. Appends nothing. Returns the count."""
     rows = conn.execute(load_sql("internal/select_corrections_since.sql"), (since,)).fetchall()
-    for _id, op, content_hash, face_index, payload in rows:
-        face = None if content_hash is None else (content_hash, int(face_index))
-        _EFFECTS[op](conn, face, json.loads(payload), now)
+    newest = {r[2]: r[0] for r in rows if r[1] in _PHOTO_OPS}  # last place row of each photo
+    for row_id, op, content_hash, face_index, payload in rows:
+        if op in _PHOTO_OPS and newest[content_hash] != row_id:
+            _keep_place_only(conn, op, payload, now)  # an older choice: only its place matters
+            continue
+        _run_row(conn, op, content_hash, face_index, payload, now)
     return len(rows)
+
+
+def _keep_place_only(conn: sqlcipher3.Connection, op: str, payload: str, now: str) -> None:
+    """Replay of a replaced photo choice: bring back its place, leave the photo alone."""
+    if op != "set_place":
+        return
+    p: Payload = json.loads(payload)
+    row = (p["place_id"], p["kind"], p["poi_key"], p["name"], p["category"], now)
+    conn.execute(load_sql("internal/insert_user_place.sql"), row)
+
+
+def _run_row(
+    conn: sqlcipher3.Connection,
+    op: str,
+    content_hash: str | None,
+    face_index: int | None,
+    payload: str,
+    now: str,
+) -> None:
+    body: Payload = json.loads(payload)
+    if face_index is None:
+        if content_hash is not None:
+            body["content_hash"] = content_hash
+        _EFFECTS[op](conn, None, body, now)
+    else:
+        _EFFECTS[op](conn, (str(content_hash), int(face_index)), body, now)
+
+
+def reapply_photo_place_conn(conn: sqlcipher3.Connection, content_hash: str, *, now: str) -> None:
+    """After the `places` stage rewrites a photo, put the owner's last choice back (if any)."""
+    row = conn.execute(load_sql("internal/select_last_photo_place_correction.sql"), (content_hash,))
+    last = row.fetchone()
+    if last is not None:
+        _run_row(conn, last[1], last[2], last[3], last[4], now)
 
 
 def recluster_conn(
@@ -198,3 +306,18 @@ def replay_corrections(
 ) -> int:
     stamp = utc_text(now())
     return writer.submit(lambda conn: replay_conn(conn, since=since, now=stamp)).result()
+
+
+def set_place(writer: Writer, content_hash: str, name: str) -> int:
+    """Owner's place for a photo: a candidate POI (key or name), a known place, or a new area."""
+    return apply_correction(writer, "set_place", content_hash=content_hash, name=name)
+
+
+def clear_place(writer: Writer, content_hash: str) -> int:
+    """Undo of set_place: a new row; the derived place comes back when the stage runs again."""
+    return apply_correction(writer, "clear_place", content_hash=content_hash)
+
+
+def rename_place(writer: Writer, place_id: int, new_name: str) -> int:
+    """New name for a place. The id stays; the place becomes a user place."""
+    return apply_correction(writer, "rename_place", place_id=place_id, name=new_name)

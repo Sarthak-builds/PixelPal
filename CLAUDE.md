@@ -39,7 +39,7 @@ run worker:       uv run pp scan && uv run pp index   # index runs exif, thumb, 
 ask:              uv run pp ask "<query>" [--year N] [--limit N]   # photo ids, score, provenance
 people:           uv run pp people [--all]   # persons: id, name, face count, self, aliases (counts only)
 review:           uv run pp review [--limit N]   # answer open review items; no answer, no change
-correct:          uv run pp correct rename|add-alias|merge|split|assign|not-this-person|confirm-self ...
+correct:          uv run pp correct rename|add-alias|merge|split|assign|not-this-person|confirm-self|set-place|rename-place ...
 pin:              uv run pp pin set   # set or change the PIN (asks for the old PIN when one exists)
 docs:             uv run pp docs   # documents: id, type, masked number, photo count (counts and masked values only)
 doc show:         uv run pp doc show <id>   # type, masked number, photo count, masked OCR text of its photos

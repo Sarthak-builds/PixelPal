@@ -14,10 +14,11 @@ from pixelpal.db.connection import open_encrypted
 from pixelpal.db.init import init_database
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
-from pixelpal.ingest.jobs import PLACES_MODEL_ID, STAGE_PLACES
+from pixelpal.ingest.jobs import PLACES_MODEL_ID, STAGE_PLACES, requeue
 from pixelpal.ingest.scanner import scan_folders
 from pixelpal.ingest.stages import ExifResult, ExifStage, PlaceStage
 from pixelpal.ingest.workers import StageReport, run_stage
+from pixelpal.memory.corrections import apply_correction_conn
 from pixelpal.perception.exif_time import resolve_time
 from pixelpal.perception.geo import GeoPoint
 from pixelpal.perception.geo_tags import GeoTags
@@ -154,3 +155,24 @@ def test_places_job_pending_again_when_exif_gps_changes(
 
 def _only_hash(conn: sqlcipher3.Connection) -> str:
     return str(conn.execute("select content_hash from photos").fetchone()[0])
+
+
+def test_user_place_beats_derived_place_when_stage_reruns(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    content_hash = add_photo(tmp_path, writer, NEAR_CAFE)
+    run_places(writer)
+    writer.submit(
+        lambda conn: apply_correction_conn(
+            conn, "set_place", now="2026-12-13T12:00:00Z", content_hash=content_hash, name="Gran"
+        )
+    ).result()
+    writer.submit(
+        lambda conn: requeue(conn, content_hash, STAGE_PLACES, PLACES_MODEL_ID, NOW)
+    ).result()
+
+    run_places(writer)
+
+    assert rows(
+        db, "select pp.poi_key, p.name from photo_places pp join places p on p.id = pp.place_id"
+    ) == [(None, "Gran")]

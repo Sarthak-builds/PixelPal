@@ -68,19 +68,37 @@ def resolve_face(conn: sqlcipher3.Connection, text: str) -> FaceId:
     return str(rows[0][0]), int(rows[0][1])
 
 
+def resolve_photo(conn: sqlcipher3.Connection, text: str) -> str:
+    """Read a photo id: the content hash or a prefix of at least 6 hex characters."""
+    if len(text) < MIN_HASH_PREFIX or not set(text) <= HEX:
+        raise InputError(f"'{text}' is not a photo id.")
+    rows = conn.execute(load_sql("internal/select_photo_by_hash_prefix.sql"), (text,)).fetchall()
+    if not rows:
+        raise InputError(f"no photo matches '{text}'.")
+    if len(rows) > 1:
+        raise InputError(f"'{text}' matches more than one photo. Use a longer photo id.")
+    return str(rows[0][0])
+
+
 def _check(conn: sqlcipher3.Connection, op: str, args: dict[str, Any]) -> dict[str, Any]:
     """Validate the owner's input and turn face text into stable keys."""
     checked = dict(args)
     for key in PERSON_KEYS:
         if key in checked:
             require_live_person(conn, int(checked[key]))
+    if "content_hash" in checked:
+        checked["content_hash"] = resolve_photo(conn, str(checked["content_hash"]))
+    if "place_id" in checked:
+        found = conn.execute(load_sql("internal/select_place_by_id.sql"), (checked["place_id"],))
+        if found.fetchone() is None:
+            raise InputError(f"place {checked['place_id']} does not exist.")
     if "face" in checked:
         checked["face"] = resolve_face(conn, checked["face"])
     if "faces" in checked:
         checked["faces"] = [resolve_face(conn, text) for text in checked["faces"]]
     if op == "merge_person" and checked["source"] == checked["target"]:
         raise InputError("source and target are the same person.")
-    for key in ("display_name", "alias"):
+    for key in ("display_name", "alias", "name"):
         if key in checked and not str(checked[key]).strip():
             raise InputError("the name is empty.")
     return checked

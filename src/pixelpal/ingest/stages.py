@@ -31,6 +31,7 @@ from pixelpal.ingest.jobs import (
     requeue,
 )
 from pixelpal.ingest.workers import SourceFile
+from pixelpal.memory.corrections import reapply_photo_place_conn
 from pixelpal.memory.documents import link_photo, unlink_photo
 from pixelpal.memory.places_fuse import (
     PlaceChoice,
@@ -460,12 +461,13 @@ class PlaceStage:
                 (content_hash, rank, c.source_id, c.name, c.category, c.distance_m, score),
             )
         choice = result.choice
-        if choice is None:
-            return
-        # The sequential id is only a handle inside this run: store the stable OSM key.
-        keys = {c.poi_id: c.source_id for c in result.candidates}
-        poi_key = keys[choice.poi_id] if choice.poi_id is not None else None
-        conn.execute(
-            load_sql("internal/insert_photo_place.sql"),
-            (content_hash, poi_key, choice.locality, choice.score),
-        )
+        if choice is not None:
+            # The sequential id is only a handle inside this run: store the stable OSM key.
+            keys = {c.poi_id: c.source_id for c in result.candidates}
+            poi_key = keys[choice.poi_id] if choice.poi_id is not None else None
+            conn.execute(
+                load_sql("internal/insert_photo_place.sql"),
+                (content_hash, poi_key, choice.locality, choice.score),
+            )
+        # The owner's choice beats the derived one (ADR 0013): put it back after the rewrite.
+        reapply_photo_place_conn(conn, content_hash, now=utc_text(datetime.now(UTC)))
