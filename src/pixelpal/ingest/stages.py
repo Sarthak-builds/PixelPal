@@ -29,6 +29,7 @@ from pixelpal.ingest.jobs import (
 )
 from pixelpal.ingest.workers import SourceFile
 from pixelpal.memory.documents import link_photo, unlink_photo
+from pixelpal.memory.sensitive import blur_stored_thumbnail, restore_sharp_thumbnail, save_thumbnail
 from pixelpal.perception.embedder import Embedder
 from pixelpal.perception.exif_tags import read_exif_tags
 from pixelpal.perception.exif_time import ResolvedTime, resolve_time
@@ -36,7 +37,7 @@ from pixelpal.perception.faces import FaceDetector, FaceEmbedder, FaceParams, Fo
 from pixelpal.perception.id_docs import DocParams, IdDetection, classify_document
 from pixelpal.perception.masking import MaskedText, mask_ids
 from pixelpal.perception.ocr import OcrEngine, read_text
-from pixelpal.perception.thumbs import THUMB_SIZE, make_thumbnail
+from pixelpal.perception.thumbs import DEFAULT_BLUR_RADIUS, THUMB_SIZE, make_thumbnail
 from pixelpal.times import utc_text
 
 log = logging.getLogger("pixelpal.ingest")
@@ -67,9 +68,14 @@ class ExifStage:
 
 @dataclass(frozen=True)
 class ThumbStage:
-    """A 256 px JPEG thumbnail, stored in the database without EXIF (ADR 0007)."""
+    """A 256 px JPEG thumbnail, stored in the database without EXIF (ADR 0007).
+
+    A sensitive photo (it has a document detection) is stored blurred, also on a re-run: the
+    sharp thumbnail is never written for it (ADR 0015).
+    """
 
     now: Callable[[], datetime]
+    blur_radius: float = DEFAULT_BLUR_RADIUS
     name: str = STAGE_THUMB
     model_id: str = THUMB_MODEL_ID
 
@@ -77,9 +83,8 @@ class ThumbStage:
         return make_thumbnail(source.data)
 
     def save(self, conn: sqlcipher3.Connection, content_hash: str, result: bytes) -> None:
-        conn.execute(
-            load_sql("internal/upsert_thumbnail.sql"),
-            (content_hash, THUMB_SIZE, result, utc_text(self.now())),
+        save_thumbnail(
+            conn, content_hash, THUMB_SIZE, result, self.now(), blur_radius=self.blur_radius
         )
 
 
@@ -268,7 +273,9 @@ class DocStage:
     It reads the stored masked text (`needs_text`: with no text the job waits, unchanged), the
     stored `id_detections`, and the stored image vector. `compute` only embeds the prototype
     prompt (CPU, once per stage object). `save` classifies and writes `doc_detections` and, when
-    the document has a number, links the photo to its `documents` entity. A photo with no document
+    the document has a number, links the photo to its `documents` entity. A document photo gets
+    its stored thumbnail swapped for the blurred one; a photo that stops being one gets its
+    thumb job requeued so the sharp thumbnail returns. A photo with no document
     signal gets no row: a re-run that finds no signal removes the old row and link. Same input,
     same output (idempotent).
     """
@@ -277,6 +284,7 @@ class DocStage:
     prompt: str
     params: DocParams
     now: Callable[[], datetime]
+    blur_radius: float = DEFAULT_BLUR_RADIUS
     name: str = STAGE_DOCS
     model_id: str = DOCS_MODEL_ID
     needs_text: bool = True
@@ -295,6 +303,7 @@ class DocStage:
         unlink_photo(conn, content_hash)
         if found.doc_type == "none":
             conn.execute(load_sql("internal/delete_doc_detection.sql"), (content_hash,))
+            restore_sharp_thumbnail(conn, content_hash, self.now())  # no longer sensitive
             return
         stamp = utc_text(self.now())
         conn.execute(
@@ -309,6 +318,7 @@ class DocStage:
                 stamp,
             ),
         )
+        blur_stored_thumbnail(conn, content_hash, self.now(), blur_radius=self.blur_radius)
         if found.masked_number is not None and found.number_hmac is not None:
             link_photo(
                 conn, content_hash, found.doc_type, found.masked_number, found.number_hmac, stamp
