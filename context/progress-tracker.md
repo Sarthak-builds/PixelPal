@@ -3,12 +3,12 @@
 updated: 2026-12-13
 phase: 01 Foundations and L0 (in progress)
 spec: context/feature-specs/01-foundations.md
-task: ticket 1.10 generator v0 built on `phase/01-wave-5` (120 unit tests, coverage 97.59%); not yet committed. Tickets 1.6 to 1.9 merged (PR #8, #9). Next: phase 01 `Done` checklist.
+task: phase 01 tickets 1.1 to 1.11 are built. `phase/01-wave-5` holds 1.10 (committed `2066d7d`) and two test fixes (uncommitted): index leaves sources unchanged, writer test stabilised. 121 unit tests pass, coverage 97.59%. Waiting: push, PR, CI green, then tick the `Done` list in the spec.
 branch: phase/01-wave-5 (from `main`; not pushed)
-status: ticket 1.10 not yet committed (waiting for owner approval).
+status: phase 01 code complete; Done list open (needs CI on the PR).
 
 ## Next
-1. Owner: approve the commit of ticket 1.10, then push and PR. Known flaky test: `test_no_database_locked_error_when_four_readers_and_one_writer` failed once (`reads == 0`: the writer finished before the readers started).
+1. Owner: approve commit, push and PR for `phase/01-wave-5`. Then CI must pass; the agent then ticks the spec `Done` list. Then phase 02 needs a spec (`to-spec` or a grill).
 2. **Owner, S3 (SFace threshold):** the tool is built (`spikes/s3_*.py`, 10 tests pass on synthetic data). Run the 3 steps in `spikes/s3_results.md`: extract, label about 200 faces into folders, sweep. Paste the `S3` lines back. Real faces stay on the owner's machine; the agent never reads them.
 3. **Owner, S5:** review the 24 expected answers in `spikes/test_s5_dates.py` (they are the agent's defaults for product decisions such as "last week = Monday to Sunday").
 4. **Owner, task 0.7:** finalise the ADRs from the drafts at the end of `spikes/s1_results.md` to `s6_results.md`. Main points: S4 adds Hindi (a Devanagari model is needed) and is weak evidence on engine order, so ADR 0009's order stays until a real-card test; S6 prefers `pywebview` only because it can show our HTML (new dependency); S5 keeps own-rules-first and needs `languages=["en","hi"]`; S2 limits the vision budget to 280.
