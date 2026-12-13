@@ -108,6 +108,22 @@ def test_merge_when_place_key_matches_without_gps() -> None:
     assert _sizes(segment(a + b, CONFIG)) == [8]
 
 
+def test_no_merge_when_gps_jump_split_and_only_locality_shared_when_under_two_hours() -> None:
+    a = _burst(0, timedelta(0), 4, timedelta(minutes=1), point=_NEAR, locality_key="loc")
+    b = _burst(
+        4, timedelta(minutes=4), 4, timedelta(minutes=1), point=_NORTH_2KM, locality_key="loc"
+    )
+
+    assert _sizes(segment(a + b, CONFIG)) == [4, 4]
+
+
+def test_merge_when_gps_jump_split_and_place_key_shared_when_under_two_hours() -> None:
+    a = _burst(0, timedelta(0), 4, timedelta(minutes=1), point=_NEAR, place_key="poi")
+    b = _burst(4, timedelta(minutes=4), 4, timedelta(minutes=1), point=_NORTH_2KM, place_key="poi")
+
+    assert _sizes(segment(a + b, CONFIG)) == [8]
+
+
 def test_no_merge_when_one_side_has_no_gps() -> None:
     a = _burst(0, timedelta(0), 4, timedelta(minutes=1), point=_NEAR)
     b = _burst(4, timedelta(minutes=93), 4, timedelta(minutes=1))

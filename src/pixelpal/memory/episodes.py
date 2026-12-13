@@ -140,8 +140,9 @@ def _centre(segment_: _Segment) -> tuple[float, float] | None:
     return sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points)
 
 
-def _same_place(a: _Segment, b: _Segment, radius_m: float) -> bool:
-    for key in ("place_key", "locality_key"):
+def _same_place(a: _Segment, b: _Segment, radius_m: float, *, use_locality: bool = True) -> bool:
+    # A locality is wider than the GPS-jump limit, so it must not undo a GPS-jump split.
+    for key in ("place_key", "locality_key") if use_locality else ("place_key",):
         keys_a = {getattr(p, key) for p in a} - {None}
         keys_b = {getattr(p, key) for p in b} - {None}
         if keys_a & keys_b:
@@ -150,13 +151,16 @@ def _same_place(a: _Segment, b: _Segment, radius_m: float) -> bool:
     return ca is not None and cb is not None and _haversine_m(ca, cb) <= radius_m
 
 
-def _merge_adjacent(segments: list[_Segment], config: SegmenterConfig) -> list[_Segment]:
+def _merge_adjacent(
+    segments: list[_Segment], jump_before: list[bool], config: SegmenterConfig
+) -> list[_Segment]:
+    """Merge neighbours at one place. `jump_before[i]`: segment i was cut by a GPS jump."""
     merged: list[_Segment] = []
-    for current in segments:
+    for current, jumped in zip(segments, jump_before, strict=True):
         if merged:
             gap = current[0].taken_at_utc - merged[-1][-1].taken_at_utc
             if gap < config.merge_max_gap and _same_place(
-                merged[-1], current, config.merge_radius_m
+                merged[-1], current, config.merge_radius_m, use_locality=not jumped
             ):
                 merged[-1] = merged[-1] + current
                 continue
@@ -178,8 +182,13 @@ def segment(photos: Sequence[SegmentPhoto], config: SegmenterConfig) -> list[Epi
         return []
     gaps = _gaps(ordered, config.min_gap_seconds)
     by_gap = _cut(ordered, _gap_split_indexes(gaps, config))
-    by_gps = [part for seg in by_gap for part in _split_on_gps_jump(seg, config.gps_jump_m)]
-    return [_draft(seg) for seg in _merge_adjacent(by_gps, config)]
+    by_gps: list[_Segment] = []
+    jump_before: list[bool] = []
+    for seg in by_gap:
+        parts = _split_on_gps_jump(seg, config.gps_jump_m)
+        by_gps.extend(parts)
+        jump_before.extend([False] + [True] * (len(parts) - 1))
+    return [_draft(seg) for seg in _merge_adjacent(by_gps, jump_before, config)]
 
 
 def _jaccard(a: frozenset[str], b: frozenset[str]) -> float:
