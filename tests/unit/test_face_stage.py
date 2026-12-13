@@ -1,4 +1,5 @@
 import asyncio
+import io
 import os
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -8,6 +9,7 @@ import numpy as np
 import pytest
 import sqlcipher3
 from conftest import FakeKeyStore, make_jpeg
+from PIL import Image
 
 from pixelpal.db.connection import open_encrypted
 from pixelpal.db.init import init_database
@@ -162,3 +164,19 @@ def test_assignment_is_dropped_when_rerun_no_longer_finds_the_face(
     assert rows(db, "select face_key from person_exemplars order by face_key") == [
         (f"{content_hash}:0",)
     ]
+
+
+def test_stored_crop_has_no_exif_when_source_photo_has_exif(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    add_photo(tmp_path, writer)
+    asyncio.run(run_stage(writer, stage(), lambda: NOW))
+
+    blobs = rows(db, "select crop_jpeg from faces")
+
+    assert blobs
+    for (blob,) in blobs:
+        assert isinstance(blob, bytes)
+        with Image.open(io.BytesIO(blob)) as crop:
+            assert crop.format == "JPEG"
+            assert len(crop.getexif()) == 0

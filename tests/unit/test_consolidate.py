@@ -9,6 +9,7 @@ from tests.unit.test_fts import connect_memory
 from pixelpal.db.migrate import migrate
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.memory.consolidate import ConsolidateParams, consolidate_connection
+from pixelpal.memory.corrections import apply_correction_conn
 
 PARAMS = ConsolidateParams(assign=ASSIGN, merge_dist=0.5)
 
@@ -114,6 +115,19 @@ def test_self_is_proposed_once_for_the_largest_person(conn: sqlcipher3.Connectio
     consolidate_connection(conn, PARAMS, NOW)
 
     assert items(conn, "self") == [{"person_id": big, "faces": 5}]
+
+
+def test_person_is_not_self_until_confirm_self_when_self_is_proposed(
+    conn: sqlcipher3.Connection,
+) -> None:
+    big = add_person(conn, [add_face(conn, f"s{n}", vec(0, 9, 0.05 * n)) for n in range(5)])
+
+    consolidate_connection(conn, PARAMS, NOW)
+
+    assert items(conn, "self") == [{"person_id": big, "faces": 5}]
+    assert conn.execute("select is_self from persons where id = ?", (big,)).fetchone()[0] == 0
+    apply_correction_conn(conn, "confirm_self", now=NOW, person_id=big)
+    assert conn.execute("select is_self from persons where id = ?", (big,)).fetchone()[0] == 1
 
 
 def test_self_is_not_proposed_when_confirm_self_exists(conn: sqlcipher3.Connection) -> None:
