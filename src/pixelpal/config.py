@@ -115,3 +115,10 @@ class Settings(BaseSettings):
     pin_scrypt_n: int = 2**14
     pin_scrypt_r: int = 8
     pin_scrypt_p: int = 1
+
+    # Places (ADR 0018; spec 05). Reference lookup radii and list size, all start values.
+    # `places_reference_path` is the read-only file built by scripts/build_reference.py (ADR 0006).
+    places_reference_path: Path | None = None
+    places_poi_radius_m: float = 100.0
+    places_top_k: int = 3
+    places_locality_radius_m: float = 5000.0
