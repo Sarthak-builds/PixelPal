@@ -6,11 +6,11 @@ Pure logic: no DB, no I/O. Coordinates are inputs only and never appear in messa
 
 from collections import Counter
 from datetime import datetime, timedelta
-from math import asin, cos, radians, sin, sqrt
 
 from pydantic import BaseModel, ConfigDict
 
-EARTH_RADIUS_KM = 6371.0088
+from pixelpal.perception.geo import GeoPoint, haversine_m
+
 MONTHS = (
     "January",
     "February",
@@ -66,11 +66,7 @@ class TripConfig(BaseModel):
 
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    # Private copy; perception/geo.py (ticket 5.2) owns the shared one after merge.
-    dlat = radians(lat2 - lat1)
-    dlon = radians(lon2 - lon1)
-    a = sin(dlat / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(dlon / 2) ** 2
-    return 2 * EARTH_RADIUS_KM * asin(sqrt(a))
+    return haversine_m(GeoPoint(lat=lat1, lon=lon1), GeoPoint(lat=lat2, lon=lon2)) / 1000.0
 
 
 def _far_from_home(episode: TripEpisode, home: HomeCentre, config: TripConfig) -> bool:

@@ -16,7 +16,8 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict
 
-EARTH_RADIUS_M = 6_371_000.0
+from pixelpal.perception.geo import GeoPoint, haversine_m
+
 M_PER_DEG_LAT = 111_320.0
 MIN_COS_LAT = 0.01  # keeps grid cells finite near the poles
 
@@ -55,11 +56,7 @@ class HomeProposal(BaseModel):
 
 
 def _haversine_m(a: HomePoint, b: HomePoint) -> float:
-    p1, p2 = math.radians(a.lat), math.radians(b.lat)
-    dphi = p2 - p1
-    dlam = math.radians(b.lon - a.lon)
-    h = math.sin(dphi / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dlam / 2) ** 2
-    return 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(h)))
+    return haversine_m(GeoPoint(lat=a.lat, lon=a.lon), GeoPoint(lat=b.lat, lon=b.lon))
 
 
 def _night_of(taken_at_utc: datetime, config: HomeConfig) -> date | None:
