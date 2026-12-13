@@ -213,3 +213,18 @@ Deletion of a photo, person, or document, with tombstone, audit row, compaction,
 
 **Retract / reject**:
 Retract ends a fact the owner stated. Reject says a derived fact is false and blocks its triple.
+
+**Intent**:
+The kind of question a query asks (`who_with`, `count_events`, `find_photos` ...). One fixed SQL file per intent; `out_of_scope` has none.
+
+**Slot**:
+A part of a query that names something in the DB: a person, a place, a document type, or a time range. Found by fuzzy match against a gazetteer built per query.
+
+**Chip**:
+A removable echo of one parsed slot in an answer. A tap removes it for this query only.
+
+**Golden plan**:
+The expected parse of one query (text, time, slots, intent) in a JSON file. 100 of them lock the pipeline.
+
+**Provenance id**:
+The id of a stored answer. `pp explain answer <id>` lists the episodes, facts, and photos the answer used.

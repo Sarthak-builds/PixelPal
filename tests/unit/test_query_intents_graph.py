@@ -182,3 +182,18 @@ def test_about_entity_returns_at_most_20_rows_per_kind(conn: sqlcipher3.Connecti
 def test_intent_runners_are_registered_for_both_names() -> None:
     assert callable(RUNNERS["find_document"])
     assert callable(RUNNERS["about_entity"])
+
+
+def test_about_entity_returns_the_latest_10_episodes_when_person_has_more(
+    conn: sqlcipher3.Connection,
+) -> None:
+    add_self(conn)
+    add_person(conn, 2)
+    for episode in range(1, 13):
+        add_episode(conn, episode, episode, people=(2,))
+
+    result = run_intent(conn, "about_entity", person_slot(2))
+
+    episodes = [r for r in result.rows if r["kind"] == "episode"]
+    assert len(episodes) == 10
+    assert {int(r["id"]) for r in episodes} == set(range(3, 13))  # the newest ten

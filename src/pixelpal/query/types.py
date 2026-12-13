@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal, TypedDict, get_args
 from zoneinfo import ZoneInfo
 
 Intent = Literal[
@@ -17,17 +17,7 @@ Intent = Literal[
     "about_entity",
     "out_of_scope",
 ]
-INTENTS: tuple[str, ...] = (
-    "who_with",
-    "find_document",
-    "last_seen_person",
-    "count_events",
-    "where_was_i",
-    "find_photos",
-    "timeline",
-    "about_entity",
-    "out_of_scope",
-)
+INTENTS: tuple[str, ...] = get_args(Intent)  # one list of names: the Literal above
 SlotKind = Literal["person", "place", "document_type"]
 
 

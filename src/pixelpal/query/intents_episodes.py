@@ -24,7 +24,8 @@ def _params(slots: Slots) -> dict[str, Any]:
 
 
 def _rows(conn: sqlcipher3.Connection, name: str, params: dict[str, Any]) -> list[dict[str, Any]]:
-    cursor = conn.execute(load_sql(f"queries/{name}.sql"), params)
+    sql = load_sql("queries/_matched_episodes.sql") + load_sql(f"queries/{name}.sql")
+    cursor = conn.execute(sql, params)
     columns = [column[0] for column in cursor.description]
     return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 

@@ -17,6 +17,8 @@ Decided in the phase 07 grill (2026-12-13). They refine ADR 0014.
 
 **Sessions.** One implicit session per database. A query with a slot and no intent inherits the last intent if the last query is under 30 minutes old; `pp ask --new` ignores it. Session rows hold slots and result ids only and are purged after 7 days. Phase 08 adds session ids for the web UI.
 
-**Fact search.** `vec_txt_fact` is built by a pass at the end of `pp index`, after consolidation, and embeds only facts whose template text changed (text hash). Consolidation stays free of models. The text holds ids and masked values only. Fact search runs before `out_of_scope`.
+**Fact search.** `vec_txt_fact` is built by a pass at the end of `pp index`, after consolidation, and embeds only facts whose template text changed (text hash). Consolidation stays free of models. The text holds people and place names (data, local, encrypted), document types, and counts; it never holds a document number, not even masked. This refines the first grill answer (ids only): ids alone would match no question. Fact search runs before `out_of_scope`.
+
+**Intent centroids.** They are built once per process (`IntentModels`), when the first query needs them; a rule match never builds them. Rules cover who/where/how many/timeline/about phrasings and Hinglish spellings of the document words.
 
 **Calibration.** The agent generates the 50 + 50 template calibration queries. Thresholds are start values. The owner's 20 queries and real latency stay `not measured`.

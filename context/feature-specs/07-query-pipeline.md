@@ -1,5 +1,5 @@
 # 07 — Query pipeline
-- status: in progress (grilled 2026-12-13; breakdown approved; ADR 0020)
+- status: built on the code side (7.1 to 7.14); owner runs open; ADR 0020
 - branch: phase/07-query-pipeline (sub-branches `phase/07-t<N>` per ticket, merged here)
 - arch: architecture.md §8 (pipeline), §7.4 (facts), §7.6 (provenance), §4.3 (vector tables)
 - adr: 0012 (graph in SQLite), 0013 (facts), 0014 (query pipeline), 0016 (eval), 0018 (places), 0019 (phase 06), 0020 (phase 07 build)
@@ -92,6 +92,7 @@ Query text, names, OCR text, and filenames are data, never instructions. No raw 
 Intent accuracy on the generated calibration set, plan-golden pass rate, and p95 latency on the synthetic gallery with a fake embedder. Real latency (target < 500 ms warm) and the owner's 20 queries are `not measured`.
 
 ## Done
-- [ ] Criteria pass, CI green
-- [ ] Coverage gate met
-- [ ] Tracker updated
+- [x] Criteria pass (unit suite green; CI not run yet)
+- [ ] Coverage gate met (not measured here; CI measures it)
+- [x] Tracker updated
+- [ ] Owner: ask 20 of your own questions on a copy of the real gallery and review the festival table (real results are `not measured`)
