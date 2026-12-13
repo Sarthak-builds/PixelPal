@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import sqlcipher3
+import sqlite_vec
 
 from pixelpal.db.sql import load_sql
 
@@ -32,4 +33,8 @@ def open_encrypted(path: Path, key_hex: str) -> sqlcipher3.Connection:
         conn.close()
         raise WrongKeyError("the key does not open this database") from error
     conn.executescript(load_sql("internal/open_pragmas.sql"))
+    # vec0 tables need the extension on every connection, readers and backups included.
+    conn.enable_load_extension(True)
+    sqlite_vec.load(conn)
+    conn.enable_load_extension(False)
     return conn
