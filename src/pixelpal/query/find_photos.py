@@ -34,6 +34,10 @@ class SearchFilters(BaseModel):
     year: int | None = None
     start: datetime | None = None
     end: datetime | None = None
+    taken_from_utc: str | None = None
+    taken_to_utc: str | None = None
+    person_ids: tuple[int, ...] = ()
+    place_ids: tuple[int, ...] = ()
 
     def year_range(self) -> tuple[int, int]:
         """Year bounds for the vec0 index. 0 means unknown year, so it stays out of any filter."""
@@ -73,6 +77,11 @@ def _candidates(conn: sqlcipher3.Connection, filters: SearchFilters) -> list[str
         "year": filters.year,
         "start": utc_text(filters.start) if filters.start else None,
         "end": utc_text(filters.end) if filters.end else None,
+        "taken_from": filters.taken_from_utc,
+        "taken_to": filters.taken_to_utc,
+        "person_ids": json.dumps(filters.person_ids),
+        "person_count": len(set(filters.person_ids)),
+        "place_ids": json.dumps(filters.place_ids),
     }
     return [row[0] for row in conn.execute(load_sql("queries/find_photos_rrf.sql"), params)]
 

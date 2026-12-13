@@ -1,11 +1,51 @@
-"""Intent runners: find_photos. Filled by its own ticket; see spec 07."""
+"""Intent runners: find_photos. Filled by its own ticket; see spec 07.
+
+`find_photos` needs an embedder, and the pipeline builds that per query. So it is not in
+`RUNNERS`: call `build_runner(embedder, settings, text)` and run the runner it returns.
+`RUNNERS` stays empty.
+"""
 
 from collections.abc import Callable
+from typing import Any
 
 import sqlcipher3
 
+from pixelpal.config import Settings
+from pixelpal.perception.embedder import Embedder
+from pixelpal.query.find_photos import SearchFilters, SearchResult, find_photos
 from pixelpal.query.types import PlanResult, Slots
+from pixelpal.times import utc_text
 
 Runner = Callable[[sqlcipher3.Connection, Slots], PlanResult]
 
 RUNNERS: dict[str, Runner] = {}
+
+
+def build_runner(embedder: Embedder, settings: Settings, text: str) -> Runner:
+    """Build the find_photos runner. The query is the leftover words, else the whole text."""
+
+    def runner(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
+        filters = _filters_from_slots(slots)
+        results = find_photos(conn, embedder, slots.leftover or text, filters, settings)
+        return _plan_result(results)
+
+    return runner
+
+
+def _filters_from_slots(slots: Slots) -> SearchFilters:
+    """Time, people, and places from the slots become hard filters."""
+    start = slots.time.start if slots.time else None
+    end = slots.time.end if slots.time else None
+    return SearchFilters(
+        taken_from_utc=utc_text(start) if start else None,
+        taken_to_utc=utc_text(end) if end else None,
+        person_ids=tuple(dict.fromkeys(int(slot.id) for slot in slots.people)),
+        place_ids=tuple(dict.fromkeys(int(slot.id) for slot in slots.places)),
+    )
+
+
+def _plan_result(results: list[SearchResult]) -> PlanResult:
+    rows: list[dict[str, Any]] = [
+        {"content_hash": r.content_hash, "score": r.score} for r in results
+    ]
+    return PlanResult(rows=rows, photo_ids=tuple(r.content_hash for r in results))
