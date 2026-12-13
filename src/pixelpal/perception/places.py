@@ -27,7 +27,8 @@ from pixelpal.perception.geo import (
 class PoiRecord(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    id: int
+    id: int  # sequential, may renumber on a rebuild: never store it
+    source_id: str  # the OSM key (for example node/123): stable across rebuilds
     name: str
     category: str
     lat: float
@@ -54,7 +55,8 @@ class Locality(BaseModel):
 class PlaceCandidate(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    poi_id: int
+    poi_id: int  # sequential id inside this reference file
+    source_id: str  # stable key to store
     name: str
     category: str
     distance_m: float
@@ -88,7 +90,7 @@ def load_reference(path: Path) -> ReferenceData:
     connection = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
     try:
         pois = [
-            PoiRecord(id=r[0], name=r[1], category=r[2], lat=r[3], lon=r[4])
+            PoiRecord(id=r[0], source_id=r[1], name=r[2], category=r[3], lat=r[4], lon=r[5])
             for r in connection.execute(load_sql("reference/select_pois.sql"))
         ]
         localities = [
@@ -136,6 +138,7 @@ def lookup_places(
     return [
         PlaceCandidate(
             poi_id=reference.pois[i].id,
+            source_id=reference.pois[i].source_id,
             name=reference.pois[i].name,
             category=reference.pois[i].category,
             distance_m=metres,

@@ -44,7 +44,7 @@ def parse_geonames(lines: Iterable[str]) -> Iterator[LocalityRecord]:
 
 
 def parse_osm_pois(lines: Iterable[str]) -> Iterator[PoiRecord]:
-    """Ids are assigned in file order: they only need to be unique inside the reference file."""
+    """`id` follows file order and may renumber. `source_id` is the OSM key and stays stable."""
     next_id = 1
     for line in lines:
         if not line.strip():
@@ -61,7 +61,15 @@ def parse_osm_pois(lines: Iterable[str]) -> Iterator[PoiRecord]:
         if category is None:
             continue
         lon, lat = geometry["coordinates"][:2]
-        yield PoiRecord(id=next_id, name=properties["name"], category=category, lat=lat, lon=lon)
+        source_id = feature.get("id") or f"{properties['name']}@{lat:.6f},{lon:.6f}"
+        yield PoiRecord(
+            id=next_id,
+            source_id=str(source_id),
+            name=properties["name"],
+            category=category,
+            lat=lat,
+            lon=lon,
+        )
         next_id += 1
 
 
@@ -74,7 +82,7 @@ def write_reference_file(
         connection.executescript(load_sql("reference/schema.sql"))
         connection.executemany(
             load_sql("reference/insert_poi.sql"),
-            [(p.id, p.name, p.category, p.lat, p.lon) for p in pois],
+            [(p.id, p.source_id, p.name, p.category, p.lat, p.lon) for p in pois],
         )
         connection.executemany(
             load_sql("reference/insert_locality.sql"),

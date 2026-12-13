@@ -23,11 +23,13 @@ from pixelpal.ingest.jobs import (
     EMBED_MODEL_ID,
     FACES_MODEL_ID,
     OCR_MODEL_ID,
+    PLACES_MODEL_ID,
     STAGE_DOCS,
     STAGE_EMBED_IMG,
     STAGE_EMBED_TXT,
     STAGE_FACES,
     STAGE_OCR,
+    STAGE_PLACES,
     count_ready,
 )
 from pixelpal.ingest.scanner import scan_folders
@@ -38,6 +40,7 @@ from pixelpal.ingest.stages import (
     ExifStage,
     FaceStage,
     OcrStage,
+    PlaceStage,
     ThumbStage,
 )
 from pixelpal.ingest.workers import Stage, StageReport, run_stage
@@ -58,6 +61,7 @@ from pixelpal.perception.embedder import Embedder, SentenceEmbedder
 from pixelpal.perception.faces import FaceEngine, FaceParams, OpenCvFaceEngine
 from pixelpal.perception.id_docs import DocParams
 from pixelpal.perception.ocr import OcrEngine, RapidOcrEngine
+from pixelpal.perception.places import load_reference
 from pixelpal.query.find_photos import SearchFilters
 from pixelpal.security.keys import (
     KEYRING_HMAC_USER,
@@ -166,8 +170,24 @@ async def _run_if_pending[R](
     return await run_stage(writer, make_stage(), now)
 
 
+async def _run_places(
+    writer: Writer, settings: Settings, now: Callable[[], datetime]
+) -> StageReport:
+    """Run `places` only when the reference file exists. With none, its jobs stay pending."""
+    path = settings.places_reference_path
+    if path is None or not path.is_file():
+        return StageReport()
+    return await _run_if_pending(
+        writer,
+        STAGE_PLACES,
+        PLACES_MODEL_ID,
+        lambda: PlaceStage(reference=load_reference(path), settings=settings),
+        now,
+    )
+
+
 async def _run_all_stages(writer: Writer, settings: Settings, factories: Factories) -> StageReport:
-    """Stage order: exif, thumb, embed_img, faces, ocr, docs, embed_txt. One model at a time."""
+    """Stage order: exif, thumb, embed_img, faces, ocr, docs, places, embed_txt. One at a time."""
     now = lambda: datetime.now(UTC)  # noqa: E731 - one clock for all stages
 
     def embed_img() -> EmbedImgStage:
@@ -202,6 +222,7 @@ async def _run_all_stages(writer: Writer, settings: Settings, factories: Factori
         await _run_if_pending(writer, STAGE_FACES, FACES_MODEL_ID, faces, now),
         await _run_if_pending(writer, STAGE_OCR, OCR_MODEL_ID, ocr, now),
         await _run_if_pending(writer, STAGE_DOCS, DOCS_MODEL_ID, docs, now),
+        await _run_places(writer, settings, now),
         await _run_if_pending(writer, STAGE_EMBED_TXT, EMBED_MODEL_ID, embed_txt, now),
     ]
     return StageReport(
