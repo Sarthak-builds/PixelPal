@@ -132,6 +132,7 @@ def embed_fact_texts(conn: sqlcipher3.Connection, embedder: Embedder, now: datet
             load_sql("internal/insert_vec_txt_fact.sql"),
             {"id": str(int(fact.id)), "embedding": np.asarray(vector, np.float32).tobytes()},
         )
+        conn.execute(load_sql("internal/delete_fact_text_state.sql"), identified)
         conn.execute(
             load_sql("internal/insert_fact_text_state.sql"),
             {"id": int(fact.id), "hash": _text_hash(text)},

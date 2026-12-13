@@ -7,7 +7,8 @@ from tests.unit.test_fts import connect_memory
 from pixelpal.db.migrate import migrate
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.memory.facts import Fact, FactId
-from pixelpal.query.fact_text import fact_text
+from pixelpal.perception.embedder import FakeEmbedder
+from pixelpal.query.fact_text import embed_fact_texts, fact_text
 
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
 STAMP = "2026-12-13T12:00:00Z"
@@ -110,3 +111,16 @@ def test_fact_text_uses_names_and_types_not_numbers(conn: sqlcipher3.Connection)
 
     assert "Asha" in text and "aadhaar" in text
     assert not any(digit in text for digit in "4321")
+
+
+def test_only_changed_facts_are_embedded(conn: sqlcipher3.Connection) -> None:
+    add_person(conn, 1, "Asha")
+    add_place(conn, 1, "Goa")
+    add_fact_row(conn, "person:1", "visits", "place:1", support=3)
+    embedder = FakeEmbedder()
+
+    assert embed_fact_texts(conn, embedder, NOW) == 1
+    assert embed_fact_texts(conn, embedder, NOW) == 0
+
+    conn.execute("update persons set display_name = 'Asha R' where id = 1")
+    assert embed_fact_texts(conn, embedder, NOW) == 1
