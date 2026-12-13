@@ -37,7 +37,7 @@ from pixelpal.perception.faces import FaceDetector, FaceEmbedder, FaceParams, Fo
 from pixelpal.perception.id_docs import DocParams, IdDetection, classify_document
 from pixelpal.perception.masking import MaskedText, mask_ids
 from pixelpal.perception.ocr import OcrEngine, read_text
-from pixelpal.perception.thumbs import DEFAULT_BLUR_RADIUS, THUMB_SIZE, make_thumbnail
+from pixelpal.perception.thumbs import THUMB_SIZE, make_thumbnail
 from pixelpal.times import utc_text
 
 log = logging.getLogger("pixelpal.ingest")
@@ -75,7 +75,7 @@ class ThumbStage:
     """
 
     now: Callable[[], datetime]
-    blur_radius: float = DEFAULT_BLUR_RADIUS
+    blur_radius: float
     name: str = STAGE_THUMB
     model_id: str = THUMB_MODEL_ID
 
@@ -316,7 +316,7 @@ class DocStage:
     prompt: str
     params: DocParams
     now: Callable[[], datetime]
-    blur_radius: float = DEFAULT_BLUR_RADIUS
+    blur_radius: float
     name: str = STAGE_DOCS
     model_id: str = DOCS_MODEL_ID
     needs_text: bool = True

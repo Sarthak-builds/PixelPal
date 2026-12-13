@@ -112,6 +112,7 @@ def index_cards(
         prompt=settings.docs_prototype_prompt,
         params=DocParams.from_settings(settings),
         now=lambda: now,
+        blur_radius=settings.thumb_blur_radius,
     )
     with Writer(db_path, store.key) as writer:
         scan_folders([folder], writer, now)

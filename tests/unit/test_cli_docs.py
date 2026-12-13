@@ -99,7 +99,7 @@ class Cli:
         with Writer(self.path, self.key_store.key) as writer:
             scan_folders([folder], writer, NOW)
             for stage in (
-                ThumbStage(now=lambda: NOW),
+                ThumbStage(now=lambda: NOW, blur_radius=settings.thumb_blur_radius),
                 EmbedImgStage(embedder=FakeEmbedder()),
                 OcrStage(
                     FakeOcrEngine({d: lines for d, (_, lines) in photos.items()}),
@@ -112,6 +112,7 @@ class Cli:
                     prompt=settings.docs_prototype_prompt,
                     params=DocParams.from_settings(settings),
                     now=lambda: NOW,
+                    blur_radius=settings.thumb_blur_radius,
                 ),
             ):
                 asyncio.run(run_stage(writer, stage, lambda: NOW))  # type: ignore[arg-type]

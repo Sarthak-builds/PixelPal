@@ -192,3 +192,17 @@ def test_restore_reports_true_when_stored_thumbnail_is_blurred(
     ).result()
 
     assert results == (True, False, False)  # blurred, sharp, no thumbnail
+
+
+def test_blur_radius_is_required_when_stage_is_built() -> None:
+    # One source of truth: `Settings.thumb_blur_radius`. A stage has no start value of its own.
+    with pytest.raises(TypeError):
+        ThumbStage(now=lambda: NOW)  # type: ignore[call-arg]
+    settings = Settings()
+    with pytest.raises(TypeError):
+        DocStage(  # type: ignore[call-arg]
+            embedder=FakeEmbedder(),
+            prompt=settings.docs_prototype_prompt,
+            params=DocParams.from_settings(settings),
+            now=lambda: NOW,
+        )

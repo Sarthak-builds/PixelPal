@@ -84,6 +84,7 @@ def make_doc_stage(params: DocParams | None = None) -> DocStage:
         prompt=settings.docs_prototype_prompt,
         params=params or DocParams.from_settings(settings),
         now=lambda: NOW,
+        blur_radius=settings.thumb_blur_radius,
     )
 
 
