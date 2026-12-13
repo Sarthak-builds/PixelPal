@@ -10,7 +10,7 @@ code under test. Times follow the plan exactly. The seed moves the start day, th
 import hashlib
 import math
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from pixelpal.perception.exif_time import TimeSource
@@ -44,6 +44,7 @@ class Gallery:
     photos: tuple[GalleryPhoto, ...]  # sorted by time
     boundaries: tuple[datetime, ...]  # first photo time of each episode after the first
     poi_truth: dict[str, str]  # content_id -> true POI, geotagged photos only
+    poi_points: dict[str, tuple[float, float]] = field(default_factory=dict)  # POI -> fake point
 
 
 @dataclass(frozen=True)
@@ -86,13 +87,17 @@ def _content_id(seed: int, index: int) -> str:
     return hashlib.sha256(f"gallery:{seed}:{index}".encode()).hexdigest()[:32]
 
 
+def _point_at(origin: tuple[float, float], east: float, north: float) -> tuple[float, float]:
+    lat = origin[0] + north / _METRES_PER_DEGREE
+    lon = origin[1] + east / (_METRES_PER_DEGREE * math.cos(math.radians(origin[0])))
+    return lat, lon
+
+
 def _point(rng: random.Random, origin: tuple[float, float], poi: str) -> tuple[float, float]:
     east, north = _POIS[poi]
     east += rng.uniform(-_GPS_NOISE_M, _GPS_NOISE_M)
     north += rng.uniform(-_GPS_NOISE_M, _GPS_NOISE_M)
-    lat = origin[0] + north / _METRES_PER_DEGREE
-    lon = origin[1] + east / (_METRES_PER_DEGREE * math.cos(math.radians(origin[0])))
-    return lat, lon
+    return _point_at(origin, east, north)
 
 
 def _cast(rng: random.Random) -> tuple[str, ...]:
@@ -150,4 +155,5 @@ def generate_gallery(seed: int) -> Gallery:
             )
         )
     photos.sort(key=lambda p: (p.taken_at_utc, p.content_id))
-    return Gallery(tuple(photos), tuple(boundaries), truth)
+    poi_points = {poi: _point_at(origin, east, north) for poi, (east, north) in _POIS.items()}
+    return Gallery(tuple(photos), tuple(boundaries), truth, poi_points)
