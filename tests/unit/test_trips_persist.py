@@ -73,7 +73,7 @@ def test_trips_written_when_home_confirmed_and_far_episodes(writer: Writer) -> N
     assert len(links(writer)) == 2
 
 
-def test_no_trips_without_confirmed_home(writer: Writer) -> None:
+def test_no_trips_when_home_is_not_confirmed(writer: Writer) -> None:
     report = consolidate(writer, PARAMS)
 
     assert report.trips == 0
@@ -97,7 +97,7 @@ def test_derived_trips_cleared_when_home_rejected(writer: Writer) -> None:
     assert trips(writer) == [] and links(writer) == []
 
 
-def test_consolidate_twice_gives_same_trips(writer: Writer) -> None:
+def test_consolidate_gives_same_trips_when_run_twice(writer: Writer) -> None:
     answer_home(writer, yes=True)
     consolidate(writer, PARAMS)
     first = (trips(writer), links(writer))
@@ -119,7 +119,7 @@ def test_trip_id_kept_when_episode_added(writer: Writer) -> None:
     assert rows(writer, "select episode_count from trips") == [(3,)]
 
 
-def test_trips_rewritten_in_one_transaction(writer: Writer) -> None:
+def test_trips_rewritten_in_one_transaction_when_consolidate_runs(writer: Writer) -> None:
     answer_home(writer, yes=True)
     consolidate(writer, PARAMS)
     before = (trips(writer), links(writer))

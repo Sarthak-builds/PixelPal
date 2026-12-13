@@ -37,7 +37,7 @@ def chosen(conn: sqlcipher3.Connection) -> list[tuple[object, ...]]:
     return [tuple(r) for r in conn.execute(sql).fetchall()]
 
 
-def test_set_place_survives_rebuild(conn: sqlcipher3.Connection) -> None:
+def test_set_place_survives_when_places_are_rebuilt(conn: sqlcipher3.Connection) -> None:
     derive(conn)
     apply_correction_conn(conn, "set_place", now=NOW, content_hash=HASH, name="Gran's house")
 
@@ -50,7 +50,7 @@ def test_set_place_survives_rebuild(conn: sqlcipher3.Connection) -> None:
     assert (kind, tier) == ("area", "user")
 
 
-def test_rename_place_keeps_id(conn: sqlcipher3.Connection) -> None:
+def test_rename_place_keeps_id_when_place_is_renamed(conn: sqlcipher3.Connection) -> None:
     apply_correction_conn(conn, "set_place", now=NOW, content_hash=HASH, name="Gran")
     (place_id,) = conn.execute("select id from places").fetchone()
 
@@ -60,7 +60,9 @@ def test_rename_place_keeps_id(conn: sqlcipher3.Connection) -> None:
     assert conn.execute("select place_id from photo_places").fetchone()[0] == place_id
 
 
-def test_corrections_replay_in_id_order(conn: sqlcipher3.Connection) -> None:
+def test_corrections_replay_in_id_order_when_places_are_rebuilt(
+    conn: sqlcipher3.Connection,
+) -> None:
     apply_correction_conn(conn, "set_place", now=NOW, content_hash=HASH, name="First")
     apply_correction_conn(conn, "set_place", now=NOW, content_hash=HASH, name="Second")
     (first_id,) = conn.execute("select id from places where name = 'First'").fetchone()
@@ -92,7 +94,9 @@ def test_set_place_names_candidate_as_poi_when_key_matches(conn: sqlcipher3.Conn
     assert chosen(conn)[0][0] == "node/7"
 
 
-def test_set_place_undo_restores_derived(conn: sqlcipher3.Connection) -> None:
+def test_set_place_undo_restores_derived_when_correction_is_undone(
+    conn: sqlcipher3.Connection,
+) -> None:
     derive(conn)
     apply_correction_conn(conn, "set_place", now=NOW, content_hash=HASH, name="Gran")
 
@@ -108,7 +112,7 @@ def test_set_place_undo_restores_derived(conn: sqlcipher3.Connection) -> None:
     assert conn.execute("select count(*) from corrections").fetchone()[0] == 2
 
 
-def test_cli_set_place_prints_no_coordinates(db: Db) -> None:  # noqa: F811
+def test_cli_set_place_prints_no_coordinates_when_command_runs(db: Db) -> None:  # noqa: F811
     conn = db.connect()
     conn.execute(
         "insert into photos (content_hash, recorded_at, gps_lat, gps_lon)"

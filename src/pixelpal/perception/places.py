@@ -1,20 +1,17 @@
 """Reverse lookup of POIs and localities from a read-only reference file (ADR 0006, 0018).
 
-Pure lookup over in-memory k-d trees (spec 05; Bentley 1975, via scipy `cKDTree`). No user-DB
-access and no network. The loader opens the unencrypted reference file with the stdlib `sqlite3`,
-read-only; that file holds no personal data. Place scoring is ticket 5.3, not here.
+Pure lookup over in-memory k-d trees (spec 05; Bentley 1975, via scipy `cKDTree`). No DB access
+and no network: `db/reference.py` reads the file and gives records to `from_records`. Place
+scoring is ticket 5.3, not here.
 """
 
-import sqlite3
 from collections.abc import Sequence
-from pathlib import Path
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict
 from scipy.spatial import cKDTree
 
 from pixelpal.config import Settings
-from pixelpal.db.sql import load_sql
 from pixelpal.perception.geo import (
     EARTH_RADIUS_M,
     GeoPoint,
@@ -22,26 +19,7 @@ from pixelpal.perception.geo import (
     haversine_m,
     to_unit_xyz,
 )
-
-
-class PoiRecord(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    id: int  # sequential, may renumber on a rebuild: never store it
-    source_id: str  # the OSM key (for example node/123): stable across rebuilds
-    name: str
-    category: str
-    lat: float
-    lon: float
-
-
-class LocalityRecord(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    geoname_id: int
-    name: str
-    lat: float
-    lon: float
+from pixelpal.reference_records import LocalityRecord, PoiRecord
 
 
 class Locality(BaseModel):
@@ -83,23 +61,6 @@ class ReferenceData:
         cls, pois: Sequence[PoiRecord], localities: Sequence[LocalityRecord]
     ) -> "ReferenceData":
         return cls(pois, localities)
-
-
-def load_reference(path: Path) -> ReferenceData:
-    """Load the reference file built by scripts/build_reference.py. Opened read-only."""
-    connection = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
-    try:
-        pois = [
-            PoiRecord(id=r[0], source_id=r[1], name=r[2], category=r[3], lat=r[4], lon=r[5])
-            for r in connection.execute(load_sql("reference/select_pois.sql"))
-        ]
-        localities = [
-            LocalityRecord(geoname_id=r[0], name=r[1], lat=r[2], lon=r[3])
-            for r in connection.execute(load_sql("reference/select_localities.sql"))
-        ]
-    finally:
-        connection.close()
-    return ReferenceData(pois, localities)
 
 
 def lookup_locality(

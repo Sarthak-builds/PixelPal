@@ -5,8 +5,8 @@ with DBSCAN (density clustering, Ester et al. 1996) over haversine distance, and
 with the most distinct nights. Photo count is not used to rank: one long party must not beat
 five quiet evenings. The result is only a proposal; the owner confirms it (ADR 0011 pattern).
 
-Pure module: no DB, no network. The haversine here is private on purpose; ticket 5.2 adds
-`perception/geo.py` and the merge removes this copy. No coordinate goes to a message or a log.
+Pure module: no DB, no network. Distances use `haversine_m` from `perception/geo.py`.
+No coordinate goes to a message or a log.
 """
 
 import math

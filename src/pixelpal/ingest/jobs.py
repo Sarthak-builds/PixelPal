@@ -6,23 +6,45 @@ from datetime import datetime, timedelta
 import sqlcipher3
 
 from pixelpal.db.sql import load_sql
+from pixelpal.jobs_common import (
+    DOCS_MODEL_ID,
+    EMBED_MODEL_ID,
+    EXIF_MODEL_ID,
+    FACES_MODEL_ID,
+    OCR_MODEL_ID,
+    PLACES_MODEL_ID,
+    STAGE_DOCS,
+    STAGE_EMBED_IMG,
+    STAGE_EMBED_TXT,
+    STAGE_EXIF,
+    STAGE_FACES,
+    STAGE_OCR,
+    STAGE_PLACES,
+    STAGE_THUMB,
+    THUMB_MODEL_ID,
+    requeue,
+)
 from pixelpal.times import utc_text
 
-STAGE_EXIF = "exif"
-EXIF_MODEL_ID = "exif-v2"  # not a model: the version of our own EXIF code
-STAGE_THUMB = "thumb"
-THUMB_MODEL_ID = "thumb-v1"  # version of our own thumbnail code
-STAGE_FACES = "faces"
-FACES_MODEL_ID = "yunet2023mar-sface2021dec-v1"  # our face code and both models; bump to re-run
-STAGE_OCR = "ocr"
-OCR_MODEL_ID = "ocr-v1"  # version of our gate and masking code; bump it to re-run OCR
-STAGE_DOCS = "docs"
-DOCS_MODEL_ID = "docs-v1"  # version of our document rules and keyword lists; bump it to re-run
-STAGE_PLACES = "places"
-PLACES_MODEL_ID = "places-v1"  # version of our place lookup and scoring; bump it to re-run
-STAGE_EMBED_IMG = "embed_img"
-STAGE_EMBED_TXT = "embed_txt"
-EMBED_MODEL_ID = "eg2-768-v1"  # version of our embedding code and prompts; bump it to re-embed
+__all__ = [
+    "STAGE_EXIF",
+    "EXIF_MODEL_ID",
+    "STAGE_THUMB",
+    "THUMB_MODEL_ID",
+    "STAGE_FACES",
+    "FACES_MODEL_ID",
+    "STAGE_OCR",
+    "OCR_MODEL_ID",
+    "STAGE_DOCS",
+    "DOCS_MODEL_ID",
+    "STAGE_PLACES",
+    "PLACES_MODEL_ID",
+    "STAGE_EMBED_IMG",
+    "STAGE_EMBED_TXT",
+    "EMBED_MODEL_ID",
+    "requeue",
+]
+
 STALE_AFTER = timedelta(minutes=10)  # start value (ADR 0010)
 MAX_ATTEMPTS = 3  # ADR 0010: after 3 failed attempts a job stays failed
 
@@ -35,15 +57,6 @@ def enqueue(
         load_sql("internal/enqueue_job.sql"), (content_hash, stage, model_id, utc_text(now))
     )
     return cursor.rowcount == 1
-
-
-def requeue(
-    conn: sqlcipher3.Connection, content_hash: str, stage: str, model_id: str, now: datetime
-) -> None:
-    """Make the job pending again, whatever its status: its input changed, the result is stale."""
-    conn.execute(
-        load_sql("internal/requeue_job.sql"), (content_hash, stage, model_id, utc_text(now))
-    )
 
 
 # A stage whose jobs may wait for input counts only the jobs that can run now.

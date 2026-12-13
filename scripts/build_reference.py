@@ -15,7 +15,7 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from pixelpal.db.sql import load_sql
-from pixelpal.perception.places import LocalityRecord, PoiRecord
+from pixelpal.reference_records import LocalityRecord, PoiRecord
 
 _COUNTRY = "IN"
 _POPULATED_PLACE = "P"

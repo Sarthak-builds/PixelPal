@@ -9,7 +9,7 @@ from pixelpal.memory.places_fuse import (
 )
 
 
-def test_score_decays_with_distance() -> None:
+def test_score_decays_with_distance_when_candidate_is_farther() -> None:
     assert score_candidate(0.0, 40.0) == 1.0
     assert math.isclose(score_candidate(40.0, 40.0), math.exp(-1))
     assert score_candidate(10.0, 40.0) > score_candidate(80.0, 40.0)
@@ -92,7 +92,7 @@ def test_poi_wins_when_lead_exactly_at_threshold() -> None:
     assert choice.poi_id == 1
 
 
-def test_only_top_k_candidates_are_scored() -> None:
+def test_only_top_k_candidates_are_scored_when_top_k_is_one() -> None:
     config = PlaceScoringConfig(top_k=1)
     # Without the cut the runner-up (distance 12) blocks the lead; with top_k=1 it is ignored.
     choice = choose_place([_poi(1, 10.0), _poi(2, 12.0)], config)
@@ -101,7 +101,7 @@ def test_only_top_k_candidates_are_scored() -> None:
     assert choice.poi_id == 1
 
 
-def test_place_row_created_only_after_two_episodes() -> None:
+def test_place_row_created_only_after_two_episodes_when_not_user_named() -> None:
     assert not should_create_place_row(episode_count=1, user_named=False)
     assert should_create_place_row(episode_count=2, user_named=False)
 

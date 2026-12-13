@@ -27,7 +27,7 @@ def _nights(days: range, a: tuple[float, float], tag: str, n: int = 3) -> list[H
     return [p for d in days for p in _night(d, a, tag, n)]
 
 
-def test_home_is_cluster_with_most_distinct_nights() -> None:
+def test_home_is_cluster_with_most_distinct_nights_when_two_clusters_compete() -> None:
     points = _nights(range(1, 7), HOME_A, "a") + _nights(range(10, 18), HOME_B, "b")
     result = propose_home(points, CONFIG)
     assert result is not None
@@ -40,7 +40,7 @@ def test_no_home_when_under_five_days() -> None:
     assert propose_home(_nights(range(1, 5), HOME_A, "a"), CONFIG) is None
 
 
-def test_many_photos_on_one_night_do_not_beat_more_nights() -> None:
+def test_many_photos_on_one_night_do_not_beat_more_nights_when_counting_nights() -> None:
     heavy = _nights(range(1, 6), HOME_A, "a", n=1) + _night(6, HOME_A, "a", n=40)
     light = _nights(range(10, 17), HOME_B, "b", n=3)
     result = propose_home(heavy + light, CONFIG)
@@ -49,7 +49,7 @@ def test_many_photos_on_one_night_do_not_beat_more_nights() -> None:
     assert abs(result.lat - HOME_B[0]) < 0.001
 
 
-def test_daytime_photos_ignored() -> None:
+def test_daytime_photos_ignored_when_choosing_home() -> None:
     noon = [
         HomePoint(
             content_hash=f"d{d}-{i}",
@@ -63,7 +63,7 @@ def test_daytime_photos_ignored() -> None:
     assert propose_home(noon, CONFIG) is None
 
 
-def test_night_uses_home_timezone_not_utc() -> None:
+def test_night_uses_home_timezone_when_home_tz_differs_from_utc() -> None:
     # 22:00 India time is 16:30 UTC (daytime in UTC terms for a naive 20-05 UTC rule: it is
     # outside). The same points read as night only with the home zone.
     points = _nights(range(1, 7), HOME_A, "a")
@@ -72,7 +72,7 @@ def test_night_uses_home_timezone_not_utc() -> None:
     assert propose_home(points, utc_config) is None
 
 
-def test_evidence_is_capped_and_nights_span_midnight() -> None:
+def test_evidence_is_capped_and_nights_span_midnight_when_photos_are_after_midnight() -> None:
     # 01:00 India time belongs to the evening before: still one night per evening.
     late = [
         HomePoint(

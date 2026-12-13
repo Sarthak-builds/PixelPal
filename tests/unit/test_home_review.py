@@ -66,13 +66,13 @@ def test_review_card_opened_once_when_home_found(writer: Writer) -> None:
     assert items[0].payload["photo_count"] == 12
 
 
-def test_home_unused_before_confirmation(writer: Writer) -> None:
+def test_home_unused_when_not_confirmed(writer: Writer) -> None:
     run(writer)
 
     assert read_home(writer) is None
 
 
-def test_confirm_home_makes_confirmed_home_readable(writer: Writer) -> None:
+def test_confirmed_home_readable_when_owner_confirms(writer: Writer) -> None:
     run(writer)
 
     answer_item(writer, home_items(writer)[0], yes=True)
@@ -85,7 +85,7 @@ def test_confirm_home_makes_confirmed_home_readable(writer: Writer) -> None:
     assert read_home(writer) == home
 
 
-def test_reject_home_blocks_same_proposal(writer: Writer) -> None:
+def test_same_proposal_blocked_when_owner_rejects_home(writer: Writer) -> None:
     run(writer)
 
     answer_item(writer, home_items(writer)[0], yes=False)
@@ -103,7 +103,7 @@ def test_reject_home_blocks_same_proposal(writer: Writer) -> None:
     assert count == 1
 
 
-def test_card_text_has_no_coordinates(writer: Writer) -> None:
+def test_card_text_has_no_coordinates_when_home_card_is_opened(writer: Writer) -> None:
     run(writer)
 
     text = card(home_items(writer)[0])
@@ -112,7 +112,7 @@ def test_card_text_has_no_coordinates(writer: Writer) -> None:
     assert "12.5" not in text and "77.25" not in text
 
 
-def test_consolidate_twice_opens_one_card(writer: Writer) -> None:
+def test_one_card_opened_when_consolidate_runs_twice(writer: Writer) -> None:
     run(writer)
     run(writer)
 
@@ -131,7 +131,7 @@ def test_no_card_when_nights_are_too_few(writer: Writer) -> None:
     assert home_items(writer) == []
 
 
-def test_payload_is_valid_json(writer: Writer) -> None:
+def test_payload_is_valid_json_when_home_card_is_opened(writer: Writer) -> None:
     run(writer)
 
     raw = writer.submit(

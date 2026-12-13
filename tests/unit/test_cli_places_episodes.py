@@ -103,7 +103,7 @@ def seed_places(cli: Cli) -> None:
     )
 
 
-def test_places_lists_counts_without_coordinates(cli: Cli) -> None:
+def test_places_lists_counts_without_coordinates_when_places_exist(cli: Cli) -> None:
     seed_places(cli)
 
     code, output = cli.invoke("places")
@@ -112,7 +112,7 @@ def test_places_lists_counts_without_coordinates(cli: Cli) -> None:
     assert "7  Blue Cafe  poi  episodes=2  photos=3" in output
 
 
-def test_places_summary_counts_locality_only_and_none(cli: Cli) -> None:
+def test_places_summary_counts_locality_only_and_none_when_photos_lack_places(cli: Cli) -> None:
     seed_places(cli)
 
     _, output = cli.invoke("places")
@@ -120,7 +120,7 @@ def test_places_summary_counts_locality_only_and_none(cli: Cli) -> None:
     assert "locality_only_photos=1  no_place_photos=2" in output
 
 
-def test_episodes_lists_ids_and_counts(cli: Cli) -> None:
+def test_episodes_lists_ids_and_counts_when_episodes_exist(cli: Cli) -> None:
     seed_places(cli)
     cli.seed(
         [
@@ -141,7 +141,7 @@ def test_episodes_lists_ids_and_counts(cli: Cli) -> None:
     ) in output
 
 
-def test_episodes_limit_and_newest_first(cli: Cli) -> None:
+def test_episodes_newest_first_when_limit_is_set(cli: Cli) -> None:
     seed_places(cli)
 
     _, full = cli.invoke("episodes")
@@ -153,7 +153,7 @@ def test_episodes_limit_and_newest_first(cli: Cli) -> None:
     assert len(limited.strip().splitlines()) == 1
 
 
-def test_commands_print_no_coordinates(cli: Cli) -> None:
+def test_commands_print_no_coordinates_when_photos_have_gps(cli: Cli) -> None:
     seed_places(cli)
 
     outputs = cli.invoke("places")[1] + cli.invoke("episodes")[1]

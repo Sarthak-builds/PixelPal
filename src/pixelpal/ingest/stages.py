@@ -424,7 +424,8 @@ class PlaceStage:
     It reads the stored GPS, not the file (`needs_text`: the input is the text "lat,lon", or ""
     for a photo with no GPS). A photo with no GPS gets no place and no error. The coordinates
     live only inside `compute`: they are never logged, and only keys and names reach `save`.
-    A `places` row is not made here: it needs 2 or more episodes (ticket 5.8). Running again
+    A `places` row is not made here: it needs 2 or more episodes,
+    so `consolidate` makes it (`memory/places_rows.py`). Running again
     replaces the rows of the photo, so the result is the same (idempotent).
     """
 

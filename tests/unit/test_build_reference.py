@@ -1,10 +1,10 @@
 from pathlib import Path
 
-from places_fixture import FAR_AWAY, NEAR_CAFE, fake_reference
+from places_fixture import FAR_AWAY, NEAR_CAFE, fake_reference, load_reference
 from scripts.build_reference import build_reference
 
 from pixelpal.config import Settings
-from pixelpal.perception.places import load_reference, lookup_locality, lookup_places
+from pixelpal.perception.places import lookup_locality, lookup_places
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "reference"
 
@@ -29,7 +29,9 @@ def test_built_file_answers_like_fixture_when_loaded(tmp_path: Path) -> None:
         )
 
 
-def test_build_keeps_only_india_places_and_named_listed_pois(tmp_path: Path) -> None:
+def test_build_keeps_only_india_places_and_named_listed_pois_when_source_has_others(
+    tmp_path: Path,
+) -> None:
     out = tmp_path / "reference.sqlite"
 
     build_reference(FIXTURES / "geonames_fake.tsv", FIXTURES / "osm_fake.jsonl", out)
@@ -45,7 +47,7 @@ def test_build_keeps_only_india_places_and_named_listed_pois(tmp_path: Path) -> 
     ]
 
 
-def test_poi_key_survives_reference_rebuild(tmp_path: Path) -> None:
+def test_poi_key_survives_when_reference_is_rebuilt(tmp_path: Path) -> None:
     first = tmp_path / "first.sqlite"
     second = tmp_path / "second.sqlite"
     lines = (FIXTURES / "osm_fake.jsonl").read_text(encoding="utf-8").splitlines()

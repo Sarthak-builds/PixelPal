@@ -3,7 +3,7 @@ status: accepted
 ---
 # Places, home, and trips
 
-**Local only.** Place lookup uses a read-only reference file (GeoNames localities, OSM POIs; ADR 0006) and a k-d tree. No network call, no map tiles (ADR 0015). The owner builds the file once with a script. The repo holds only a small fake fixture. New dependency: `scipy` (owner approval needed).
+**Local only.** Place lookup uses a read-only reference file (GeoNames localities, OSM POIs; ADR 0006) and a k-d tree. No network call, no map tiles (ADR 0015). The owner builds the file once with a script. The reference file is not the user database: it is a separate, unencrypted, read-only file with public data only, and `db/reference.py` is the only code that opens it. The repo holds only a small fake fixture. New dependency: `scipy` (owner approval needed).
 
 **GPS.** The `exif` stage stores latitude, longitude, camera make, and camera model. Exact points live in the encrypted DB only. They never appear in logs, CLI output, or test output. A photo with no GPS has no place, except through the `set_place` correction. No place guessing from image content.
 

@@ -5,8 +5,12 @@ GeoJSON lines), so a test can check that the build script turns them into the sa
 Base point (0.5, 0.5) is in the open sea: no real place is near it.
 """
 
+from pathlib import Path
+
+from pixelpal.db.reference import read_reference_records
 from pixelpal.perception.geo import GeoPoint
-from pixelpal.perception.places import LocalityRecord, PoiRecord, ReferenceData
+from pixelpal.perception.places import ReferenceData
+from pixelpal.reference_records import LocalityRecord, PoiRecord
 
 POIS = [
     PoiRecord(
@@ -44,3 +48,9 @@ FAR_AWAY = GeoPoint(lat=0.56, lon=0.56)
 
 def fake_reference() -> ReferenceData:
     return ReferenceData.from_records(POIS, LOCALITIES)
+
+
+def load_reference(path: Path) -> ReferenceData:
+    """Read a reference file as the CLI does: `db/` reads records, `perception/` looks up."""
+    records = read_reference_records(path)
+    return ReferenceData.from_records(records.pois, records.localities)

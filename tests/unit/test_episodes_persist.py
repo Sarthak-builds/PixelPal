@@ -74,7 +74,9 @@ def snapshot(conn: sqlcipher3.Connection) -> list[tuple[object, ...]]:
     return rows
 
 
-def test_episodes_written_from_camera_photos_only(conn: sqlcipher3.Connection) -> None:
+def test_episodes_written_from_camera_photos_only_when_other_sources_exist(
+    conn: sqlcipher3.Connection,
+) -> None:
     add_burst(conn, "a", START, 3)
     add_burst(conn, "b", START + timedelta(hours=3), 3)
     add_photo(conn, "shot", START, source="filename", make=None)
@@ -115,7 +117,9 @@ def test_episode_id_kept_when_ten_photos_added(conn: sqlcipher3.Connection) -> N
     assert len(after[kept_b]) == 30
 
 
-def test_episode_people_from_face_assignments(conn: sqlcipher3.Connection) -> None:
+def test_episode_people_from_face_assignments_when_faces_are_assigned(
+    conn: sqlcipher3.Connection,
+) -> None:
     add_burst(conn, "a", START, 3)
     add_burst(conn, "b", START + timedelta(hours=4), 3)
     faces = [add_face(conn, f"a{i}", vec(0, 9, 0.01 * i)) for i in range(3)]
@@ -132,7 +136,7 @@ def test_episode_people_from_face_assignments(conn: sqlcipher3.Connection) -> No
     assert [tuple(r) for r in rows] == [(first_episode, anna, 3)]
 
 
-def test_consolidate_rewrites_in_one_transaction(tmp_path: Path) -> None:
+def test_consolidate_rewrites_episodes_in_one_transaction_when_it_runs(tmp_path: Path) -> None:
     db_path = tmp_path / "data" / "pixelpal.db"
     store = FakeKeyStore()
     init_database(db_path, SQL_DIR / "schema", store)
@@ -170,7 +174,9 @@ def test_consolidate_rewrites_in_one_transaction(tmp_path: Path) -> None:
         assert writer.submit(snapshot).result() == before
 
 
-def test_gallery_boundary_f1_through_database(conn: sqlcipher3.Connection) -> None:
+def test_gallery_boundary_f1_through_database_when_consolidate_runs(
+    conn: sqlcipher3.Connection,
+) -> None:
     gallery = generate_gallery(seed=7)
     for photo in gallery.photos:
         add_photo(
