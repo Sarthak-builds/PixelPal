@@ -67,14 +67,14 @@ Delivers: `resolve_time` with the 5-step order, `time_source`, and confidence. I
 
 ### 1.6 `pp scan`: photos and files — AI
 **Blocked by:** 1.2, 1.3.
-Tests: 1. test_scan_creates_jobs_once_when_run_twice 2. test_rename_updates_path_only 3. test_missing_file_marked_missing_when_removed 4. test_file_waits_until_size_and_mtime_stable 5. test_scan_never_writes_to_source_folder
-Build: `ingest/scanner.py`, `ingest/hashing.py`, `pp scan`.
+Tests: 1. test_scan_creates_jobs_once_when_run_twice 2. test_path_updates_and_no_job_is_added_when_file_is_renamed 3. test_missing_file_marked_missing_when_removed 4. test_file_is_skipped_until_stable_when_mtime_is_recent 5. test_source_folder_is_unchanged_when_scan_runs. Also written: other folders are left alone; a source folder that is not found never turns files missing; a known file that is written again stays present; a file that cannot be read is skipped and counted (`unreadable`), never shown; an edited file is a new photo and is counted (`edited`), and the old photo stays; the CLI prints counts only and refuses clearly.
+Build: `ingest/scanner.py`, `ingest/hashing.py`, `ingest/jobs.py` (`enqueue`), `times.py` (`utc_text`), `sql/schema/0002_files_and_jobs.sql` (the `files` and `jobs` tables moved here from 1.7: a scan cannot create jobs without them), `pp scan`. Hashing is synchronous here; async I/O comes with the worker loop in 1.7 (ADR 0010).
 Delivers: a scan records photos and files by SHA-256, and a second scan adds zero jobs.
 
-### 1.7 Job table and `pp index` with the `exif` stage — AI
+### 1.7 Worker loop and `pp index` with the `exif` stage — AI
 **Blocked by:** 1.5, 1.6.
 Tests: 1. test_stale_running_job_resets_after_timeout 2. test_killed_worker_resumes_without_duplicate_rows 3. test_exif_stage_writes_taken_at_utc_and_time_source
-Build: `ingest/jobs.py`, `ingest/workers.py`, `pp index` (stage loop, one worker).
+Build: `ingest/jobs.py` (reset of stuck jobs, status changes; the table and `enqueue` exist from 1.6), `ingest/workers.py`, `pp index` (stage loop, one worker, async file I/O). A job whose photo has no present file (the file was edited or removed) waits as `pending`; it does not fail (decided in the 1.6 review).
 Delivers: pending jobs run stage by stage; a killed worker resumes safely.
 
 ### 1.8 `thumb` stage — AI
@@ -102,7 +102,7 @@ Build: `pp recover` (types the recovery code back into the keyring; ADR 0005).
 Delivers: a lost keyring entry can be restored from the written recovery code. Added on 2026-12-13 (owner decision: separate ticket, not part of 1.2).
 
 ## Interfaces
-`Writer.submit(fn) -> Future`; `resolve_time(*, filename, exif, mtime_utc, home_tz) -> ResolvedTime`; `enqueue(content_hash, stage, model_id) -> bool`.
+`Writer.submit(fn) -> Future`; `resolve_time(*, filename, exif, mtime_utc, home_tz) -> ResolvedTime`; `enqueue(conn, content_hash, stage, model_id, now) -> bool`; `scan_folders(folders, writer, now) -> ScanReport`.
 
 ## Security notes
 Photos are served by ID only. Thumbnails carry no EXIF or GPS. Key comes from the keyring, never from a file in the repo. Logs hold `content_hash` and stage only, never paths.

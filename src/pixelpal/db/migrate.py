@@ -9,6 +9,7 @@ from pathlib import Path
 import sqlcipher3
 
 from pixelpal.db.sql import load_sql
+from pixelpal.times import utc_text
 
 _NAME = re.compile(r"^(\d{4})_(.+)\.sql$")
 
@@ -57,7 +58,12 @@ def migrate(conn: sqlcipher3.Connection, schema_dir: Path) -> list[int]:
             conn.executescript(f"begin;\n{migration.sql}\n")
             conn.execute(
                 load_sql("internal/insert_applied_migration.sql"),
-                (migration.version, migration.name, _now_utc(), migration.checksum),
+                (
+                    migration.version,
+                    migration.name,
+                    utc_text(datetime.now(UTC)),
+                    migration.checksum,
+                ),
             )
             conn.commit()
         except sqlcipher3.Error:
@@ -65,7 +71,3 @@ def migrate(conn: sqlcipher3.Connection, schema_dir: Path) -> list[int]:
             raise
         applied.append(migration.version)
     return applied
-
-
-def _now_utc() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
