@@ -9,7 +9,7 @@ import typer
 from conftest import FakeKeyStore, make_jpeg, make_valid_aadhaar
 from typer.testing import CliRunner
 
-from pixelpal.cli import make_app
+from pixelpal.cli import UnsupportedPlatformError, _default_opener, make_app
 from pixelpal.config import Settings
 from pixelpal.db.connection import open_encrypted
 from pixelpal.db.writer import Writer
@@ -49,9 +49,7 @@ class FakeOpener:
         self.opened.append(path)
 
 
-@pytest.fixture(autouse=True)
-def fast_scrypt(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PP_PIN_SCRYPT_N", "16")
+pytestmark = pytest.mark.usefixtures("fast_scrypt")
 
 
 class Cli:
@@ -99,7 +97,7 @@ class Cli:
         with Writer(self.path, self.key_store.key) as writer:
             scan_folders([folder], writer, NOW)
             for stage in (
-                ThumbStage(now=lambda: NOW),
+                ThumbStage(now=lambda: NOW, blur_radius=settings.thumb_blur_radius),
                 EmbedImgStage(embedder=FakeEmbedder()),
                 OcrStage(
                     FakeOcrEngine({d: lines for d, (_, lines) in photos.items()}),
@@ -112,6 +110,7 @@ class Cli:
                     prompt=settings.docs_prototype_prompt,
                     params=DocParams.from_settings(settings),
                     now=lambda: NOW,
+                    blur_radius=settings.thumb_blur_radius,
                 ),
             ):
                 asyncio.run(run_stage(writer, stage, lambda: NOW))  # type: ignore[arg-type]
@@ -267,3 +266,12 @@ def test_db_holds_no_raw_number_after_doc_commands(cli: Cli) -> None:
     finally:
         conn.close()
     assert NUMBER.encode() not in cli.path.read_bytes()
+
+
+def test_default_opener_refuses_when_platform_is_not_windows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr("sys.platform", "linux")
+
+    with pytest.raises(UnsupportedPlatformError, match="Windows"):
+        _default_opener(tmp_path / "x.jpg")

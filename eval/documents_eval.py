@@ -24,26 +24,19 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from eval.generator.cards import (
-    _NUMBER_CAPTION,
-    _TITLES,
-    DOC_TYPES,
-    EASY,
-    HARD,
-    Card,
-    Noise,
-    _shown,
-    generate_cards,
-)
+import sqlcipher3
+
+from eval._common import MemoryKeyStore
+from eval.generator.cards import DOC_TYPES, EASY, HARD, Card, Noise, card_lines, generate_cards
 from eval.metrics.documents import ClassScore, dedup_accuracy, detection_scores, macro_f1
 from pixelpal.config import Settings
 from pixelpal.db.connection import open_encrypted
 from pixelpal.db.init import init_database
-from pixelpal.db.sql import SQL_DIR
+from pixelpal.db.sql import SQL_DIR, load_sql
 from pixelpal.db.writer import Writer
 from pixelpal.ingest.jobs import OCR_MODEL_ID, STAGE_OCR, enqueue
 from pixelpal.ingest.scanner import scan_folders
-from pixelpal.ingest.stages import DocStage, OcrStage
+from pixelpal.ingest.stages import DocStage, EmbedImgStage, OcrStage
 from pixelpal.ingest.workers import run_stage
 from pixelpal.perception.embedder import FakeEmbedder
 from pixelpal.perception.id_docs import DocParams
@@ -66,29 +59,6 @@ class DocumentsResult:
     dedup: float
 
 
-class _MemoryKeyStore:
-    def __init__(self) -> None:
-        self.key: str | None = None
-
-    def get_key(self) -> str | None:
-        return self.key
-
-    def set_key(self, key_hex: str) -> None:
-        self.key = key_hex
-
-
-def card_lines(card: Card) -> list[str]:
-    """The text the generator drew on a card (name and date are left out: they are not read)."""
-    lines = ["NOT A REAL DOCUMENT", _TITLES[card.doc_type]]
-    if card.side == "back":
-        lines.append("Address: 1 Test Lane, Sampletown")
-    caption = _NUMBER_CAPTION[card.doc_type]
-    if caption and card.side == "front":
-        lines.append(caption)
-    lines.append(_shown(card.doc_type, card.number))
-    return lines
-
-
 def index_cards(
     workdir: Path, cards: list[Card], engine: OcrEngine
 ) -> tuple[Path, str, dict[str, Card]]:
@@ -99,7 +69,7 @@ def index_cards(
         path = folder / card.filename
         path.write_bytes(card.data)
         os.utime(path, (LONG_AGO, LONG_AGO))
-    db_path, store = workdir / "eval.db", _MemoryKeyStore()
+    db_path, store = workdir / "eval.db", MemoryKeyStore()
     init_database(db_path, SQL_DIR / "schema", store)
     assert store.key is not None
     now = datetime.now(UTC)
@@ -112,15 +82,17 @@ def index_cards(
         prompt=settings.docs_prototype_prompt,
         params=DocParams.from_settings(settings),
         now=lambda: now,
+        blur_radius=settings.thumb_blur_radius,
     )
     with Writer(db_path, store.key) as writer:
         scan_folders([folder], writer, now)
 
-        def queue(conn: object) -> None:
-            for (content_hash,) in conn.execute("select content_hash from photos").fetchall():  # type: ignore[attr-defined]
-                enqueue(conn, content_hash, STAGE_OCR, OCR_MODEL_ID, now)  # type: ignore[arg-type]
+        def queue(conn: sqlcipher3.Connection) -> None:
+            for (content_hash,) in conn.execute(load_sql("internal/select_photo_hashes.sql")):
+                enqueue(conn, content_hash, STAGE_OCR, OCR_MODEL_ID, now)
 
-        writer.submit(queue).result()  # type: ignore[arg-type]
+        writer.submit(queue).result()
+        asyncio.run(run_stage(writer, EmbedImgStage(embedder=FakeEmbedder()), lambda: now))
         asyncio.run(run_stage(writer, ocr, lambda: now))
         asyncio.run(run_stage(writer, docs, lambda: now))
     by_hash = {hashlib.sha256(card.data).hexdigest(): card for card in cards}
@@ -132,8 +104,8 @@ def score_index(
 ) -> tuple[dict[str, ClassScore], float, float]:
     conn = open_encrypted(db_path, key)
     try:
-        detected = dict(conn.execute("select content_hash, doc_type from doc_detections"))
-        entity = dict(conn.execute("select content_hash, document_id from document_photos"))
+        detected = dict(conn.execute(load_sql("internal/select_doc_detection_types.sql")))
+        entity = dict(conn.execute(load_sql("internal/select_document_photo_links.sql")))
     finally:
         conn.close()
     hashes = list(by_hash)

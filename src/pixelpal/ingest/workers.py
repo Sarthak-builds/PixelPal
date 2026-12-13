@@ -74,7 +74,8 @@ def _claim_batch[R](
     """Each job comes with its input: a file path, or the stored text for a text stage."""
     jobs = claim(conn, stage.name, stage.model_id, limit, now, after)
     wants_text = bool(getattr(stage, "needs_text", False))
-    sql = "internal/select_photo_text.sql" if wants_text else "internal/select_present_file.sql"
+    text_sql = str(getattr(stage, "input_sql", "internal/select_photo_text.sql"))
+    sql = text_sql if wants_text else "internal/select_present_file.sql"
     found: list[tuple[Job, Path | str | None]] = []
     for job in jobs:
         row = conn.execute(load_sql(sql), (job.content_hash,)).fetchone()

@@ -37,7 +37,7 @@ from pixelpal.perception.faces import FaceDetector, FaceEmbedder, FaceParams, Fo
 from pixelpal.perception.id_docs import DocParams, IdDetection, classify_document
 from pixelpal.perception.masking import MaskedText, mask_ids
 from pixelpal.perception.ocr import OcrEngine, read_text
-from pixelpal.perception.thumbs import DEFAULT_BLUR_RADIUS, THUMB_SIZE, make_thumbnail
+from pixelpal.perception.thumbs import THUMB_SIZE, make_thumbnail
 from pixelpal.times import utc_text
 
 log = logging.getLogger("pixelpal.ingest")
@@ -75,7 +75,7 @@ class ThumbStage:
     """
 
     now: Callable[[], datetime]
-    blur_radius: float = DEFAULT_BLUR_RADIUS
+    blur_radius: float
     name: str = STAGE_THUMB
     model_id: str = THUMB_MODEL_ID
 
@@ -110,19 +110,34 @@ class OcrStage:
         # A space, not a newline: a number split over two boxes is still masked.
         return mask_ids(" ".join(lines), hmac_key=self.hmac_key)
 
+    def _drop_stale(self, conn: sqlcipher3.Connection, content_hash: str) -> None:
+        """Remove text, detections and text vector, and the document verdict built from them.
+
+        The `docs` job waits for text, so it cannot drop its own detection: we do it here.
+        """
+        conn.execute(load_sql("internal/delete_id_detections.sql"), (content_hash,))
+        conn.execute(load_sql("internal/delete_photo_text.sql"), (content_hash,))
+        conn.execute(load_sql("internal/delete_vec_txt.sql"), (content_hash,))
+        _drop_document(conn, content_hash, self.now())
+
     def save(
         self, conn: sqlcipher3.Connection, content_hash: str, result: MaskedText | None
     ) -> None:
+        old = conn.execute(load_sql("internal/select_photo_text.sql"), (content_hash,)).fetchone()
         if result is None:
+            if old is not None:  # a re-run found too little text: the old result is stale
+                self._drop_stale(conn, content_hash)
             return
         # The text is new or changed, so its vector is made or rebuilt. Same transaction as the
         # text. Unchanged text keeps its vector: no job, so a re-run of OCR costs no embedding.
-        old = conn.execute(load_sql("internal/select_photo_text.sql"), (content_hash,)).fetchone()
         if old is None or old[0] != result.text:
             requeue(conn, content_hash, STAGE_EMBED_TXT, EMBED_MODEL_ID, self.now())
             requeue(conn, content_hash, STAGE_DOCS, DOCS_MODEL_ID, self.now())  # input changed
         else:
             enqueue(conn, content_hash, STAGE_EMBED_TXT, EMBED_MODEL_ID, self.now())
+            if _stored_detections(conn, content_hash) != _new_detections(result):
+                # Same text, other detections (the masking code changed): the verdict is stale.
+                requeue(conn, content_hash, STAGE_DOCS, DOCS_MODEL_ID, self.now())
         stamp = utc_text(self.now())
         conn.execute(load_sql("internal/delete_id_detections.sql"), (content_hash,))
         for d in result.detections:
@@ -141,6 +156,23 @@ class OcrStage:
                 stamp,
             ),
         )
+
+
+def _stored_detections(conn: sqlcipher3.Connection, content_hash: str) -> set[tuple[str, str, str]]:
+    rows = conn.execute(load_sql("internal/select_id_detections.sql"), (content_hash,))
+    return {(str(r[0]), str(r[1]), str(r[2])) for r in rows.fetchall()}
+
+
+def _new_detections(result: MaskedText) -> set[tuple[str, str, str]]:
+    return {(d.kind, d.masked, d.hmac_hex) for d in result.detections}
+
+
+def _drop_document(conn: sqlcipher3.Connection, content_hash: str, now: datetime) -> None:
+    """The photo is not a document (any more): no link, no detection, a sharp thumbnail again."""
+    unlink_photo(conn, content_hash)
+    conn.execute(load_sql("internal/delete_doc_detection.sql"), (content_hash,))
+    if restore_sharp_thumbnail(conn, content_hash):
+        requeue(conn, content_hash, STAGE_THUMB, THUMB_MODEL_ID, now)
 
 
 def _taken_year(conn: sqlcipher3.Connection, content_hash: str) -> int:
@@ -270,24 +302,25 @@ class _DocInput:
 class DocStage:
     """Is this photo an ID document? Which one? (spec 04; `classify_document`).
 
-    It reads the stored masked text (`needs_text`: with no text the job waits, unchanged), the
-    stored `id_detections`, and the stored image vector. `compute` only embeds the prototype
-    prompt (CPU, once per stage object). `save` classifies and writes `doc_detections` and, when
-    the document has a number, links the photo to its `documents` entity. A document photo gets
-    its stored thumbnail swapped for the blurred one; a photo that stops being one gets its
-    thumb job requeued so the sharp thumbnail returns. A photo with no document
-    signal gets no row: a re-run that finds no signal removes the old row and link. Same input,
-    same output (idempotent).
+    It reads the stored masked text (`needs_text`: with no text or no image vector the job
+    waits, unchanged), the stored `id_detections`, and the stored image vector. `compute` only
+    embeds the prototype prompt (CPU, once per stage object). `save` classifies and writes
+    `doc_detections` and, when the document has a number, links the photo to its `documents`
+    entity. A document photo gets its stored thumbnail swapped for the blurred one; a photo that
+    stops being one gets its thumb job requeued so the sharp thumbnail returns. A photo with no
+    document signal gets no row: a re-run that finds no signal removes the old row and link. Same
+    input, same output (idempotent).
     """
 
     embedder: Embedder
     prompt: str
     params: DocParams
     now: Callable[[], datetime]
-    blur_radius: float = DEFAULT_BLUR_RADIUS
+    blur_radius: float
     name: str = STAGE_DOCS
     model_id: str = DOCS_MODEL_ID
     needs_text: bool = True
+    input_sql: str = "internal/select_doc_input_text.sql"  # waits for text and image vector
     _prototype: list[bytes] = field(default_factory=list, compare=False, repr=False)
 
     def compute(self, source: SourceFile) -> _DocInput:
@@ -300,11 +333,10 @@ class DocStage:
         detections = [IdDetection(r[0], r[1], r[2]) for r in rows.fetchall()]
         similarity = _image_similarity(conn, content_hash, result.prototype)
         found = classify_document(result.text, detections, similarity, params=self.params)
-        unlink_photo(conn, content_hash)
         if found.doc_type == "none":
-            conn.execute(load_sql("internal/delete_doc_detection.sql"), (content_hash,))
-            restore_sharp_thumbnail(conn, content_hash, self.now())  # no longer sensitive
+            _drop_document(conn, content_hash, self.now())
             return
+        unlink_photo(conn, content_hash)
         stamp = utc_text(self.now())
         conn.execute(
             load_sql("internal/upsert_doc_detection.sql"),

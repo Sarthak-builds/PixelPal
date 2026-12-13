@@ -2,9 +2,10 @@ import re
 from pathlib import Path
 
 import pytest
-from eval.documents_eval import card_lines, index_cards, run_documents, score_index
-from eval.generator.cards import DOC_TYPES, EASY, Card, generate_cards
-from test_ocr_stage import has_valid_window, to_text
+from conftest import valid_number_places
+from eval._common import MemoryKeyStore
+from eval.documents_eval import index_cards, run_documents, score_index
+from eval.generator.cards import DOC_TYPES, EASY, Card, card_lines, generate_cards
 
 from pixelpal.db.connection import open_encrypted
 from pixelpal.db.writer import Writer
@@ -32,28 +33,6 @@ def raw_number_places(db_path: Path, key: str, cards: list[Card]) -> list[str]:
         if file.exists():
             text = file.read_bytes().decode("latin-1")
             found += [file.name for n in numbers if n in text]
-    return found
-
-
-def valid_number_places(db_path: Path, key: str) -> list[str]:
-    """Where a valid 12-digit window (Verhoeff) sits in any table, shadow table or the -wal file.
-
-    Integers are skipped in FTS5 shadow tables: their segment ids are 12 to 13 digits long and
-    pass the check by chance (found by this test: 3 of 6 hits were such ids). They are not text.
-    """
-    found: list[str] = []
-    conn = open_encrypted(db_path, key)
-    try:
-        tables = [r[0] for r in conn.execute("select name from sqlite_master where type = 'table'")]
-        for table in tables:
-            for row in conn.execute(f'select * from "{table}"').fetchall():  # noqa: S608
-                values = [v for v in row if not (table.startswith("fts_") and isinstance(v, int))]
-                found += [table for v in values if has_valid_window(to_text(v))]
-    finally:
-        conn.close()
-    for file in (db_path, db_path.with_name(db_path.name + "-wal")):
-        if file.exists() and has_valid_window(file.read_bytes().decode("latin-1")):
-            found.append(file.name)
     return found
 
 
@@ -111,3 +90,11 @@ def test_real_engine_reads_easy_cards(tmp_path: Path) -> None:
     # Measured 2026-12-13 (seed 1, 8 entities, easy, rapidocr): macro F1 = 1.000, dedup = 1.000.
     assert result.macro >= 0.9
     assert result.dedup >= 0.9
+
+
+def test_card_lines_and_key_store_are_shared_public_names() -> None:
+    card = generate_cards(1, 1)[0]
+    store = MemoryKeyStore()
+    store.set_key("ab")
+    assert card_lines(card)[0] == "NOT A REAL DOCUMENT"
+    assert store.get_key() == "ab"

@@ -10,7 +10,6 @@ from PIL import Image, ImageFilter, ImageOps
 from pillow_heif import register_heif_opener
 
 THUMB_SIZE = 256
-DEFAULT_BLUR_RADIUS = 12.0  # same start value as `Settings.thumb_blur_radius`
 
 register_heif_opener()
 

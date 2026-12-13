@@ -84,6 +84,7 @@ def make_doc_stage(params: DocParams | None = None) -> DocStage:
         prompt=settings.docs_prototype_prompt,
         params=params or DocParams.from_settings(settings),
         now=lambda: NOW,
+        blur_radius=settings.thumb_blur_radius,
     )
 
 
@@ -242,3 +243,76 @@ def test_docs_job_requeued_when_ocr_text_changes(
     run(writer, OcrStage(FakeOcrEngine({FRONT: changed}), HMAC_KEY, 3, lambda: NOW))
 
     assert rows(db, "select status from jobs where stage = 'docs'") == [("pending",)]
+
+
+def test_job_waits_when_image_vector_is_missing(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    folder = tmp_path / "photos"
+    folder.mkdir()
+    path = folder / "0.jpg"
+    path.write_bytes(FRONT)
+    os.utime(path, (NOW.timestamp() - 3600, NOW.timestamp() - 3600))
+    scan_folders([folder], writer, NOW)
+    engine = FakeOcrEngine({FRONT: FRONT_LINES})
+    run(writer, OcrStage(engine=engine, hmac_key=HMAC_KEY, min_boxes=3, now=lambda: NOW))
+
+    waiting = run(writer, make_doc_stage())  # text exists, the image vector does not
+
+    assert (waiting.done, waiting.no_file) == (0, 1)
+    assert rows(db, "select status from jobs where stage = 'docs'") == [("pending",)]
+    assert rows(db, "select count(*) from doc_detections") == [(0,)]
+    run(writer, EmbedImgStage(embedder=FakeEmbedder()))
+    assert run(writer, make_doc_stage()).done == 1
+
+
+def test_stale_text_and_detection_removed_when_rerun_finds_too_few_boxes(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    index(tmp_path, writer, {FRONT: FRONT_LINES})
+    assert rows(db, "select count(*) from doc_detections") == [(1,)]
+    writer.submit(
+        lambda c: c.execute("update jobs set status = 'pending' where stage = 'ocr'")
+    ).result()
+
+    run(writer, OcrStage(FakeOcrEngine({FRONT: ["sign"]}), HMAC_KEY, 3, lambda: NOW))
+
+    for table in ("photo_text", "id_detections", "vec_txt_eg2_768", "doc_detections"):
+        assert rows(db, f"select count(*) from {table}") == [(0,)], table
+    assert rows(db, "select count(*) from document_photos") == [(0,)]
+    assert rows(db, "select count(*) from documents") == [(0,)]
+
+
+def test_photo_without_text_stays_untouched_when_rerun_finds_too_few_boxes(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    index(tmp_path, writer, {BEACH: ["sign"]})
+    before = rows(db, "select content_hash, stage, status, attempts from jobs order by 1, 2")
+    writer.submit(
+        lambda c: c.execute("update jobs set status = 'pending' where stage = 'ocr'")
+    ).result()
+
+    run(writer, OcrStage(FakeOcrEngine({BEACH: ["sign"]}), HMAC_KEY, 3, lambda: NOW))
+
+    after = rows(db, "select content_hash, stage, status, attempts from jobs order by 1, 2")
+    assert [r for r in after if r[1] != "ocr"] == [r for r in before if r[1] != "ocr"]
+    assert rows(db, "select count(*) from photo_text") == [(0,)]
+
+
+def test_docs_job_requeued_when_text_is_same_but_detections_differ(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    index(tmp_path, writer, {FRONT: FRONT_LINES})
+    # What a change in the masking code looks like: the same text, other stored detections.
+    writer.submit(
+        lambda c: c.execute("update id_detections set masked_number = 'old mask'")
+    ).result()
+    writer.submit(
+        lambda c: c.execute("update jobs set status = 'pending' where stage = 'ocr'")
+    ).result()
+    assert rows(db, "select status from jobs where stage = 'docs'") == [("done",)]
+
+    run(writer, OcrStage(FakeOcrEngine({FRONT: FRONT_LINES}), HMAC_KEY, 3, lambda: NOW))
+
+    assert rows(db, "select status from jobs where stage = 'docs'") == [("pending",)]
+    assert rows(db, "select masked_number from id_detections") == [(f"XXXX XXXX {NUMBER[-4:]}",)]
