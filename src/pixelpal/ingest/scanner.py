@@ -16,11 +16,13 @@ from pixelpal.ingest.jobs import (
     EXIF_MODEL_ID,
     FACES_MODEL_ID,
     OCR_MODEL_ID,
+    PLACES_MODEL_ID,
     STAGE_DOCS,
     STAGE_EMBED_IMG,
     STAGE_EXIF,
     STAGE_FACES,
     STAGE_OCR,
+    STAGE_PLACES,
     STAGE_THUMB,
     THUMB_MODEL_ID,
     enqueue,
@@ -38,6 +40,7 @@ PHOTO_STAGES = (
     (STAGE_FACES, FACES_MODEL_ID),
     (STAGE_OCR, OCR_MODEL_ID),
     (STAGE_DOCS, DOCS_MODEL_ID),
+    (STAGE_PLACES, PLACES_MODEL_ID),
 )
 MIN_AGE = timedelta(seconds=8)  # start value (ADR 0010)
 

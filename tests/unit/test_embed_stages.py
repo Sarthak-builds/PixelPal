@@ -174,3 +174,40 @@ def test_text_vector_rebuilt_when_text_changes(
     assert isinstance(vector, bytes)
     expected = EMBEDDER.embed_documents(["train ticket delhi"])[0]
     assert np.allclose(np.frombuffer(vector, dtype=np.float32), expected)
+
+
+def test_geo_and_camera_stored_when_exif_stage_runs(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    jpeg = make_jpeg(
+        taken="2026:11:14 18:30:05",
+        gps_lat=((12.0, 30.0, 36.0), "N"),
+        gps_lon=((77.0, 15.0, 0.0), "E"),
+        make="FakeCam",
+        model="FC-1",
+    )
+    add_photo(tmp_path, writer, jpeg)
+
+    run(writer, ExifStage(home_tz="Asia/Kolkata"))
+
+    assert rows(db, "select gps_lat, gps_lon, camera_make, camera_model from photos") == [
+        (12.51, 77.25, "FakeCam", "FC-1")
+    ]
+
+
+def test_exif_stage_requeues_when_version_changes(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    add_photo(tmp_path, writer, make_jpeg(taken="2026:11:14 18:30:05"))
+    conn = open_encrypted(*db)
+    try:  # a library scanned before the bump holds a finished `exif-v1` job
+        conn.execute("update jobs set model_id = 'exif-v1', status = 'done' where stage = 'exif'")
+        conn.commit()
+    finally:
+        conn.close()
+
+    scan_folders([tmp_path / "photos"], writer, NOW)
+
+    assert rows(db, "select status from jobs where stage = 'exif' and model_id = 'exif-v2'") == [
+        ("pending",)
+    ]
