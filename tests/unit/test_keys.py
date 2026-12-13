@@ -2,6 +2,7 @@ import contextlib
 
 import keyring
 import pytest
+from conftest import FakeKeyStore
 from keyring.errors import PasswordDeleteError
 
 from pixelpal.security.keys import (
@@ -9,6 +10,7 @@ from pixelpal.security.keys import (
     InvalidRecoveryCodeError,
     KeyringStore,
     generate_key,
+    get_or_create_hmac_key,
     key_from_recovery_code,
     recovery_code,
 )
@@ -60,3 +62,14 @@ def test_key_from_recovery_code_raises_when_spare_bits_of_last_letter_are_not_ze
 
     with pytest.raises(InvalidRecoveryCodeError):
         key_from_recovery_code(typo)
+
+
+def test_hmac_key_created_once_and_reused_when_store_is_empty() -> None:
+    store = FakeKeyStore()
+
+    first = get_or_create_hmac_key(store)
+    second = get_or_create_hmac_key(store)
+
+    assert len(first) == 32
+    assert first == second
+    assert store.key == first.hex()

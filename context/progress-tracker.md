@@ -45,6 +45,7 @@ status: phase 01 closed. Phase 02 starts with wave A.
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
+- 2026-12-13: ticket 2.3 (sub-agent): `perception/ocr.py` (gate, fake and RapidOCR engines), `OcrStage`, HMAC key helper, masking fix for a valid window inside a run of 13+ digits, DB-wide sweep test. Extra `ocr` added. Not wired: scanner does not enqueue `ocr` jobs and `pp index` does not run it yet (merge task).
 - 2026-12-13: phase 01 closed (PR #12 merged). Grill on phase 02: masked storage now, one-pass OCR gate, equal-weight RRF, waves A and B, sub-agents only for `AI` tickets, migrations 0004 to 0006 reserved. Spec updated.
 - 2026-12-13: phase 00 closed on the code side. PR #3 (specs sync) and PR #4 (spikes S1–S6) merged. S3 tool built (real run waits for the owner). Mistake: S1 overwrote `.gitattributes`; restored, and rule 13 added to CLAUDE.md.
 - 2026-12-13: phase 00, tasks 0.4, 0.5, 0.6 in mode AI. OCR: RapidOCR and PaddleOCR mobile read all fields on 20 fake cards; RapidOCR faster; Hindi needs a Devanagari model. dateparser alone passes 12 of 24 phrases (gives days, not ranges). Launcher: hotkey Ctrl+Alt+Space is taken here; tkinter 145 ms start, pywebview 3.2 s start.

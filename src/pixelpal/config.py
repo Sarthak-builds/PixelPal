@@ -37,3 +37,10 @@ class Settings(BaseSettings):
     search_limit: int = 20  # items the fused list returns
     # At or below this many candidates, score vectors exactly with numpy instead of the vec0 index.
     search_exact_threshold: int = 2000
+
+    # OCR (ADR 0007, 0009). The gate runs one text-box detector pass; recognition runs only when it
+    # finds at least `ocr_min_boxes` boxes. The Devanagari recogniser is a model file chosen by the
+    # owner (PP_OCR_DEVANAGARI_REC_MODEL); empty means the default English recogniser only.
+    ocr_min_boxes: int = 3  # start value
+    ocr_languages: str = "en,hi"
+    ocr_devanagari_rec_model: str = ""
