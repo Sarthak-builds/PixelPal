@@ -82,7 +82,9 @@ def _body(intent: str, rows: list[Row]) -> str:
 
 
 def _chips(slots: Slots) -> list[Chip]:
-    chips = [Chip(s.kind, s.text, s.id) for s in (*slots.people, *slots.places, *slots.document_types)]
+    chips = [
+        Chip(s.kind, s.text, s.id) for s in (*slots.people, *slots.places, *slots.document_types)
+    ]
     if slots.time is not None:
         label = f"{slots.time.start:%Y-%m-%d} to {slots.time.end:%Y-%m-%d}"
         chips.append(Chip("time", label, "time"))

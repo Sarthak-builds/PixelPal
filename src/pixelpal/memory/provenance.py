@@ -4,6 +4,7 @@
 that is not a photo is a gap: it is marked, never raised.
 """
 
+import json
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -66,9 +67,23 @@ def _walk(
     )
 
 
+def _answer_tree(conn: sqlcipher3.Connection, id_: str, info: InfoLookup) -> ProvenanceNode:
+    """An answer holds episode, fact and photo ids. Facts keep their own lineage below them."""
+    row = conn.execute(load_sql("internal/select_answer.sql"), (id_,)).fetchone()
+    if row is None:
+        return ProvenanceNode("answer", id_, None, None, gap=True)
+    episodes, facts, photos = (json.loads(v) for v in row)
+    leaf = [ProvenanceNode("episode", str(e), None, None) for e in episodes]
+    walked = [_walk(conn, "fact", str(f), info, frozenset({("answer", id_)})) for f in facts]
+    shown = [ProvenanceNode(PHOTO_KIND, str(p), None, None) for p in photos]
+    return ProvenanceNode("answer", id_, None, None, children=(*leaf, *walked, *shown))
+
+
 def explain(
     conn: sqlcipher3.Connection, kind: str, id_: str, *, info: InfoLookup = no_info
 ) -> ProvenanceTree:
+    if kind == "answer":
+        return ProvenanceTree(_answer_tree(conn, id_, info))
     return ProvenanceTree(_walk(conn, kind, id_, info, frozenset()))
 
 

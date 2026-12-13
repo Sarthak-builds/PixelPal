@@ -10,7 +10,10 @@ def plan(rows: list[dict[str, Any]], photos: tuple[str, ...] = ("h1",)) -> PlanR
 
 
 def test_who_with_lists_names_when_rows_exist() -> None:
-    rows = [{"person_id": 1, "name": "Ravi", "episodes": 3}, {"person_id": 2, "name": None, "episodes": 1}]
+    rows = [
+        {"person_id": 1, "name": "Ravi", "episodes": 3},
+        {"person_id": 2, "name": None, "episodes": 1},
+    ]
 
     answer = render("who_with", plan(rows), Slots())
 
@@ -20,7 +23,14 @@ def test_who_with_lists_names_when_rows_exist() -> None:
 
 
 def test_last_seen_person_shows_dates_and_place() -> None:
-    rows = [{"episode_id": 4, "start_utc": "2026-05-01T10:00:00Z", "end_utc": "2026-05-01T12:00:00Z", "place_name": "Goa"}]
+    rows = [
+        {
+            "episode_id": 4,
+            "start_utc": "2026-05-01T10:00:00Z",
+            "end_utc": "2026-05-01T12:00:00Z",
+            "place_name": "Goa",
+        }
+    ]
 
     assert "Goa" in render("last_seen_person", plan(rows), Slots()).text
 
@@ -42,7 +52,15 @@ def test_where_was_i_shows_place_and_unknown_place() -> None:
 
 
 def test_timeline_lists_episodes() -> None:
-    rows = [{"episode_id": 9, "start_utc": "2026-05-01T10:00:00Z", "end_utc": "2026-05-01T12:00:00Z", "photo_count": 12, "place_name": None}]
+    rows = [
+        {
+            "episode_id": 9,
+            "start_utc": "2026-05-01T10:00:00Z",
+            "end_utc": "2026-05-01T12:00:00Z",
+            "photo_count": 12,
+            "place_name": None,
+        }
+    ]
 
     text = render("timeline", plan(rows), Slots()).text
 
@@ -51,7 +69,9 @@ def test_timeline_lists_episodes() -> None:
 
 
 def test_find_document_shows_type_and_masked_number() -> None:
-    rows = [{"document_id": 3, "doc_type": "passport", "masked_number": "XXXX1234", "photo_count": 2}]
+    rows = [
+        {"document_id": 3, "doc_type": "passport", "masked_number": "XXXX1234", "photo_count": 2}
+    ]
 
     text = render("find_document", plan(rows), Slots()).text
 
@@ -109,7 +129,16 @@ def test_time_chip_shows_dates() -> None:
 
 
 def test_find_document_text_has_no_path_or_coordinate() -> None:
-    rows = [{"document_id": 3, "doc_type": "passport", "masked_number": "XXXX1234", "photo_count": 2, "path": "C:/x.jpg", "lat": 1.5}]
+    rows = [
+        {
+            "document_id": 3,
+            "doc_type": "passport",
+            "masked_number": "XXXX1234",
+            "photo_count": 2,
+            "path": "C:/x.jpg",
+            "lat": 1.5,
+        }
+    ]
 
     text = render("find_document", plan(rows), Slots()).text
 
