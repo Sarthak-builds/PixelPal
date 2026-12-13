@@ -1,0 +1,16 @@
+{
+  "query": "Ravi at Blue Tokai Cafe",
+  "text": "ravi at blue tokai cafe",
+  "time": null,
+  "people": [
+    2
+  ],
+  "places": [
+    1
+  ],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "at",
+  "intent": "find_photos",
+  "intent_source": "fallback"
+}

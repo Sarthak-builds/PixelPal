@@ -1,0 +1,14 @@
+{
+  "query": "tell me about Cubbon Park",
+  "text": "tell me about cubbon park",
+  "time": null,
+  "people": [],
+  "places": [
+    2
+  ],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "tell me about",
+  "intent": "about_entity",
+  "intent_source": "rule"
+}

@@ -1,0 +1,14 @@
+{
+  "query": "photos of Ravi",
+  "text": "photos of ravi",
+  "time": null,
+  "people": [
+    2
+  ],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "photos of",
+  "intent": "find_photos",
+  "intent_source": "centroid"
+}

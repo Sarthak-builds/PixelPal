@@ -1,0 +1,15 @@
+{
+  "query": "what happened last night",
+  "text": "what happened last night",
+  "time": [
+    "2026-12-12T20:00:00+05:30",
+    "2026-12-13T05:00:00+05:30"
+  ],
+  "people": [],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "what happened last night",
+  "intent": "timeline",
+  "intent_source": "rule"
+}

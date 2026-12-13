@@ -1,0 +1,15 @@
+{
+  "query": "timeline of last week",
+  "text": "timeline of last week",
+  "time": [
+    "2026-11-30T00:00:00+05:30",
+    "2026-12-07T00:00:00+05:30"
+  ],
+  "people": [],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "timeline of last week",
+  "intent": "timeline",
+  "intent_source": "rule"
+}

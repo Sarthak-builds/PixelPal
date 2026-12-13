@@ -6,7 +6,7 @@ function `state -> partial dict`. After the stages, the answer is stored (its id
 job: it writes `answers`, `sessions`, and `query_log`.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -17,7 +17,7 @@ from pixelpal.db.sql import load_sql
 from pixelpal.perception.embedder import Embedder
 from pixelpal.query.answers import store_answer
 from pixelpal.query.fact_text import search_facts
-from pixelpal.query.intent import IntentConfig, classify
+from pixelpal.query.intent import IntentConfig, IntentModels, classify
 from pixelpal.query.intents_photos import build_runner
 from pixelpal.query.log import log_query, run_timed
 from pixelpal.query.normalize import normalize
@@ -45,6 +45,10 @@ class PipelineDeps:
     settings: Settings
     hmac_key: bytes
     home_tz: ZoneInfo
+    intents: IntentModels = field(init=False)  # built on the first non-rule query
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "intents", IntentModels(self.embedder))
 
 
 @dataclass(frozen=True)
@@ -84,7 +88,7 @@ def _intent_stage(conn: sqlcipher3.Connection, deps: PipelineDeps, new: bool) ->
     config = IntentConfig.from_settings(deps.settings)
 
     def stage(state: QueryState) -> dict[str, object]:
-        found = classify(state["text"], deps.embedder, config)
+        found = classify(state["text"], deps.embedder, config, deps.intents)
         inherited = inherited_intent(
             conn, state["now"], has_intent=found.source != "fallback", slots=state["slots"], new=new
         )
@@ -166,6 +170,32 @@ def _render_stage(conn: sqlcipher3.Connection) -> Stage:
     return stage
 
 
+def _parse_stages(
+    conn: sqlcipher3.Connection, deps: PipelineDeps, new: bool, year: int | None
+) -> list[tuple[str, Stage]]:
+    """The read-only stages: normalize, time, slots, intent."""
+    return [
+        ("normalize", lambda s: {"text": normalize(s["raw"])}),
+        ("time", _time_stage(deps, year)),
+        ("slots", _slots_stage(conn)),
+        ("intent", _intent_stage(conn, deps, new)),
+    ]
+
+
+def parse_query(
+    conn: sqlcipher3.Connection,
+    deps: PipelineDeps,
+    raw: str,
+    *,
+    now: datetime,
+    new: bool = True,
+    year: int | None = None,
+) -> QueryState:
+    """Parse a query without running its SQL or writing anything (used by the golden plans)."""
+    start: QueryState = {"raw": raw, "now": now, "home_tz": deps.home_tz}
+    return run_timed(start, _parse_stages(conn, deps, new, year))[0]
+
+
 def ask(
     conn: sqlcipher3.Connection,
     deps: PipelineDeps,
@@ -176,11 +206,8 @@ def ask(
     year: int | None = None,
 ) -> AskOutcome:
     """Answer one query. `new` ignores the last session; `year` is a hard time filter."""
-    stages: list[tuple[str, Stage]] = [
-        ("normalize", lambda s: {"text": normalize(s["raw"])}),
-        ("time", _time_stage(deps, year)),
-        ("slots", _slots_stage(conn)),
-        ("intent", _intent_stage(conn, deps, new)),
+    stages = [
+        *_parse_stages(conn, deps, new, year),
         ("plan", _plan_stage(conn, deps)),
         ("render", _render_stage(conn)),
     ]

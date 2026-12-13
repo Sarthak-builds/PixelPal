@@ -1,0 +1,14 @@
+{
+  "query": "pictures at Cubbon Park",
+  "text": "pictures at cubbon park",
+  "time": null,
+  "people": [],
+  "places": [
+    2
+  ],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "pictures",
+  "intent": "find_photos",
+  "intent_source": "fallback"
+}

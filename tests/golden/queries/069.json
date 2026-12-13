@@ -1,0 +1,14 @@
+{
+  "query": "show my passport",
+  "text": "show my passport",
+  "time": null,
+  "people": [],
+  "places": [],
+  "document_types": [
+    "passport"
+  ],
+  "ambiguous": [],
+  "leftover": "show my",
+  "intent": "find_document",
+  "intent_source": "rule"
+}

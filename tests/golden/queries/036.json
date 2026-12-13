@@ -1,0 +1,16 @@
+{
+  "query": "when did I last see Ravi at Cubbon Park",
+  "text": "when did i last see ravi at cubbon park",
+  "time": null,
+  "people": [
+    2
+  ],
+  "places": [
+    2
+  ],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "when did i last see",
+  "intent": "last_seen_person",
+  "intent_source": "rule"
+}

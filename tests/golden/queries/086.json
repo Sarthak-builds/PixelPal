@@ -1,0 +1,15 @@
+{
+  "query": "photos from 15 Aug",
+  "text": "photos from 15 aug",
+  "time": [
+    "2026-08-15T00:00:00+05:30",
+    "2026-08-16T00:00:00+05:30"
+  ],
+  "people": [],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "photos from 15 aug",
+  "intent": "find_photos",
+  "intent_source": "fallback"
+}

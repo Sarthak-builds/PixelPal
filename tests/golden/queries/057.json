@@ -1,0 +1,15 @@
+{
+  "query": "what did I do on diwali 2025",
+  "text": "what did i do on diwali 2025",
+  "time": [
+    "2025-10-18T00:00:00+05:30",
+    "2025-10-23T00:00:00+05:30"
+  ],
+  "people": [],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "what did i do on diwali 2025",
+  "intent": "timeline",
+  "intent_source": "rule"
+}

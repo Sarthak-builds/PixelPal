@@ -1,0 +1,14 @@
+{
+  "query": "photos of mom",
+  "text": "photos of mom",
+  "time": null,
+  "people": [
+    4
+  ],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "photos of",
+  "intent": "find_photos",
+  "intent_source": "centroid"
+}

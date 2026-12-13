@@ -1,0 +1,14 @@
+{
+  "query": "show my dl",
+  "text": "show my dl",
+  "time": null,
+  "people": [],
+  "places": [],
+  "document_types": [
+    "driving_licence"
+  ],
+  "ambiguous": [],
+  "leftover": "show my",
+  "intent": "find_document",
+  "intent_source": "rule"
+}

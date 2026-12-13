@@ -1,0 +1,14 @@
+{
+  "query": "find my pan",
+  "text": "find my pan",
+  "time": null,
+  "people": [],
+  "places": [],
+  "document_types": [
+    "pan"
+  ],
+  "ambiguous": [],
+  "leftover": "find my",
+  "intent": "find_document",
+  "intent_source": "rule"
+}

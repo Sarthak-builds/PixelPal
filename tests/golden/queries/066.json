@@ -1,0 +1,14 @@
+{
+  "query": "find my adhaar",
+  "text": "find my adhaar",
+  "time": null,
+  "people": [],
+  "places": [],
+  "document_types": [
+    "aadhaar"
+  ],
+  "ambiguous": [],
+  "leftover": "find my",
+  "intent": "find_document",
+  "intent_source": "rule"
+}

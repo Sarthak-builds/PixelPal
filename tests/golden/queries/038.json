@@ -1,0 +1,16 @@
+{
+  "query": "when did I last see Meera at Phoenix Mall",
+  "text": "when did i last see meera at phoenix mall",
+  "time": null,
+  "people": [
+    4
+  ],
+  "places": [
+    3
+  ],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "when did i last see",
+  "intent": "last_seen_person",
+  "intent_source": "rule"
+}

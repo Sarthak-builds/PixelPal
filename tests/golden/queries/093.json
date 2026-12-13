@@ -1,0 +1,14 @@
+{
+  "query": "what do you know about Ravi",
+  "text": "what do you know about ravi",
+  "time": null,
+  "people": [
+    2
+  ],
+  "places": [],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "what do you know about",
+  "intent": "about_entity",
+  "intent_source": "rule"
+}

@@ -20,15 +20,21 @@ from pixelpal.perception.embedder import Embedder, Vectors
 CLASSIFICATION_PREFIX = "task: classification | query: "
 DATA_DIR = Path(__file__).parent / "data"
 
+_DOCUMENT = (
+    r"(aadhaar|aadhar|adhaar|pan card|pan|passport|driving licen[cs]e|licen[cs]e|dl|documents?)"
+)
+_FIND = r"(find|show|dikhao|dhoondo|where is|where's|where are)"
 _RULES: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"\bwho (was|were)\b.*\bwith\b|\bwith whom\b"), "who_with"),
+    (
+        re.compile(
+            r"\bwho (was|were)\b.*\bwith\b|\bwith whom\b|\bwho (was|were) (there|around|present)\b"
+        ),
+        "who_with",
+    ),
     (re.compile(r"\bwhen did i last (see|meet|visit)\b|\blast seen\b"), "last_seen_person"),
     (re.compile(r"\bwhere (was|were) i\b|\bwhere did i go\b"), "where_was_i"),
     (
-        re.compile(
-            r"\b(find|show|dikhao|dhoondo)\b.*\b(aadhaar|pan card|passport|licence|license)\b"
-            r"|\b(aadhaar|pan card|passport|licence|license)\b.*\b(find|show|dikhao|dhoondo)\b"
-        ),
+        re.compile(rf"\b{_FIND}\b.*\b{_DOCUMENT}\b|\b{_DOCUMENT}\b.*\b{_FIND}\b"),
         "find_document",
     ),
     (re.compile(r"\bhow many\b|\bcount\b|\bkitne\b|\bkitni\b"), "count_events"),
@@ -92,6 +98,22 @@ def _centroids(
     return names, np.stack(rows)
 
 
+class IntentModels:
+    """The intent centroids, built once when first needed (a rule match never builds them).
+
+    One holder per process: `pp ask` pays the cost once; `pp serve` pays it at the first query.
+    """
+
+    def __init__(self, embedder: Embedder) -> None:
+        self._embedder = embedder
+        self._built: tuple[tuple[str, ...], Vectors] | None = None
+
+    def get(self) -> tuple[tuple[str, ...], Vectors]:
+        if self._built is None:
+            self._built = _centroids(self._embedder, load_prototypes())
+        return self._built
+
+
 def _best_match(
     text: str, embedder: Embedder, names: tuple[str, ...], centroids: Vectors
 ) -> tuple[str, float, float]:
@@ -106,12 +128,14 @@ def _best_match(
     return names[int(ranked[0])], best, best - second
 
 
-def classify(text: str, embedder: Embedder, config: IntentConfig) -> IntentResult:
+def classify(
+    text: str, embedder: Embedder, config: IntentConfig, models: IntentModels | None = None
+) -> IntentResult:
     rule_intent = _match_rule(text)
     if rule_intent is not None:
         # A rule is exact, so it gets the top score; nothing is measured for it.
         return IntentResult(intent=rule_intent, score=1.0, margin=1.0, source="rule")
-    names, centroids = _centroids(embedder, load_prototypes())
+    names, centroids = (models or IntentModels(embedder)).get()
     intent, score, margin = _best_match(text, embedder, names, centroids)
     if score < config.min_score or margin < config.min_margin:
         return IntentResult(intent="find_photos", score=score, margin=margin, source="fallback")

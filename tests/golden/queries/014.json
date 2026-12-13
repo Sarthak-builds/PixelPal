@@ -1,0 +1,14 @@
+{
+  "query": "how many times was I at Blue Tokai Cafe",
+  "text": "how many times was i at blue tokai cafe",
+  "time": null,
+  "people": [],
+  "places": [
+    1
+  ],
+  "document_types": [],
+  "ambiguous": [],
+  "leftover": "how many times was i at",
+  "intent": "count_events",
+  "intent_source": "rule"
+}

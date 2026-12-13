@@ -8,7 +8,13 @@ from numpy.typing import NDArray
 
 from pixelpal.config import Settings
 from pixelpal.query import intent as intent_module
-from pixelpal.query.intent import IntentConfig, classify, load_prototypes
+from pixelpal.query.intent import (
+    CLASSIFICATION_PREFIX,
+    IntentConfig,
+    IntentModels,
+    classify,
+    load_prototypes,
+)
 from pixelpal.query.types import INTENTS
 
 
@@ -24,7 +30,7 @@ class BagOfWordsEmbedder:
     def embed_text(self, texts: list[str]) -> NDArray[np.float32]:
         out = np.zeros((len(texts), self.dim), dtype=np.float32)
         for row, text in enumerate(texts):
-            for word in text.lower().split():
+            for word in text.removeprefix(CLASSIFICATION_PREFIX).lower().split():
                 slot = int(hashlib.sha256(word.encode()).hexdigest(), 16) % self.dim
                 out[row, slot] += 1.0
         norms = np.linalg.norm(out, axis=1, keepdims=True)
@@ -109,3 +115,61 @@ def test_calibration_set_scores_recorded() -> None:
     accuracy = correct / len(held_out)
 
     assert accuracy >= 0.8, f"held-out intent accuracy {accuracy:.2f} is below 0.80"
+
+
+@pytest.mark.parametrize(
+    ("text", "intent"),
+    [
+        ("who was there this morning", "who_with"),
+        ("where is my passport", "find_document"),
+        ("find documents", "find_document"),
+        ("show my dl", "find_document"),
+        ("find my adhaar", "find_document"),
+        ("show my aadhar card photo", "find_document"),
+    ],
+)
+def test_rules_cover_common_phrasings_when_text_names_who_or_a_document(
+    text: str, intent: str
+) -> None:
+    result = classify(text, BagOfWordsEmbedder(), IntentConfig(min_score=0.55, min_margin=0.05))
+
+    assert (result.intent, result.source) == (intent, "rule")
+
+
+def test_gibberish_falls_back_when_no_word_matches_a_prototype() -> None:
+    result = classify(
+        "blorp zing wibble", BagOfWordsEmbedder(), IntentConfig(min_score=0.55, min_margin=0.05)
+    )
+
+    assert result.source == "fallback"
+
+
+class CountingEmbedder(BagOfWordsEmbedder):
+    """Counts embed_text calls: one call for the prototypes, one for each query."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def embed_text(self, texts: list[str]) -> NDArray[np.float32]:
+        self.calls += 1
+        return super().embed_text(texts)
+
+
+def test_prototypes_are_embedded_once_when_models_are_shared() -> None:
+    embedder = CountingEmbedder()
+    config = IntentConfig(min_score=0.55, min_margin=0.05)
+    models = IntentModels(embedder)
+
+    for text in ("sunset photos", "beach photos", "birthday cake"):
+        classify(text, embedder, config, models)
+
+    assert embedder.calls == 1 + 3  # the prototypes once, then one call per query
+
+
+def test_prototypes_are_not_embedded_when_a_rule_matches() -> None:
+    embedder = CountingEmbedder()
+    config = IntentConfig(min_score=0.55, min_margin=0.05)
+
+    classify("how many times", embedder, config, IntentModels(embedder))
+
+    assert embedder.calls == 0
