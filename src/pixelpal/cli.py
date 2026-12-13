@@ -1,6 +1,7 @@
 """The `pp` command line. No business logic here: commands call into the library."""
 
 import asyncio
+import logging
 import os
 import sys
 from collections.abc import Callable
@@ -54,6 +55,7 @@ from pixelpal.memory.consolidate import (
 from pixelpal.memory.documents import get_document, list_documents
 from pixelpal.memory.faces_assign import AssignParams
 from pixelpal.memory.people import InputError, correct, list_people
+from pixelpal.memory.places_fuse import PlaceScoringConfig
 from pixelpal.memory.reveal import reveal_document
 from pixelpal.memory.review import answer_item, card, open_items
 from pixelpal.memory.service import search_photos
@@ -84,6 +86,7 @@ from pixelpal.security.pin import (
 
 Opener = Callable[[Path], None]
 HASH_PREFIX_LENGTH = 12  # a photo id is shown as the first 12 characters of its content_hash
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -176,12 +179,21 @@ async def _run_places(
     """Run `places` only when the reference file exists. With none, its jobs stay pending."""
     path = settings.places_reference_path
     if path is None or not path.is_file():
+        # Setting name only: the path is not logged.
+        logger.info(
+            "places stage skipped: reference file missing",
+            extra={"stage": STAGE_PLACES, "reason": "places_reference_path"},
+        )
         return StageReport()
     return await _run_if_pending(
         writer,
         STAGE_PLACES,
         PLACES_MODEL_ID,
-        lambda: PlaceStage(reference=load_reference(path), settings=settings),
+        lambda: PlaceStage(
+            reference=load_reference(path),
+            settings=settings,
+            config=PlaceScoringConfig.from_settings(settings),
+        ),
         now,
     )
 

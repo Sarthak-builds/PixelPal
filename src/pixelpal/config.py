@@ -122,3 +122,7 @@ class Settings(BaseSettings):
     places_poi_radius_m: float = 100.0
     places_top_k: int = 3
     places_locality_radius_m: float = 5000.0
+    # Scoring start values (ADR 0018): distance scale, minimum score, minimum lead.
+    places_scale_m: float = 40.0
+    places_min_score: float = 0.3
+    places_min_lead: float = 0.1
