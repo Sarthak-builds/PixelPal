@@ -57,6 +57,7 @@ from pixelpal.memory.episodes import SegmenterConfig
 from pixelpal.memory.faces_assign import AssignParams
 from pixelpal.memory.home import HomeConfig
 from pixelpal.memory.people import InputError, correct, list_people
+from pixelpal.memory.place_views import list_episodes, list_places, place_coverage
 from pixelpal.memory.places_fuse import PlaceScoringConfig
 from pixelpal.memory.reveal import reveal_document
 from pixelpal.memory.review import answer_item, card, open_items
@@ -427,7 +428,7 @@ def _register_people_review(app: typer.Typer, store_factory: Callable[[], KeySto
 
 
 def _register_correct(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
-    correct_app = typer.Typer(no_args_is_help=True, help="Change people directly.")
+    correct_app = typer.Typer(no_args_is_help=True, help="Change people and places directly.")
     app.add_typer(correct_app, name="correct")
 
     def run_correction(op: str, **args: object) -> None:
@@ -469,6 +470,16 @@ def _register_correct(app: typer.Typer, store_factory: Callable[[], KeyStore]) -
     def correct_not_this_person(face: str, person: int) -> None:
         """Say that a face does not belong to a person."""
         run_correction("not_this_person", face=face, person_id=person)
+
+    @correct_app.command("set-place")
+    def correct_set_place(photo: str, name: str) -> None:
+        """Set the place of one photo (a POI key, a place name, or a new name)."""
+        run_correction("set_place", content_hash=photo, name=name)
+
+    @correct_app.command("rename-place")
+    def correct_rename_place(place: int, name: str) -> None:
+        """Give a place a new name. Its id stays."""
+        run_correction("rename_place", place_id=place, name=name)
 
     @correct_app.command("confirm-self")
     def correct_confirm_self(person: int) -> None:
@@ -520,6 +531,38 @@ def _default_opener(path: Path) -> None:
     if sys.platform != "win32":  # `os.startfile` exists on Windows only
         raise UnsupportedPlatformError("opening the original is supported on Windows only.")
     os.startfile(path)  # opens the file with its default app
+
+
+def _register_places_episodes(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
+    @app.command()
+    def places(
+        limit: int | None = typer.Option(None, min=1, help="Show at most N places."),
+    ) -> None:
+        """List places: id, name, kind, episode count, photo count. Never a coordinate."""
+        with _open_writer(store_factory, "Places failed") as writer:
+            rows = writer.submit(lambda c: list_places(c, limit)).result()
+            cover = writer.submit(place_coverage).result()
+        for p in rows:
+            typer.echo(f"{p.id}  {p.name}  {p.kind}  episodes={p.episodes}  photos={p.photos}")
+        typer.echo(
+            f"locality_only_photos={cover.locality_only_photos}  "
+            f"no_place_photos={cover.no_place_photos}"
+        )
+
+    @app.command()
+    def episodes(
+        limit: int | None = typer.Option(None, min=1, help="Show at most N episodes."),
+    ) -> None:
+        """List episodes, newest first: id, UTC times, photos, place, people. No coordinates."""
+        with _open_writer(store_factory, "Episodes failed") as writer:
+            rows = writer.submit(lambda c: list_episodes(c, limit)).result()
+        if not rows:
+            typer.echo("No episodes.")
+        for e in rows:
+            typer.echo(
+                f"{e.id}  start_utc={e.start_utc}  end_utc={e.end_utc}  photos={e.photos}  "
+                f"place={e.place or '-'}  people={e.people}"
+            )
 
 
 def _register_docs(
@@ -612,6 +655,7 @@ def make_app(
     _register_people_review(app, store_factory)
     _register_correct(app, store_factory)
     _register_pin(app, store_factory, factories)
+    _register_places_episodes(app, store_factory)
     _register_docs(app, store_factory, factories, opener or _default_opener)
     return app
 
