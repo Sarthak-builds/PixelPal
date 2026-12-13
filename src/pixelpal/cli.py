@@ -8,14 +8,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, NoReturn
 
-import sqlcipher3
 import typer
 
 from pixelpal.config import Settings
 from pixelpal.db.backup import backup_database
 from pixelpal.db.connection import InvalidKeyError, WrongKeyError, open_encrypted
 from pixelpal.db.init import AlreadyInitialisedError, init_database
-from pixelpal.db.sql import SQL_DIR, load_sql
+from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
 from pixelpal.doctor import DiskFree, exit_code, format_report, run_doctor
 from pixelpal.ingest.jobs import (
@@ -28,7 +27,7 @@ from pixelpal.ingest.jobs import (
     STAGE_EMBED_TXT,
     STAGE_FACES,
     STAGE_OCR,
-    count_pending,
+    count_ready,
 )
 from pixelpal.ingest.scanner import scan_folders
 from pixelpal.ingest.stages import (
@@ -158,20 +157,9 @@ async def _run_if_pending[R](
     model_id: str,
     make_stage: Callable[[], Stage[R]],
     now: Callable[[], datetime],
-    count_sql: str | None = None,
 ) -> StageReport:
-    """Run a stage only when it has pending jobs, so its model is built only then.
-
-    `count_sql` is a count query with (stage, model_id) parameters. It replaces the plain pending
-    count for a stage whose jobs may wait for input.
-    """
-
-    def count_jobs(conn: sqlcipher3.Connection) -> int:
-        if count_sql is None:
-            return count_pending(conn, name, model_id)
-        return int(conn.execute(load_sql(count_sql), (name, model_id)).fetchone()[0])
-
-    count = await asyncio.wrap_future(writer.submit(count_jobs))
+    """Run a stage only when it has jobs that can run now, so its model is built only then."""
+    count = await asyncio.wrap_future(writer.submit(lambda conn: count_ready(conn, name, model_id)))
     if count == 0:
         return StageReport()
     return await run_stage(writer, make_stage(), now)
@@ -212,10 +200,7 @@ async def _run_all_stages(writer: Writer, settings: Settings, factories: Factori
         await _run_if_pending(writer, STAGE_EMBED_IMG, EMBED_MODEL_ID, embed_img, now),
         await _run_if_pending(writer, STAGE_FACES, FACES_MODEL_ID, faces, now),
         await _run_if_pending(writer, STAGE_OCR, OCR_MODEL_ID, ocr, now),
-        # Only jobs whose photo has text: a `docs` job without text waits and needs no model.
-        await _run_if_pending(
-            writer, STAGE_DOCS, DOCS_MODEL_ID, docs, now, "internal/count_ready_doc_jobs.sql"
-        ),
+        await _run_if_pending(writer, STAGE_DOCS, DOCS_MODEL_ID, docs, now),
         await _run_if_pending(writer, STAGE_EMBED_TXT, EMBED_MODEL_ID, embed_txt, now),
     ]
     return StageReport(

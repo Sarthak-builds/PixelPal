@@ -44,9 +44,14 @@ def requeue(
     )
 
 
-def count_pending(conn: sqlcipher3.Connection, stage: str, model_id: str) -> int:
-    row = conn.execute(load_sql("internal/count_pending_jobs.sql"), (stage, model_id)).fetchone()
-    return int(row[0])
+# A stage whose jobs may wait for input counts only the jobs that can run now.
+_READY_COUNT_SQL = {STAGE_DOCS: "internal/count_ready_doc_jobs.sql"}
+
+
+def count_ready(conn: sqlcipher3.Connection, stage: str, model_id: str) -> int:
+    """Pending jobs of a stage that can run now. A job that waits for input is not counted."""
+    sql = _READY_COUNT_SQL.get(stage, "internal/count_pending_jobs.sql")
+    return int(conn.execute(load_sql(sql), (stage, model_id)).fetchone()[0])
 
 
 def reset_stale(conn: sqlcipher3.Connection, now: datetime) -> int:
