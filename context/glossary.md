@@ -53,6 +53,12 @@ How a photo's time was found. One of `exif_offset`, `exif_gps`, `exif_home_tz`, 
 **Graph search**:
 Search over the memory graph in SQL: neighbourhood expansion from an entity, and fact search over embedded fact text.
 
+**Job**:
+One unit of work: one photo, one stage, one model version. States: pending, running, done, failed. A job gives up after 3 attempts. A killed run leaves a `running` job that is reset after 10 minutes.
+
+**Thumbnail**:
+A 256 px JPEG stored in the encrypted database. It is made from pixels only, so it holds no EXIF and no GPS.
+
 ## People and corrections
 
 **Person**:
@@ -130,6 +136,9 @@ The optional LLM that turns a question into a plan. It never writes SQL.
 
 **Synthetic gallery**:
 A generated gallery with exact ground truth.
+
+**Ground truth**:
+The true answer for each generated photo, written to `ground_truth.jsonl`. Metrics compare the memory layer against it.
 
 **Arm**:
 One configuration in the ablation study, A0 to A5 and B1 to B2.
