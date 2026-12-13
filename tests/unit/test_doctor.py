@@ -11,6 +11,11 @@ from pixelpal.db.sql import SQL_DIR
 from pixelpal.doctor import CheckResult, exit_code, format_report, run_doctor
 
 
+def five_gb_free(folder: Path) -> int:
+    # A fake, so these tests do not depend on the real free space of the machine.
+    return 5 * 1024**3
+
+
 class NoExtensionConnection:
     """A connection that refuses extension loading, as a locked-down SQLite build does."""
 
@@ -55,7 +60,7 @@ def test_doctor_reports_failure_when_extension_loading_off(key_store: FakeKeySto
 
 
 def test_doctor_reports_cipher_version_when_cipher_is_linked(key_store: FakeKeyStore) -> None:
-    lines = format_report(run_doctor(Settings(), key_store)).splitlines()
+    lines = format_report(run_doctor(Settings(), key_store, disk_free=five_gb_free)).splitlines()
 
     cipher = next(line for line in lines if "cipher" in line)
     assert cipher.startswith("OK") and any(ch.isdigit() for ch in cipher)
@@ -72,7 +77,7 @@ def test_doctor_reports_free_disk_when_disk_has_five_gb(key_store: FakeKeyStore)
 
 
 def test_doctor_skips_database_checks_when_not_initialised(key_store: FakeKeyStore) -> None:
-    results = run_doctor(Settings(), key_store)
+    results = run_doctor(Settings(), key_store, disk_free=five_gb_free)
 
     wal = next(r for r in results if r.name == "wal mode")
     assert wal.detail == "skipped: not initialised"
@@ -82,7 +87,7 @@ def test_doctor_skips_database_checks_when_not_initialised(key_store: FakeKeySto
 def test_doctor_reports_fts5_and_trigram_when_sqlite_supports_them(
     key_store: FakeKeyStore,
 ) -> None:
-    lines = format_report(run_doctor(Settings(), key_store)).splitlines()
+    lines = format_report(run_doctor(Settings(), key_store, disk_free=five_gb_free)).splitlines()
 
     assert any(line.startswith("OK") and "fts5" in line for line in lines)
     assert any(line.startswith("OK") and "trigram" in line for line in lines)
@@ -96,7 +101,7 @@ def _results_with_one_missing_folder(
     good.mkdir()
     missing = tmp_path / "private-gone-folder"
     monkeypatch.setenv("PP_SOURCE_FOLDERS", json.dumps([str(good), str(missing)]))
-    return run_doctor(Settings(), key_store)
+    return run_doctor(Settings(), key_store, disk_free=five_gb_free)
 
 
 def test_doctor_numbers_source_folders_when_one_is_missing(
@@ -124,7 +129,7 @@ def _initialised_results(
     db_path = tmp_path / "pixelpal.db"
     monkeypatch.setenv("PP_DB_PATH", str(db_path))
     init_database(db_path, SQL_DIR / "schema", key_store)
-    return run_doctor(Settings(), key_store)
+    return run_doctor(Settings(), key_store, disk_free=five_gb_free)
 
 
 def test_doctor_never_prints_the_key_when_database_is_initialised(

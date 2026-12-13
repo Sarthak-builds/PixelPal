@@ -14,7 +14,7 @@ from pixelpal.db.connection import InvalidKeyError, WrongKeyError, open_encrypte
 from pixelpal.db.init import AlreadyInitialisedError, init_database
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
-from pixelpal.doctor import exit_code, format_report, run_doctor
+from pixelpal.doctor import DiskFree, exit_code, format_report, run_doctor
 from pixelpal.ingest.jobs import (
     EMBED_MODEL_ID,
     FACES_MODEL_ID,
@@ -145,6 +145,7 @@ def make_app(
     face_engine_factory: Callable[[], FaceEngine] | None = None,
     ocr_engine_factory: Callable[[], OcrEngine] | None = None,
     hmac_store_factory: Callable[[], KeyStore] | None = None,
+    disk_free: DiskFree | None = None,
 ) -> typer.Typer:
     """Build the app. Tests pass a fake key store and fakes; the real app passes the OS keyring."""
     real = _real_factories()
@@ -175,7 +176,12 @@ def make_app(
     @app.command()
     def doctor() -> None:
         """Check that this machine can run PixelPal."""
-        results = run_doctor(Settings(), store_factory())
+        settings, store = Settings(), store_factory()
+        results = (
+            run_doctor(settings, store)
+            if disk_free is None
+            else run_doctor(settings, store, disk_free=disk_free)
+        )
         typer.echo(format_report(results))
         raise typer.Exit(code=exit_code(results))
 
