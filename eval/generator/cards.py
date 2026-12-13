@@ -109,6 +109,18 @@ def _shown(doc_type: DocType, number: str) -> str:
     return number
 
 
+def card_lines(card: Card) -> list[str]:
+    """The text drawn on a card (name and date are left out: the eval does not read them)."""
+    lines = ["NOT A REAL DOCUMENT", _TITLES[card.doc_type]]
+    if card.side == "back":
+        lines.append("Address: 1 Test Lane, Sampletown")
+    caption = _NUMBER_CAPTION[card.doc_type]
+    if caption and card.side == "front":
+        lines.append(caption)
+    lines.append(_shown(card.doc_type, card.number))
+    return lines
+
+
 def _draw(
     doc_type: DocType, side: Side, number: str, name: str, dob: str, *, watermark: bool
 ) -> Image.Image:

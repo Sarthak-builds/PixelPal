@@ -2,8 +2,9 @@ import re
 from pathlib import Path
 
 import pytest
-from eval.documents_eval import card_lines, index_cards, run_documents, score_index
-from eval.generator.cards import DOC_TYPES, EASY, Card, generate_cards
+from eval._common import MemoryKeyStore
+from eval.documents_eval import index_cards, run_documents, score_index
+from eval.generator.cards import DOC_TYPES, EASY, Card, card_lines, generate_cards
 from test_ocr_stage import has_valid_window, to_text
 
 from pixelpal.db.connection import open_encrypted
@@ -111,3 +112,11 @@ def test_real_engine_reads_easy_cards(tmp_path: Path) -> None:
     # Measured 2026-12-13 (seed 1, 8 entities, easy, rapidocr): macro F1 = 1.000, dedup = 1.000.
     assert result.macro >= 0.9
     assert result.dedup >= 0.9
+
+
+def test_card_lines_and_key_store_are_shared_public_names() -> None:
+    card = generate_cards(1, 1)[0]
+    store = MemoryKeyStore()
+    store.set_key("ab")
+    assert card_lines(card)[0] == "NOT A REAL DOCUMENT"
+    assert store.get_key() == "ab"
