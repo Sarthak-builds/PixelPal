@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import numpy as np
@@ -14,12 +15,21 @@ EMBEDDER = FakeEmbedder()
 SECRET_TEXT = "invoice for the blue kayak"
 
 
+def photo_lines(output: str) -> list[str]:
+    """The lines that start with a 12-character photo id prefix (a hex string)."""
+    return [ln for ln in output.splitlines() if re.match(r"^[0-9a-f]{12}(\s|$)", ln)]
+
+
 def setup_db(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key_store: FakeKeyStore
 ) -> tuple[CliRunner, typer.Typer]:
     monkeypatch.setenv("PP_DB_PATH", str(tmp_path / "data" / "pixelpal.db"))
     runner = CliRunner()
-    app = make_app(lambda: key_store, text_embedder_factory=lambda: EMBEDDER)
+    app = make_app(
+        lambda: key_store,
+        text_embedder_factory=lambda: EMBEDDER,
+        hmac_store_factory=lambda: FakeKeyStore(),
+    )
     runner.invoke(app, ["init"])
     assert key_store.key is not None
     conn = open_encrypted(tmp_path / "data" / "pixelpal.db", key_store.key)
@@ -55,7 +65,7 @@ def test_ask_returns_photo_ids_and_provenance(
     result = runner.invoke(app, ["ask", "kayak"])
 
     assert result.exit_code == 0
-    first = result.output.splitlines()[0]
+    first = photo_lines(result.output)[0]
     assert first.startswith("a" * 12)
     assert "fts#1" in first  # provenance: which retriever found it, at which rank
     assert "a" * 13 not in result.output  # a prefix, not the full hash
@@ -83,7 +93,7 @@ def test_ask_prints_at_most_limit_results_when_limit_option_is_set(
     result = runner.invoke(app, ["ask", "kayak", "--limit", "1"])
 
     assert result.exit_code == 0
-    assert len(result.output.strip().splitlines()) == 1
+    assert len(photo_lines(result.output)) == 1
 
 
 def test_ask_refuses_when_database_does_not_exist(
@@ -96,3 +106,39 @@ def test_ask_refuses_when_database_does_not_exist(
 
     assert result.exit_code == 1
     assert "pp init" in result.output
+
+
+def test_ask_prints_answer_chips_and_source_id_when_question_has_an_intent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key_store: FakeKeyStore
+) -> None:
+    runner, app = setup_db(tmp_path, monkeypatch, key_store)
+
+    result = runner.invoke(app, ["ask", "how many times did I go out"])
+
+    assert result.exit_code == 0
+    assert "events" in result.output
+    assert "Sources: pp explain answer 1" in result.output
+    assert str(tmp_path) not in result.output
+
+
+def test_ask_new_flag_is_accepted_when_given(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key_store: FakeKeyStore
+) -> None:
+    runner, app = setup_db(tmp_path, monkeypatch, key_store)
+
+    result = runner.invoke(app, ["ask", "--new", "kayak"])
+
+    assert result.exit_code == 0
+    assert photo_lines(result.output)
+
+
+def test_ask_answer_can_be_explained_when_source_id_is_printed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key_store: FakeKeyStore
+) -> None:
+    runner, app = setup_db(tmp_path, monkeypatch, key_store)
+    runner.invoke(app, ["ask", "kayak"])
+
+    result = runner.invoke(app, ["explain", "answer", "1"])
+
+    assert result.exit_code == 0
+    assert "answer 1" in result.output

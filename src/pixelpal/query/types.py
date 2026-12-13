@@ -91,6 +91,8 @@ class QueryState(TypedDict, total=False):
     slots: Slots
     intent: str
     intent_score: float
+    intent_margin: float
+    intent_source: str
     rows: list[Any]
     plan: PlanResult
     answer: Answer

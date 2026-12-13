@@ -44,8 +44,13 @@ def _filters_from_slots(slots: Slots) -> SearchFilters:
     )
 
 
+def _hits(result: SearchResult) -> str:
+    """Which retriever found the photo, at which rank (a provenance line; never shown as text)."""
+    return " ".join(f"{h.retriever}#{h.rank}" + ("*" if h.exact else "") for h in result.hits)
+
+
 def _plan_result(results: list[SearchResult]) -> PlanResult:
     rows: list[dict[str, Any]] = [
-        {"content_hash": r.content_hash, "score": r.score} for r in results
+        {"content_hash": r.content_hash, "score": r.score, "hits": _hits(r)} for r in results
     ]
     return PlanResult(rows=rows, photo_ids=tuple(r.content_hash for r in results))

@@ -61,6 +61,7 @@ _LINE: dict[str, Callable[[Row], str]] = {
     "timeline": _timeline,
     "find_document": _document,
     "about_entity": _entity,
+    "fact_search": lambda r: str(r["text"]),
 }
 _HEAD = {
     "who_with": "You were with:",
@@ -69,6 +70,7 @@ _HEAD = {
     "timeline": "Timeline:",
     "find_document": "Documents:",
     "about_entity": "What I know:",
+    "fact_search": "What I know:",
 }
 
 

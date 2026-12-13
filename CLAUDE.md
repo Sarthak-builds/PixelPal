@@ -35,8 +35,8 @@ Python 3.12 with uv. SQLite with SQLCipher, sqlite-vec, FTS5. EmbeddingGemma 2, 
 setup:            uv sync
 run stack:        (none; one process)
 run API/UI:       uv run pp serve            # http://127.0.0.1:8000
-run worker:       uv run pp scan && uv run pp index   # index runs exif, thumb, embed_img, faces, ocr, docs, places, embed_txt, then consolidate (people, episodes, places in one step; each fact step alone, stops at the first failure); places waits when PP_PLACES_REFERENCE_PATH has no file; stops when no job is pending
-ask:              uv run pp ask "<query>" [--year N] [--limit N]   # photo ids, score, provenance
+run worker:       uv run pp scan && uv run pp index   # index runs exif, thumb, embed_img, faces, ocr, docs, places, embed_txt, then consolidate (people, episodes, places in one step; each fact step alone, stops at the first failure), then embeds changed fact texts into `vec_txt_fact`; places waits when PP_PLACES_REFERENCE_PATH has no file; stops when no job is pending
+ask:              uv run pp ask "<question>" [--year N] [--limit N] [--new]   # English or Hinglish; answer text, photo ids, chips, "Sources: pp explain answer <id>"
 people:           uv run pp people [--all]   # persons: id, name, face count, self, aliases (counts only)
 review:           uv run pp review [--limit N]   # answer open review items; no answer, no change
 correct:          uv run pp correct rename|add-alias|merge|split|assign|not-this-person|confirm-self|set-place|rename-place|confirm-fact|reject-fact|retract-fact|state ...
