@@ -16,6 +16,8 @@ STAGE_FACES = "faces"
 FACES_MODEL_ID = "yunet2023mar-sface2021dec-v1"  # our face code and both models; bump to re-run
 STAGE_OCR = "ocr"
 OCR_MODEL_ID = "ocr-v1"  # version of our gate and masking code; bump it to re-run OCR
+STAGE_DOCS = "docs"
+DOCS_MODEL_ID = "docs-v1"  # version of our document rules and keyword lists; bump it to re-run
 STAGE_EMBED_IMG = "embed_img"
 STAGE_EMBED_TXT = "embed_txt"
 EMBED_MODEL_ID = "eg2-768-v1"  # version of our embedding code and prompts; bump it to re-embed
@@ -33,9 +35,23 @@ def enqueue(
     return cursor.rowcount == 1
 
 
-def count_pending(conn: sqlcipher3.Connection, stage: str, model_id: str) -> int:
-    row = conn.execute(load_sql("internal/count_pending_jobs.sql"), (stage, model_id)).fetchone()
-    return int(row[0])
+def requeue(
+    conn: sqlcipher3.Connection, content_hash: str, stage: str, model_id: str, now: datetime
+) -> None:
+    """Make the job pending again, whatever its status: its input changed, the result is stale."""
+    conn.execute(
+        load_sql("internal/requeue_job.sql"), (content_hash, stage, model_id, utc_text(now))
+    )
+
+
+# A stage whose jobs may wait for input counts only the jobs that can run now.
+_READY_COUNT_SQL = {STAGE_DOCS: "internal/count_ready_doc_jobs.sql"}
+
+
+def count_ready(conn: sqlcipher3.Connection, stage: str, model_id: str) -> int:
+    """Pending jobs of a stage that can run now. A job that waits for input is not counted."""
+    sql = _READY_COUNT_SQL.get(stage, "internal/count_pending_jobs.sql")
+    return int(conn.execute(load_sql(sql), (stage, model_id)).fetchone()[0])
 
 
 def reset_stale(conn: sqlcipher3.Connection, now: datetime) -> int:

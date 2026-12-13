@@ -10,6 +10,7 @@ import pytest
 from conftest import FakeKeyStore, make_jpeg
 from PIL import Image
 
+from pixelpal.config import Settings
 from pixelpal.db.connection import open_encrypted
 from pixelpal.db.init import init_database
 from pixelpal.db.sql import SQL_DIR
@@ -152,7 +153,13 @@ def test_thumb_stage_stores_a_jpeg_without_gps_when_job_runs(
     )
     scan_folders([source], writer, NOW)
 
-    report = asyncio.run(run_stage(writer, ThumbStage(now=lambda: NOW), lambda: NOW))
+    report = asyncio.run(
+        run_stage(
+            writer,
+            ThumbStage(now=lambda: NOW, blur_radius=Settings().thumb_blur_radius),
+            lambda: NOW,
+        )
+    )
 
     assert report.done == 1
     [(blob,)] = query(db, "select jpeg from thumbnails")
@@ -173,7 +180,13 @@ def test_source_folder_is_unchanged_when_scan_and_index_run(tmp_path: Path, writ
 
     scan_folders([source], writer, NOW)
     asyncio.run(run_stage(writer, ExifStage(home_tz="Asia/Kolkata"), lambda: NOW))
-    asyncio.run(run_stage(writer, ThumbStage(now=lambda: NOW), lambda: NOW))
+    asyncio.run(
+        run_stage(
+            writer,
+            ThumbStage(now=lambda: NOW, blur_radius=Settings().thumb_blur_radius),
+            lambda: NOW,
+        )
+    )
 
     after = [
         (p.name, p.stat().st_size, p.stat().st_mtime_ns, p.read_bytes())

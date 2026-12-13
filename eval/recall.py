@@ -22,6 +22,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from eval._common import MemoryKeyStore
 from pixelpal.config import Settings
 from pixelpal.db.connection import open_encrypted
 from pixelpal.db.init import init_database
@@ -54,17 +55,6 @@ class RecallResult:
     seed: int
     recall_fts: float  # text arm alone (weights 1, 0, 0)
     recall_hybrid_fake: float  # all three arms; the vectors are random fakes (a noise control)
-
-
-class _MemoryKeyStore:
-    def __init__(self) -> None:
-        self.key: str | None = None
-
-    def get_key(self) -> str | None:
-        return self.key
-
-    def set_key(self, key_hex: str) -> None:
-        self.key = key_hex
 
 
 def _fake_number(rng: random.Random) -> str:
@@ -106,7 +96,7 @@ def _index(workdir: Path, cards: list[Card], images: list[bytes]) -> tuple[Path,
         path = folder / f"card_{index:04d}.png"
         path.write_bytes(data)
         os.utime(path, (LONG_AGO, LONG_AGO))
-    db_path, store = workdir / "eval.db", _MemoryKeyStore()
+    db_path, store = workdir / "eval.db", MemoryKeyStore()
     init_database(db_path, SQL_DIR / "schema", store)
     assert store.key is not None
     engine = FakeOcrEngine({data: list(c.lines) for c, data in zip(cards, images, strict=True)})

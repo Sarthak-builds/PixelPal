@@ -1,9 +1,12 @@
 """The `pp` command line. No business logic here: commands call into the library."""
 
 import asyncio
+import os
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, NoReturn
 
 import typer
@@ -16,17 +19,20 @@ from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
 from pixelpal.doctor import DiskFree, exit_code, format_report, run_doctor
 from pixelpal.ingest.jobs import (
+    DOCS_MODEL_ID,
     EMBED_MODEL_ID,
     FACES_MODEL_ID,
     OCR_MODEL_ID,
+    STAGE_DOCS,
     STAGE_EMBED_IMG,
     STAGE_EMBED_TXT,
     STAGE_FACES,
     STAGE_OCR,
-    count_pending,
+    count_ready,
 )
 from pixelpal.ingest.scanner import scan_folders
 from pixelpal.ingest.stages import (
+    DocStage,
     EmbedImgStage,
     EmbedTxtStage,
     ExifStage,
@@ -42,12 +48,15 @@ from pixelpal.memory.consolidate import (
     consolidate,
     tables_exist,
 )
+from pixelpal.memory.documents import get_document, list_documents
 from pixelpal.memory.faces_assign import AssignParams
 from pixelpal.memory.people import InputError, correct, list_people
+from pixelpal.memory.reveal import reveal_document
 from pixelpal.memory.review import answer_item, card, open_items
 from pixelpal.memory.service import search_photos
 from pixelpal.perception.embedder import Embedder, SentenceEmbedder
 from pixelpal.perception.faces import FaceEngine, FaceParams, OpenCvFaceEngine
+from pixelpal.perception.id_docs import DocParams
 from pixelpal.perception.ocr import OcrEngine, RapidOcrEngine
 from pixelpal.query.find_photos import SearchFilters
 from pixelpal.security.keys import (
@@ -58,7 +67,18 @@ from pixelpal.security.keys import (
     get_or_create_hmac_key,
     key_from_recovery_code,
 )
+from pixelpal.security.pin import (
+    PinMismatchError,
+    PinParams,
+    PinResult,
+    PinTooShortError,
+    check_new_pin,
+    pin_is_set,
+    set_pin,
+    verify_pin,
+)
 
+Opener = Callable[[Path], None]
 HASH_PREFIX_LENGTH = 12  # a photo id is shown as the first 12 characters of its content_hash
 
 
@@ -139,15 +159,15 @@ async def _run_if_pending[R](
     make_stage: Callable[[], Stage[R]],
     now: Callable[[], datetime],
 ) -> StageReport:
-    """Run a stage only when it has pending jobs, so its model is built only then."""
-    count = await asyncio.wrap_future(writer.submit(lambda c: count_pending(c, name, model_id)))
+    """Run a stage only when it has jobs that can run now, so its model is built only then."""
+    count = await asyncio.wrap_future(writer.submit(lambda conn: count_ready(conn, name, model_id)))
     if count == 0:
         return StageReport()
     return await run_stage(writer, make_stage(), now)
 
 
 async def _run_all_stages(writer: Writer, settings: Settings, factories: Factories) -> StageReport:
-    """Stage order: exif, thumb, embed_img, faces, ocr, embed_txt. One model at a time."""
+    """Stage order: exif, thumb, embed_img, faces, ocr, docs, embed_txt. One model at a time."""
     now = lambda: datetime.now(UTC)  # noqa: E731 - one clock for all stages
 
     def embed_img() -> EmbedImgStage:
@@ -163,15 +183,25 @@ async def _run_all_stages(writer: Writer, settings: Settings, factories: Factori
         engine = _build(factories.ocr_engine, "ocr")
         return OcrStage(engine=engine, hmac_key=hmac_key, min_boxes=settings.ocr_min_boxes, now=now)
 
+    def docs() -> DocStage:
+        return DocStage(
+            embedder=_build(factories.text_embedder, "embed"),
+            prompt=settings.docs_prototype_prompt,
+            params=DocParams.from_settings(settings),
+            now=now,
+            blur_radius=settings.thumb_blur_radius,
+        )
+
     def embed_txt() -> EmbedTxtStage:
         return EmbedTxtStage(embedder=_build(factories.text_embedder, "embed"))
 
     reports = [
         await run_stage(writer, ExifStage(home_tz=settings.home_tz), now),
-        await run_stage(writer, ThumbStage(now=now), now),
+        await run_stage(writer, ThumbStage(now=now, blur_radius=settings.thumb_blur_radius), now),
         await _run_if_pending(writer, STAGE_EMBED_IMG, EMBED_MODEL_ID, embed_img, now),
         await _run_if_pending(writer, STAGE_FACES, FACES_MODEL_ID, faces, now),
         await _run_if_pending(writer, STAGE_OCR, OCR_MODEL_ID, ocr, now),
+        await _run_if_pending(writer, STAGE_DOCS, DOCS_MODEL_ID, docs, now),
         await _run_if_pending(writer, STAGE_EMBED_TXT, EMBED_MODEL_ID, embed_txt, now),
     ]
     return StageReport(
@@ -409,6 +439,108 @@ def _register_correct(app: typer.Typer, store_factory: Callable[[], KeyStore]) -
         run_correction("confirm_self", person_id=person)
 
 
+def _pin_refusal(result: PinResult) -> str:
+    if result.locked_until is not None:
+        return f"the PIN is locked until {result.locked_until:%H:%M} UTC."
+    return f"wrong PIN. {result.remaining} tries left before a lock."
+
+
+def _register_pin(
+    app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories
+) -> None:
+    pin_app = typer.Typer(no_args_is_help=True, help="The PIN that guards reveals.")
+    app.add_typer(pin_app, name="pin")
+
+    @pin_app.command("set")
+    def pin_set() -> None:
+        """Set the PIN, or change it. Asks for the old PIN when one exists."""
+        params = PinParams.from_settings(Settings())
+        hmac_key = get_or_create_hmac_key(factories.hmac_store())
+        now = datetime.now(UTC)
+        with _open_writer(store_factory, "PIN not changed") as writer:
+            if writer.submit(pin_is_set).result():
+                old = str(typer.prompt("Current PIN", hide_input=True))
+                check = writer.submit(
+                    lambda c: verify_pin(c, old, now, params=params, hmac_key=hmac_key)
+                ).result()
+                if not check.ok:
+                    _refuse(_pin_refusal(check), "PIN not changed")
+            new = str(typer.prompt("New PIN", hide_input=True))
+            again = str(typer.prompt("New PIN again", hide_input=True))
+            try:
+                check_new_pin(new, again, params)
+            except (PinTooShortError, PinMismatchError) as error:
+                _refuse(str(error), "PIN not changed")
+            writer.submit(lambda c: set_pin(c, new, now, params=params, hmac_key=hmac_key)).result()
+        typer.echo("PIN saved.")
+
+
+class UnsupportedPlatformError(OSError):
+    """The action needs a platform feature this OS does not have."""
+
+
+def _default_opener(path: Path) -> None:
+    if sys.platform != "win32":  # `os.startfile` exists on Windows only
+        raise UnsupportedPlatformError("opening the original is supported on Windows only.")
+    os.startfile(path)  # opens the file with its default app
+
+
+def _register_docs(
+    app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories, opener: Opener
+) -> None:
+    @app.command()
+    def docs() -> None:
+        """List documents: id, type, masked number, photo count. Never a path or raw text."""
+        with _open_writer(store_factory, "Docs failed") as writer:
+            rows = writer.submit(list_documents).result()
+        if not rows:
+            typer.echo("No documents.")
+        for d in rows:
+            typer.echo(f"{d.id}  {d.doc_type}  {d.masked_number}  photos={d.photos}")
+
+    doc_app = typer.Typer(no_args_is_help=True, help="Show or reveal one document.")
+    app.add_typer(doc_app, name="doc")
+
+    @doc_app.command("show")
+    def doc_show(document: int) -> None:
+        """Show type, masked number, photo count and the masked OCR text of the photos."""
+        with _open_writer(store_factory, "Show failed") as writer:
+            detail = writer.submit(lambda c: get_document(c, document)).result()
+        if detail is None:
+            _refuse(f"no document {document}.", "Show failed")
+        s = detail.summary
+        typer.echo(f"{s.id}  {s.doc_type}  {s.masked_number}  photos={s.photos}")
+        for content_hash, text in detail.texts:
+            typer.echo(f"photo {content_hash[:HASH_PREFIX_LENGTH]}: {text or '(no text)'}")
+
+    @doc_app.command("reveal")
+    def doc_reveal(document: int) -> None:
+        """Ask for the PIN, then open the original file. Prints no path. Every try is audited."""
+        params = PinParams.from_settings(Settings())
+        hmac_key = get_or_create_hmac_key(factories.hmac_store())
+        now = datetime.now(UTC)
+        with _open_writer(store_factory, "Reveal failed") as writer:
+            if writer.submit(lambda c: get_document(c, document)).result() is None:
+                _refuse(f"no document {document}.", "Reveal failed")
+            if not writer.submit(pin_is_set).result():
+                _refuse("no PIN is set. Run `pp pin set` first.", "Reveal failed")
+            pin = str(typer.prompt("PIN", hide_input=True))
+            outcome = writer.submit(
+                lambda c: reveal_document(c, document, pin, now, params=params, hmac_key=hmac_key)
+            ).result()
+        if outcome.status == "refused":
+            _refuse(_pin_refusal(outcome.pin), "Reveal refused")
+        if outcome.path is None:
+            _refuse("the original file is not present on disk.", "Reveal failed")
+        try:
+            opener(outcome.path)
+        except UnsupportedPlatformError as error:
+            _refuse(str(error), "Reveal failed")
+        except OSError:  # the message may hold the path: do not print it
+            _refuse("the file could not be opened.", "Reveal failed")
+        typer.echo(f"Opened the original of document {document}.")
+
+
 def make_app(
     store_factory: Callable[[], KeyStore],
     *,
@@ -418,6 +550,7 @@ def make_app(
     ocr_engine_factory: Callable[[], OcrEngine] | None = None,
     hmac_store_factory: Callable[[], KeyStore] | None = None,
     disk_free: DiskFree | None = None,
+    opener: Opener | None = None,
 ) -> typer.Typer:
     """Build the app. Tests pass a fake key store and fakes; the real app passes the OS keyring."""
     real = _real_factories()
@@ -441,6 +574,8 @@ def make_app(
     _register_ask(app, store_factory, factories)
     _register_people_review(app, store_factory)
     _register_correct(app, store_factory)
+    _register_pin(app, store_factory, factories)
+    _register_docs(app, store_factory, factories, opener or _default_opener)
     return app
 
 

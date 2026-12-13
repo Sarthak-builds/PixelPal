@@ -6,7 +6,7 @@ holds no GPS. HEIC opens through pillow-heif.
 
 import io
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 from pillow_heif import register_heif_opener
 
 THUMB_SIZE = 256
@@ -21,4 +21,16 @@ def make_thumbnail(data: bytes) -> bytes:
     upright.thumbnail((THUMB_SIZE, THUMB_SIZE))
     out = io.BytesIO()
     upright.save(out, "JPEG", quality=80)  # no exif= argument: nothing is copied over
+    return out.getvalue()
+
+
+def blur_thumbnail(jpeg: bytes, radius: float) -> bytes:
+    """A blurred copy of a thumbnail for the sensitive tier (ADR 0015). Pure; no EXIF is written.
+
+    Blurring a blurred thumbnail again only blurs it more, so callers track which one they hold.
+    """
+    with Image.open(io.BytesIO(jpeg)) as image:
+        blurred = image.convert("RGB").filter(ImageFilter.GaussianBlur(radius))
+    out = io.BytesIO()
+    blurred.save(out, "JPEG", quality=80)
     return out.getvalue()

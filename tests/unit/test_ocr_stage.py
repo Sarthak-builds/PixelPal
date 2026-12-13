@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 import sqlcipher3
-from conftest import FakeKeyStore, make_jpeg, make_valid_aadhaar
+from conftest import FakeKeyStore, make_jpeg, make_valid_aadhaar, valid_number_places
 
 from pixelpal.db.connection import open_encrypted
 from pixelpal.db.init import init_database
@@ -18,7 +18,6 @@ from pixelpal.ingest.jobs import OCR_MODEL_ID, STAGE_OCR, enqueue
 from pixelpal.ingest.scanner import scan_folders
 from pixelpal.ingest.stages import OcrStage
 from pixelpal.ingest.workers import run_stage
-from pixelpal.perception.id_docs import verhoeff_valid
 from pixelpal.perception.ocr import FakeOcrEngine
 
 NOW = datetime(2026, 12, 13, 12, 0, 0, tzinfo=UTC)
@@ -153,40 +152,37 @@ def test_no_unmasked_valid_number_in_database_when_cards_are_indexed(
     assert run_ocr(writer, FakeOcrEngine(cards)) == 3
 
     assert rows(db, "select count(*) from photo_text") == [(3,)]
-    assert find_valid_numbers(db, writer) == []
+    assert valid_number_places(*db) == []
 
 
-def find_valid_numbers(db: tuple[Path, str], writer: Writer) -> list[str]:
-    """Where a valid 12-digit window was found. Names the place, never the number."""
-    writer.submit(lambda c: c.execute("pragma wal_checkpoint(passive)")).result()
-    found: list[str] = []
-    conn = open_encrypted(*db)
-    try:
-        tables = [r[0] for r in conn.execute("select name from sqlite_master where type = 'table'")]
-        for table in tables:
-            for row in conn.execute(f'select * from "{table}"').fetchall():  # noqa: S608
-                found += [table for value in row if has_valid_window(to_text(value))]
-    finally:
-        conn.close()
-    path = db[0]
-    for file in (path, path.with_name(path.name + "-wal")):
-        if file.exists() and has_valid_window(file.read_bytes().decode("latin-1")):
-            found.append(file.name)
-    return found
+def test_id_detection_stored_without_raw_number(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    number = make_valid_aadhaar("23456789012")
+    image = make_jpeg(taken="2026:11:14 18:30:05")
+    lines = ["SPECIMEN", f"UID {spaced(number)}", "ABCDE1234F"]
+    add_photos(tmp_path, writer, {"card.jpg": image})
+
+    run_ocr(writer, FakeOcrEngine({image: lines}))
+
+    stored = rows(db, "select kind, masked_number, number_hmac from id_detections order by kind")
+    assert [(kind, masked) for kind, masked, _ in stored] == [
+        ("aadhaar", f"XXXX XXXX {number[-4:]}"),
+        ("pan", "XXXXXX234F"),
+    ]
+    assert all(re.fullmatch(r"[0-9a-f]{64}", str(tag)) for *_, tag in stored)
+    assert valid_number_places(*db) == []  # all tables, shadow tables and the -wal file
 
 
-def to_text(value: object) -> str:
-    if isinstance(value, bytes):
-        return value.decode("latin-1")
-    return str(value)
+def test_id_detections_replaced_when_stage_runs_again_for_same_photo(
+    tmp_path: Path, db: tuple[Path, str], writer: Writer
+) -> None:
+    number = make_valid_aadhaar("23456789012")
+    image = make_jpeg(taken="2026:11:14 18:30:05")
+    add_photos(tmp_path, writer, {"card.jpg": image})
+    run_ocr(writer, FakeOcrEngine({image: ["SPECIMEN", f"UID {spaced(number)}", "x"]}))
+    writer.submit(lambda c: c.execute("update jobs set status = 'pending'")).result()
 
+    run_ocr(writer, FakeOcrEngine({image: ["train", "ticket", "delhi"]}))
 
-def has_valid_window(text: str) -> bool:
-    if re.fullmatch(r"[0-9a-f]{64}", text):
-        return False  # a content hash: hex, not a number
-    compact = re.sub(r"(?<=\d)[ -](?=\d)", "", text)
-    return any(
-        verhoeff_valid(run[i : i + 12])
-        for run in re.findall(r"\d{12,}", compact)
-        for i in range(len(run) - 11)
-    )
+    assert rows(db, "select count(*) from id_detections") == [(0,)]

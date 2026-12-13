@@ -1,5 +1,5 @@
 # 03 — People and corrections
-- status: built (2026-12-13); CI, PR, and owner's real-face runs open
+- status: done on the code side (PR #14 merged 2026-12-13); owner's real-face runs open
 - branch: phase/03-people-corrections
 - arch: architecture.md §6 (faces), §7.1, §7.7, §9
 - adr: 0009 (faces, spike S3), 0011 (assignment, no auto-merge), 0013 (corrections), 0016 (eval)
@@ -70,6 +70,6 @@ First faces gate numbers for the evaluation report.
 Built notes (2026-12-13): `face_assignments` has no foreign key to `faces` (the stage re-inserts faces). A merge answered `no` only closes the review item (no correction op). Not measured: merge rate on the owner's real faces, S3 threshold (0.363 is a start value), a real-model face run beyond one public image. Measured on synthetic vectors (`docs/eval-reports/phase-03-faces.md`): precision 1.0, merge rate 0, but recall 0.38 to 0.45 (about 56 persons for 10 identities), because the KNN looks at 10 neighbours; merge proposals must repair this. Known limit: `not_this_person` follows merges but not a model person rebuilt under a new id after a re-cluster.
 
 ## Done
-- [ ] Criteria pass, CI green
+- [x] Criteria pass, CI green (real-face criteria `not measured`)
 - [ ] Coverage gate met (94% at merge)
 - [x] Tracker updated

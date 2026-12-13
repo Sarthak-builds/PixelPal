@@ -75,7 +75,7 @@ def test_index_stores_both_vectors_and_text_when_all_parts_are_given(
     result = runner.invoke(app, ["index"])  # type: ignore[arg-type]
 
     assert result.exit_code == 0
-    assert "6 done" in result.output  # exif, thumb, embed_img, faces, ocr, embed_txt
+    assert "7 done" in result.output  # exif, thumb, embed_img, faces, ocr, docs, embed_txt
     for table in ("vec_img_eg2_768", "faces", "vec_face_sface", "photo_text", "vec_txt_eg2_768"):
         assert count(tmp_path, key_store, table) == 1
 
