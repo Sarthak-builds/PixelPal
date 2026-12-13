@@ -1,0 +1,88 @@
+"""Shared types of the query pipeline (spec 07). Later stages import these; none redefines them."""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Literal, TypedDict
+from zoneinfo import ZoneInfo
+
+Intent = Literal[
+    "who_with",
+    "find_document",
+    "last_seen_person",
+    "count_events",
+    "where_was_i",
+    "find_photos",
+    "timeline",
+    "about_entity",
+    "out_of_scope",
+]
+INTENTS: tuple[str, ...] = (
+    "who_with",
+    "find_document",
+    "last_seen_person",
+    "count_events",
+    "where_was_i",
+    "find_photos",
+    "timeline",
+    "about_entity",
+    "out_of_scope",
+)
+SlotKind = Literal["person", "place", "document_type"]
+
+
+@dataclass(frozen=True)
+class TimeRange:
+    """Half-open range `[start, end)`. Both ends carry a time zone."""
+
+    start: datetime
+    end: datetime
+
+
+@dataclass(frozen=True)
+class Slot:
+    kind: SlotKind
+    id: int | str  # person id, place id, or document type name
+    text: str  # the words of the query that matched
+    score: float  # fuzzy score, 0 to 100
+
+
+@dataclass(frozen=True)
+class Slots:
+    people: tuple[Slot, ...] = ()
+    places: tuple[Slot, ...] = ()
+    document_types: tuple[Slot, ...] = ()
+    time: TimeRange | None = None
+    leftover: str = ""  # words no slot took; they go to vector and FTS retrieval
+    ambiguous: tuple[Slot, ...] = field(default=())  # two candidates within 5 points
+
+
+@dataclass(frozen=True)
+class Chip:
+    kind: str
+    label: str
+    slot_id: int | str | None = None
+
+
+@dataclass(frozen=True)
+class Answer:
+    text: str
+    photo_ids: tuple[str, ...] = ()
+    chips: tuple[Chip, ...] = ()
+    provenance_id: int | None = None
+
+
+class QueryState(TypedDict, total=False):
+    raw: str
+    text: str  # normalized
+    now: datetime
+    home_tz: ZoneInfo
+    time: TimeRange | None
+    slots: Slots
+    intent: str
+    intent_score: float
+    rows: list[Any]
+    answer: Answer
+
+
+Stage = Callable[[QueryState], dict[str, Any]]
