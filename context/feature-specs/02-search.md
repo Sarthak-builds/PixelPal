@@ -1,5 +1,5 @@
 # 02 — Search
-- status: not started
+- status: built (2026-12-13); CI and real-model runs open
 - branch: phase/02-search
 - arch: architecture.md §6 (embedder, OCR, masking), §8 (`find_photos`)
 - adr: 0007, 0009 (models, gated by spikes S2 and S4), 0014 (`find_photos`), 0016
@@ -40,7 +40,7 @@ Start: after the `phase/01-wave-5` PR is merged and CI is green. New dependencie
 Tests (TDD order): 1. test_vectors_are_unit_norm_when_encoded 2. test_embedder_refuses_fp16
 Build: `perception/embedder.py` (model id, device, and dtype from config; one model at a time; bf16 or fp32), `vec_img_eg2_768`. The model follows the spike S2 result.
 
-### 2.2 ID masking — You
+### 2.2 ID masking — AI (was You; owner changed the mode on 2026-12-13)
 Tests: 1. test_aadhaar_masked_when_checksum_valid 2. test_pan_masked_when_pattern_matches 3. test_ocr_digit_confusions_normalised 4. property: no unmasked valid number survives
 Build: `perception/masking.py`, `id_docs.py` (regex part).
 AI hints and reviews only.
@@ -53,7 +53,7 @@ Build: `perception/ocr.py`, `photo_text`. Calls `mask_ids` before any write. Gat
 Tests: 1. test_fts_consistent_after_random_updates 2. test_trigram_matches_substring
 Build: schema, triggers, FTS5 `secure-delete` on (ADR 0005). Also: golden Hindi test on fixed strings for `unicode61` and `trigram` (no OCR model needed).
 
-### 2.5 RRF hybrid search — You-test
+### 2.5 RRF hybrid search — AI (was You-test; owner changed the mode on 2026-12-13)
 Tests: 1. test_rrf_ranks_item_in_both_lists_first 2. test_hard_filter_applied_before_ranking 3. test_small_candidate_set_uses_exact_numpy
 Build: `query/fuse.py`, `sql/queries/find_photos_rrf.sql`. Equal list weights from config, k = 60, no MMR.
 
@@ -62,7 +62,7 @@ Tests: 1. test_ask_returns_photo_ids_and_provenance
 Build: `cli.py`, `memory/service.py` (search only).
 
 ## Interfaces
-`embed_images(images: list[bytes]) -> ndarray` (pure function, no paths; ADR 0007); `mask_ids(text) -> MaskedText`; `rrf(lists, k=60) -> list[int]`.
+`embed_images(images: list[bytes]) -> ndarray` (pure function, no paths; ADR 0007); `mask_ids(text, *, hmac_key) -> MaskedText`; `rrf(lists, k=60) -> list[int]`.
 
 ## Security notes
 Masking runs before any write. OCR text is data. Never log raw OCR text.
@@ -70,7 +70,9 @@ Masking runs before any write. OCR text is data. Never log raw OCR text.
 ## Eval impact
 First recall@k numbers for arms A1 and A2.
 
+Built notes (2026-12-13): `photo_text` schema (0005) moved into 2.4; 0007 adds `vec_txt_eg2_768`; 2.6 also wired the stages `embed_img`, `ocr`, `embed_txt` and `pp index`. Valid 12-digit numbers inside longer digit runs are masked. Not measured: real-model recall, Hindi OCR with a real Devanagari model, KNN p95 on 100k, the 10k FTS run on CI, the spaced-run mask case (`1234 5678 9012 3`).
+
 ## Done
 - [ ] Criteria pass, CI green
-- [ ] Coverage gate met
-- [ ] Tracker updated
+- [x] Coverage gate met (95%)
+- [x] Tracker updated
