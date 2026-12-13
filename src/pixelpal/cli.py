@@ -52,6 +52,7 @@ from pixelpal.memory.consolidate import (
     tables_exist,
 )
 from pixelpal.memory.documents import get_document, list_documents
+from pixelpal.memory.episodes import SegmenterConfig
 from pixelpal.memory.faces_assign import AssignParams
 from pixelpal.memory.people import InputError, correct, list_people
 from pixelpal.memory.reveal import reveal_document
@@ -111,6 +112,7 @@ def _consolidate_params(settings: Settings) -> ConsolidateParams:
     return ConsolidateParams(
         assign=AssignParams.from_settings(settings),
         merge_dist=1.0 - settings.faces_merge_cosine_min,
+        segment=SegmenterConfig.from_settings(settings),
     )
 
 
@@ -119,7 +121,7 @@ def _consolidate_line(report: ConsolidateReport) -> str:
     return (
         f"Consolidate done: {report.assigned} faces assigned, {report.deferred} deferred, "
         f"{report.merges_proposed} merges proposed, {report.low_margin_queued} low-margin "
-        f"queued, {report.self_proposed} self proposed."
+        f"queued, {report.self_proposed} self proposed, {report.episodes} episodes."
     )
 
 

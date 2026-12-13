@@ -122,3 +122,12 @@ class Settings(BaseSettings):
     places_poi_radius_m: float = 100.0
     places_top_k: int = 3
     places_locality_radius_m: float = 5000.0
+
+    # Episode segmenter start values (ADR 0011; architecture.md section 7.2). Measured later.
+    episode_gap_ratio: float = 17.0
+    episode_gap_window: int = 10
+    episode_min_split_minutes: float = 5.0
+    episode_max_gap_hours: float = 6.0
+    episode_gps_jump_m: float = 1500.0
+    episode_merge_max_gap_hours: float = 2.0
+    episode_merge_radius_m: float = 200.0

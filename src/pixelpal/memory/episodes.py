@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 
 from pydantic import BaseModel, ConfigDict
 
+from pixelpal.config import Settings
 from pixelpal.perception.exif_time import TimeSource
 from pixelpal.perception.geo import GeoPoint, haversine_m
 
@@ -48,6 +49,18 @@ class SegmenterConfig(BaseModel):
     gps_jump_m: float = 1500.0
     merge_max_gap: timedelta = timedelta(hours=2)
     merge_radius_m: float = 200.0
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> "SegmenterConfig":
+        return cls(
+            gap_ratio=settings.episode_gap_ratio,
+            gap_window=settings.episode_gap_window,
+            min_split_gap=timedelta(minutes=settings.episode_min_split_minutes),
+            max_gap=timedelta(hours=settings.episode_max_gap_hours),
+            gps_jump_m=settings.episode_gps_jump_m,
+            merge_max_gap=timedelta(hours=settings.episode_merge_max_gap_hours),
+            merge_radius_m=settings.episode_merge_radius_m,
+        )
 
 
 # A segment is a list of photos; the helpers below never mutate their inputs.
