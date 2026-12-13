@@ -17,18 +17,28 @@ from pixelpal.db.writer import Writer
 from pixelpal.doctor import exit_code, format_report, run_doctor
 from pixelpal.ingest.jobs import (
     EMBED_MODEL_ID,
+    FACES_MODEL_ID,
     OCR_MODEL_ID,
     STAGE_EMBED_IMG,
     STAGE_EMBED_TXT,
+    STAGE_FACES,
     STAGE_OCR,
     count_pending,
 )
 from pixelpal.ingest.scanner import scan_folders
-from pixelpal.ingest.stages import EmbedImgStage, EmbedTxtStage, ExifStage, OcrStage, ThumbStage
+from pixelpal.ingest.stages import (
+    EmbedImgStage,
+    EmbedTxtStage,
+    ExifStage,
+    FaceStage,
+    OcrStage,
+    ThumbStage,
+)
 from pixelpal.ingest.workers import Stage, StageReport, run_stage
 from pixelpal.logs import configure_logging
 from pixelpal.memory.service import search_photos
 from pixelpal.perception.embedder import Embedder, SentenceEmbedder
+from pixelpal.perception.faces import FaceEngine, FaceParams, OpenCvFaceEngine
 from pixelpal.perception.ocr import OcrEngine, RapidOcrEngine
 from pixelpal.query.find_photos import SearchFilters
 from pixelpal.security.keys import (
@@ -49,6 +59,7 @@ class Factories:
 
     text_embedder: Callable[[], Embedder]  # CPU: queries and OCR text
     image_embedder: Callable[[], Embedder]  # GPU: images
+    face_engine: Callable[[], FaceEngine]
     ocr_engine: Callable[[], OcrEngine]
     hmac_store: Callable[[], KeyStore]
 
@@ -57,6 +68,7 @@ def _real_factories() -> Factories:
     return Factories(
         text_embedder=lambda: SentenceEmbedder(Settings(), Settings().embedder_text_device),
         image_embedder=lambda: SentenceEmbedder(Settings(), Settings().embedder_device),
+        face_engine=lambda: OpenCvFaceEngine(Settings()),
         ocr_engine=lambda: RapidOcrEngine(Settings()),
         hmac_store=lambda: KeyringStore(user=KEYRING_HMAC_USER),
     )
@@ -90,11 +102,16 @@ async def _run_if_pending[R](
 
 
 async def _run_all_stages(writer: Writer, settings: Settings, factories: Factories) -> StageReport:
-    """Stage order: exif, thumb, embed_img, ocr, embed_txt. One model at a time."""
+    """Stage order: exif, thumb, embed_img, faces, ocr, embed_txt. One model at a time."""
     now = lambda: datetime.now(UTC)  # noqa: E731 - one clock for all stages
 
     def embed_img() -> EmbedImgStage:
         return EmbedImgStage(embedder=_build(factories.image_embedder, "embed"))
+
+    def faces() -> FaceStage:
+        engine = _build(factories.face_engine, "faces")
+        params = FaceParams.from_settings(settings)
+        return FaceStage(detector=engine, embedder=engine, params=params, now=now)
 
     def ocr() -> OcrStage:
         hmac_key = get_or_create_hmac_key(factories.hmac_store())
@@ -108,6 +125,7 @@ async def _run_all_stages(writer: Writer, settings: Settings, factories: Factori
         await run_stage(writer, ExifStage(home_tz=settings.home_tz), now),
         await run_stage(writer, ThumbStage(now=now), now),
         await _run_if_pending(writer, STAGE_EMBED_IMG, EMBED_MODEL_ID, embed_img, now),
+        await _run_if_pending(writer, STAGE_FACES, FACES_MODEL_ID, faces, now),
         await _run_if_pending(writer, STAGE_OCR, OCR_MODEL_ID, ocr, now),
         await _run_if_pending(writer, STAGE_EMBED_TXT, EMBED_MODEL_ID, embed_txt, now),
     ]
@@ -124,6 +142,7 @@ def make_app(
     *,
     text_embedder_factory: Callable[[], Embedder] | None = None,
     image_embedder_factory: Callable[[], Embedder] | None = None,
+    face_engine_factory: Callable[[], FaceEngine] | None = None,
     ocr_engine_factory: Callable[[], OcrEngine] | None = None,
     hmac_store_factory: Callable[[], KeyStore] | None = None,
 ) -> typer.Typer:
@@ -132,6 +151,7 @@ def make_app(
     factories = Factories(
         text_embedder=text_embedder_factory or real.text_embedder,
         image_embedder=image_embedder_factory or real.image_embedder,
+        face_engine=face_engine_factory or real.face_engine,
         ocr_engine=ocr_engine_factory or real.ocr_engine,
         hmac_store=hmac_store_factory or real.hmac_store,
     )

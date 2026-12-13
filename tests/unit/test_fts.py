@@ -87,7 +87,7 @@ def test_migrate_accepts_gap_when_0004_is_missing(tmp_path: Path) -> None:
     applied = migrate(connect_memory(), schema)
 
     assert 4 not in applied
-    assert applied[-3:] == [5, 6, 7]
+    assert applied[-4:] == [5, 6, 7, 8]
 
 
 def test_fts_consistent_after_random_updates(conn: sqlcipher3.Connection) -> None:

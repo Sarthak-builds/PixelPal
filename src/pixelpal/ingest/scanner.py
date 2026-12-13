@@ -13,9 +13,11 @@ from pixelpal.ingest.hashing import sha256_file
 from pixelpal.ingest.jobs import (
     EMBED_MODEL_ID,
     EXIF_MODEL_ID,
+    FACES_MODEL_ID,
     OCR_MODEL_ID,
     STAGE_EMBED_IMG,
     STAGE_EXIF,
+    STAGE_FACES,
     STAGE_OCR,
     STAGE_THUMB,
     THUMB_MODEL_ID,
@@ -25,12 +27,13 @@ from pixelpal.times import utc_text
 
 # ADR 0010: JPEG, HEIC, PNG and WebP.
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".heic", ".png", ".webp"}
-# Stage order: exif, thumb, embed_img, ocr, embed_txt. `embed_txt` is queued by the OCR stage,
-# when text was stored.
+# Stage order: exif, thumb, embed_img, faces, ocr, embed_txt. `embed_txt` is queued by the OCR
+# stage, when text was stored.
 PHOTO_STAGES = (
     (STAGE_EXIF, EXIF_MODEL_ID),
     (STAGE_THUMB, THUMB_MODEL_ID),
     (STAGE_EMBED_IMG, EMBED_MODEL_ID),
+    (STAGE_FACES, FACES_MODEL_ID),
     (STAGE_OCR, OCR_MODEL_ID),
 )
 MIN_AGE = timedelta(seconds=8)  # start value (ADR 0010)

@@ -53,3 +53,21 @@ class Settings(BaseSettings):
     ocr_min_boxes: int = 3  # start value
     ocr_languages: str = "en,hi"
     ocr_devanagari_rec_model: str = ""
+
+    # Faces (ADR 0009, 0011; architecture.md section 6). Model files live outside the repo; the
+    # sha256 of each file is checked before it loads. Every number is a start value, calibrated on
+    # the owner's labelled faces (spike S3). Quality = detector score * min(1, size / full_px).
+    faces_yunet_path: Path = Path(
+        "D:/pixelpal-cache/hf/hub/models--opencv--face_detection_yunet/snapshots/"
+        "3cc26e7f1014a5ee5d74a42acee58bafc9d0a310/face_detection_yunet_2023mar.onnx"
+    )
+    faces_yunet_sha256: str = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+    faces_sface_path: Path = Path(
+        "D:/pixelpal-cache/hf/hub/models--opencv--face_recognition_sface/snapshots/"
+        "3d7082438a6e4551e840c9b2bb60b71e8da4b524/face_recognition_sface_2021dec.onnx"
+    )
+    faces_sface_sha256: str = "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79"
+    faces_score_min: float = 0.7  # YuNet score
+    faces_min_px: int = 40  # smaller faces are stored but not clustered
+    faces_quality_full_px: int = 80  # at this size or more, size adds no penalty
+    faces_quality_min: float = 0.5  # the assigner (task 3.2) clusters only at or above this
