@@ -32,6 +32,7 @@ _TORCH_DTYPES = {
 _REFUSED_DTYPES = {"fp16", "float16", "half"}
 # Model card: queries take a task prefix, images take none (architecture.md section 6).
 _QUERY_PREFIX = "task: search result | query: "
+_DOCUMENT_PREFIX = "title: none | text: "
 
 
 class UnsupportedDtypeError(ValueError):
@@ -44,6 +45,8 @@ class Embedder(Protocol):
     def embed_images(self, images: list[bytes]) -> Vectors: ...
 
     def embed_text(self, queries: list[str]) -> Vectors: ...
+
+    def embed_documents(self, texts: list[str]) -> Vectors: ...
 
 
 def resolve_dtype(name: str) -> str:
@@ -89,6 +92,9 @@ class FakeEmbedder:
     def embed_text(self, queries: list[str]) -> Vectors:
         return normalise_float32(np.stack([self._vector(q.encode()) for q in queries]))
 
+    def embed_documents(self, texts: list[str]) -> Vectors:
+        return normalise_float32(np.stack([self._vector(b"doc:" + t.encode()) for t in texts]))
+
 
 class SentenceEmbedder:
     """EmbeddingGemma 2 through sentence-transformers. Build one per device, one at a time."""
@@ -116,5 +122,10 @@ class SentenceEmbedder:
 
     def embed_text(self, queries: list[str]) -> Vectors:
         prefixed = [_QUERY_PREFIX + q for q in queries]
+        raw = self._model.encode(prefixed, convert_to_numpy=True, batch_size=self._batch_size)
+        return normalise_float32(raw)
+
+    def embed_documents(self, texts: list[str]) -> Vectors:
+        prefixed = [_DOCUMENT_PREFIX + t for t in texts]
         raw = self._model.encode(prefixed, convert_to_numpy=True, batch_size=self._batch_size)
         return normalise_float32(raw)
