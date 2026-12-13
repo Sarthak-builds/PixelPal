@@ -9,7 +9,7 @@ from pixelpal.db.sql import load_sql
 from pixelpal.times import utc_text
 
 STAGE_EXIF = "exif"
-EXIF_MODEL_ID = "exif-v1"  # not a model: the version of our own EXIF code
+EXIF_MODEL_ID = "exif-v2"  # not a model: the version of our own EXIF code
 STAGE_THUMB = "thumb"
 THUMB_MODEL_ID = "thumb-v1"  # version of our own thumbnail code
 STAGE_FACES = "faces"

@@ -34,6 +34,7 @@ from pixelpal.perception.embedder import Embedder
 from pixelpal.perception.exif_tags import read_exif_tags
 from pixelpal.perception.exif_time import ResolvedTime, resolve_time
 from pixelpal.perception.faces import FaceDetector, FaceEmbedder, FaceParams, FoundFace, find_faces
+from pixelpal.perception.geo_tags import GeoTags, read_geo_tags
 from pixelpal.perception.id_docs import DocParams, IdDetection, classify_document
 from pixelpal.perception.masking import MaskedText, mask_ids
 from pixelpal.perception.ocr import OcrEngine, read_text
@@ -44,25 +45,39 @@ log = logging.getLogger("pixelpal.ingest")
 
 
 @dataclass(frozen=True)
+class ExifResult:
+    """Time (ADR 0008) and geo tags (ADR 0018) of one photo."""
+
+    time: ResolvedTime
+    geo: GeoTags
+
+
+@dataclass(frozen=True)
 class ExifStage:
-    """When was this photo taken? Reads EXIF from the bytes, then `resolve_time` (ADR 0008)."""
+    """When and where was this photo taken? Reads EXIF from the bytes (ADR 0008, 0018)."""
 
     home_tz: str
     name: str = STAGE_EXIF
     model_id: str = EXIF_MODEL_ID
 
-    def compute(self, source: SourceFile) -> ResolvedTime:
-        return resolve_time(
+    def compute(self, source: SourceFile) -> ExifResult:
+        time = resolve_time(
             filename=source.path.name,
             exif=read_exif_tags(source.data),
             mtime_utc=source.mtime_utc,
             home_tz=self.home_tz,
         )
+        return ExifResult(time=time, geo=read_geo_tags(source.data))
 
-    def save(self, conn: sqlcipher3.Connection, content_hash: str, result: ResolvedTime) -> None:
+    def save(self, conn: sqlcipher3.Connection, content_hash: str, result: ExifResult) -> None:
+        time, geo = result.time, result.geo
         conn.execute(
             load_sql("internal/update_photo_time.sql"),
-            (utc_text(result.taken_at_utc), result.time_source, result.confidence, content_hash),
+            (utc_text(time.taken_at_utc), time.time_source, time.confidence, content_hash),
+        )
+        conn.execute(
+            load_sql("internal/update_photo_geo.sql"),
+            (geo.lat, geo.lon, geo.camera_make, geo.camera_model, content_hash),
         )
 
 

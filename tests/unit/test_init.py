@@ -64,13 +64,17 @@ def test_init_creates_photos_table_with_time_columns_when_real_schema_is_used(
     conn = open_encrypted(db, key_store.key)
     columns = {row[1] for row in conn.execute("pragma table_info(photos)")}
     conn.close()
-    # ADR 0006 (identity) and ADR 0008 (time source and confidence).
+    # ADR 0006 (identity), ADR 0008 (time source and confidence), ADR 0018 (GPS and camera).
     assert columns == {
         "content_hash",
         "taken_at_utc",
         "time_source",
         "time_confidence",
         "recorded_at",
+        "gps_lat",
+        "gps_lon",
+        "camera_make",
+        "camera_model",
     }
 
 
