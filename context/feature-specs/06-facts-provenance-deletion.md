@@ -106,7 +106,7 @@ Tests: 1. test_forget_writes_audit_row_without_identifier 2. test_forget_warns_w
 Build: `pp forget <photo|person|document> <id>`, warning, golden test.
 
 ## Interfaces
-`record_derivation(step, version, params, input_hash) -> DerivationId | None`; `upsert_fact(draft) -> FactId`; `current_facts(at) -> list[Fact]`; `explain(kind, id) -> ProvenanceTree`; `run_consolidation(steps) -> RunReport`; `forget(kind, id) -> DeletionReport`.
+`record_derivation(conn, step, version, params, input_hash, *, now) -> DerivationId | None`; `add_lineage(conn, derivation_id, output, inputs) -> None`; `upsert_fact(draft) -> FactId`; `current_facts(at) -> list[Fact]`; `explain(kind, id) -> ProvenanceTree`; `run_consolidation(steps) -> RunReport`; `forget(kind, id) -> DeletionReport`.
 
 ## Security notes
 No raw ID number in `facts`, `lineage`, `deletions`, `audit_log`, logs, or test output. Tombstones hold keyed HMACs only. `llm_generated` rows are never read (firewall, architecture §4.2). Forget runs in one transaction and ends with the physical sweep. Backups count as incomplete deletion until they rotate.
