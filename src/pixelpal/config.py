@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,6 +33,15 @@ class Settings(BaseSettings):
     # Search (ADR 0014; architecture.md section 8). RRF weights are in the order
     # (fts, img, txt); PP_SEARCH_RRF_WEIGHTS is a JSON list. Equal weights until an eval says else.
     search_rrf_weights: list[float] = Field(default_factory=lambda: [1.0, 1.0, 1.0])
+
+    @field_validator("search_rrf_weights")
+    @classmethod
+    def _three_rrf_weights(cls, weights: list[float]) -> list[float]:
+        # One weight per retriever (fts, img, txt); a wrong count must fail at load, not mid-query.
+        if len(weights) != 3:
+            raise ValueError("search_rrf_weights needs three values (fts, img, txt)")
+        return weights
+
     search_depth: int = 100  # items each retriever returns
     search_limit: int = 20  # items the fused list returns
     # At or below this many candidates, score vectors exactly with numpy instead of the vec0 index.

@@ -23,6 +23,7 @@ from pixelpal.times import utc_text
 Retriever = Literal["fts", "img", "txt"]
 _ORDER: tuple[Retriever, ...] = ("fts", "img", "txt")
 _MAX_YEAR = 9999
+_WIDEN_FACTOR = 4  # how much more the index returns when a date filter removes hits
 
 
 class SearchFilters(BaseModel):
@@ -123,15 +124,22 @@ def _knn_ranking(
     depth: int,
 ) -> list[str]:
     year_min, year_max = filters.year_range()
-    params = {
-        "query": query_vector.tobytes(),
-        "depth": depth,
-        "year_min": year_min,
-        "year_max": year_max,
-    }
-    rows = conn.execute(load_sql(f"queries/find_photos_rrf_knn_{kind}.sql"), params)
-    # The index filters by year only. A finer date filter is applied here, still before fusion.
-    return [row[0] for row in rows if row[0] in candidates]
+    sql = load_sql(f"queries/find_photos_rrf_knn_{kind}.sql")
+    fetch = depth
+    while True:
+        params = {
+            "query": query_vector.tobytes(),
+            "depth": fetch,
+            "year_min": year_min,
+            "year_max": year_max,
+        }
+        rows = [row[0] for row in conn.execute(sql, params)]
+        # The index filters by year only. A finer date filter is applied here, still before
+        # fusion. When it removes too many rows, ask the index for more until it runs dry.
+        kept = [h for h in rows if h in candidates]
+        if len(kept) >= depth or len(rows) < fetch:
+            return kept[:depth]
+        fetch *= _WIDEN_FACTOR
 
 
 def _vector_ranking(

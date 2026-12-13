@@ -126,3 +126,21 @@ def test_date_range_excludes_photo_when_outside_range(conn: sqlcipher3.Connectio
     results = find_photos(conn, EMBEDDER, "beach", window, settings())
 
     assert [r.content_hash for r in results] == ["dec"]
+
+
+def test_date_range_keeps_hits_when_index_top_results_fall_outside_range(
+    conn: sqlcipher3.Connection,
+) -> None:
+    for n in range(4):
+        add_photo(conn, f"jun{n}", 2024, "beach")
+    add_photo(conn, "dec", 2024, "mountain")
+    conn.execute("update photos set taken_at_utc = '2024-12-01T00:00:00Z' where content_hash='dec'")
+    window = SearchFilters(
+        start=datetime(2024, 11, 1, tzinfo=UTC), end=datetime(2025, 1, 1, tzinfo=UTC)
+    )
+
+    results = find_photos(
+        conn, EMBEDDER, "beach", window, settings(search_depth=2, search_exact_threshold=0)
+    )
+
+    assert [r.content_hash for r in results] == ["dec"]
