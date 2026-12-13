@@ -29,3 +29,10 @@ class Settings(BaseSettings):
     embedder_dtype: str = "bf16"  # "bf16" or "fp32"; fp16 is refused (silent NaN)
     embedder_vision_budget: int = 280
     embedder_batch_size: int = 8
+
+    # OCR (ADR 0007, 0009). The gate runs one text-box detector pass; recognition runs only when it
+    # finds at least `ocr_min_boxes` boxes. The Devanagari recogniser is a model file chosen by the
+    # owner (PP_OCR_DEVANAGARI_REC_MODEL); empty means the default English recogniser only.
+    ocr_min_boxes: int = 3  # start value
+    ocr_languages: str = "en,hi"
+    ocr_devanagari_rec_model: str = ""

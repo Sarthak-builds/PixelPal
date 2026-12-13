@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 from PIL import ExifTags, Image
 
+from pixelpal.perception.id_docs import verhoeff_valid
+
 
 class FakeKeyStore:
     """A key store that keeps the key in memory. A fake, not a mock: it really stores."""
@@ -52,3 +54,8 @@ def make_jpeg(
     buffer = io.BytesIO()
     Image.new("RGB", (8, 8), (10, 20, 30)).save(buffer, "JPEG", exif=exif)
     return buffer.getvalue()
+
+
+def make_valid_aadhaar(prefix11: str) -> str:
+    """Append the check digit that makes Verhoeff pass. Never write a valid number as a literal."""
+    return next(prefix11 + d for d in "0123456789" if verhoeff_valid(prefix11 + d))

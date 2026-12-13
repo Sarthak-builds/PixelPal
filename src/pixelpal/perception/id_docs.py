@@ -47,6 +47,8 @@ _AADHAAR_RE = re.compile(
     rf"(?<![0-9])[{_DIGIT_LIKE}]{{4}}([ -]?)[{_DIGIT_LIKE}]{{4}}\1[{_DIGIT_LIKE}]{{4}}"
     r"(?![0-9])"
 )
+_LONG_RUN_RE = re.compile(r"[0-9]{13,}")  # too long for a plain number; windows are checked
+_AADHAAR_LEN = 12
 _PAN_RE = re.compile(rf"(?<![0-9])[A-Z]{{5}}[{_DIGIT_LIKE}]{{4}}[A-Z](?![0-9])")
 
 
@@ -75,8 +77,17 @@ def verhoeff_valid(digits: str) -> bool:
 
 
 def find_candidates(text: str) -> list[IdCandidate]:
-    found = _find_aadhaar(text) + _find_pan(text)
-    return sorted(found, key=lambda c: c.start)
+    found = _find_aadhaar(text) + _find_long_runs(text) + _find_pan(text)
+    return _drop_overlaps(sorted(found, key=lambda c: (c.start, -c.end)))
+
+
+def _drop_overlaps(sorted_found: list[IdCandidate]) -> list[IdCandidate]:
+    # The masker rewrites spans left to right, so two spans must never share a character.
+    kept: list[IdCandidate] = []
+    for c in sorted_found:
+        if not kept or c.start >= kept[-1].end:
+            kept.append(c)
+    return kept
 
 
 def _find_aadhaar(text: str) -> list[IdCandidate]:
@@ -88,6 +99,27 @@ def _find_aadhaar(text: str) -> list[IdCandidate]:
         value = normalise_digits(raw)
         if verhoeff_valid(value):
             out.append(IdCandidate("aadhaar", m.start(), m.end(), value))
+    return out
+
+
+def _find_long_runs(text: str) -> list[IdCandidate]:
+    """A valid 12-digit window inside a run of 13 or more digits is still a number.
+
+    Windows are taken left to right without overlap. Once one is masked, the digits that remain
+    next to it no longer make a 12-digit run.
+    """
+    out: list[IdCandidate] = []
+    for m in _LONG_RUN_RE.finditer(text):
+        run, i = m.group(), 0
+        while i + _AADHAAR_LEN <= len(run):
+            window = run[i : i + _AADHAAR_LEN]
+            if verhoeff_valid(window):
+                out.append(
+                    IdCandidate("aadhaar", m.start() + i, m.start() + i + _AADHAAR_LEN, window)
+                )
+                i += _AADHAAR_LEN
+            else:
+                i += 1
     return out
 
 

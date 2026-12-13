@@ -124,3 +124,21 @@ def test_no_valid_number_survives_when_text_is_random(text: str) -> None:
 def _valid_12_digit_runs_left(text: str) -> bool:
     compact = re.sub(r"(?<=\d)[ -](?=\d)", "", text)
     return any(verhoeff_valid(m) for m in re.findall(r"(?<!\d)\d{12}(?!\d)", compact))
+
+
+def test_valid_window_masked_when_inside_longer_digit_run() -> None:
+    number = make_valid_aadhaar("23456789012")
+    # 13 digits: a valid 12-digit window with a digit on each side of it.
+    for text in (f"7{number}", f"{number}7", f"77{number}77"):
+        out = mask_ids(f"ref {text} end", hmac_key=KEY).text
+
+        assert number not in out
+        assert not _valid_windows_left(out)
+
+
+def _valid_windows_left(text: str) -> bool:
+    return any(
+        verhoeff_valid(run[i : i + 12])
+        for run in re.findall(r"\d{12,}", text)
+        for i in range(len(run) - 11)
+    )
