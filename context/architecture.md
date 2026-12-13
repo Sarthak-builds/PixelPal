@@ -113,7 +113,7 @@ Arrows mean "may import".
 - **Faces:** YuNet at score ≥ 0.7, align on 5 landmarks, SFace embed, L2-normalise. Face quality comes from the YuNet score and the face size only (formula and 0.5 threshold in config). Faces under about 40 px stay as observations but skip clustering (*start value*). SFace dimension is 128 (measured, task 3.1); cosine threshold **[unverified]**; calibrate on about 200 labelled faces.
 - **OCR is gated:** run only on screenshots, document-like images, and photos with detected text boxes. Add the Devanagari recognizer when needed. Kannada and Bengali are out of scope. English and Hindi only. Mask in memory; raw OCR text never reaches the DB, a log, or a test output. Spike S4 measures OCR on specimen cards.
 - **Document detection** (details go to the phase 04 grill, with the Aadhaar legal check) fuses three signals: regexes (Aadhaar with Verhoeff, masked Aadhaar, VID, PAN, passport MRZ), keyword hits, and zero-shot image similarity. Assign a type when a checksum-valid number exists, or when ≥ 2 keywords match and the zero-shot margin is ≥ 0.05 (*start value*). Replace every ID number with its masked form before any write. Store a keyed HMAC of the number so two photos of one card join one document entity.
-- **Places** (details go to the phase 05 grill): POI table from an OSM extract (cafe, restaurant, park, gym, hotel…). Query POIs within 100 m, score `exp(-d/40m)` (*start value*). OSM coverage of cafes in Indian cities **[unknown]**; zero-shot scene labels back it up.
+- **Places** (ADR 0018): POI table from an OSM extract (cafe, restaurant, park, gym, hotel…). Query POIs within 100 m, score `exp(-d/40m)` (*start value*). OSM coverage of cafes in Indian cities **[unknown]**; zero-shot scene labels back it up.
 - **Captions** are not in the MVP (phase 10). They will be `llm_generated`.
 
 ## 7. Memory builder
@@ -125,7 +125,7 @@ Mode `You-test` (ADR 0011). Only camera photos form episodes: EXIF camera make o
 Each consolidation re-segments all camera photos (cheap: one sort). An incremental tail version is built only if a measurement shows the full run is slow. Episode ids stay stable when photo-set Jaccard ≥ 0.5. Titles are templates, not LLM text.
 
 ### 7.3 Entities
-Details go to the phase 05 grill (home, work, places) and the phase 04 grill (document entities). Current proposal: home = DBSCAN cluster (about 200 m) with most distinct local nights (20:00–05:00). Work = cluster with most distinct weekdays 09:00–18:00. Both need ≥ 5 days. Both are facts that await user confirmation. Document entities are keyed by `number_hmac`.
+Places, home, and trips: ADR 0018. Home = DBSCAN cluster (about 200 m) with most distinct local nights (20:00–05:00), ≥ 5 days; it is a proposal the owner confirms. Work is dropped from the MVP. Document entities are keyed by `number_hmac`.
 
 ### 7.4 Facts (bi-temporal)
 Mode `You-test` (ADR 0013). Two timelines per fact: world time (`valid_from`, `valid_to`) and record time (`recorded_at`, `expired_at`). A predicate registry replaces any LLM judge. Queries and the UI read "current" only; an "as known at" read exists in the Python API and `pp explain`.
@@ -134,7 +134,7 @@ Mode `You-test` (ADR 0013). Two timelines per fact: world time (`valid_from`, `v
 |---|---|---|
 | `companion_of` | many | ≥ 3 episodes on ≥ 2 days |
 | `visits` | many | ≥ 2 episodes at place |
-| `home_area`, `work_place` | one | night / weekday rule, ≥ 5 days |
+| `home_area` | one | night rule, ≥ 5 days, owner confirmed (ADR 0018) |
 | `holds_aadhaar`, `holds_pan`, `holds_passport`, `holds_dl` | one | checksum-valid or ≥ 0.9 confidence |
 | `lives_in`, `relation_to_self` | one | user statements only |
 
@@ -143,7 +143,7 @@ Mode `You-test` (ADR 0013). Two timelines per fact: world time (`valid_from`, `v
 `fact_key` = truncated SHA-256 of `subj|pred|obj|day-bucket(valid_from)`. For `one` predicates, a new fact with a different object closes the older one (`valid_to = new.valid_from`, `expired_at = now`, `superseded_by`). Quality gate before commit: predicate in registry, entities exist, support met, confidence ≥ 0.5. "Current" = `expired_at IS NULL AND (valid_to IS NULL OR valid_to > :t)`. Multi-hop questions use a recursive CTE capped at depth 3.
 
 ### 7.5 Consolidation
-Runs at the end of `pp index` and with `pp consolidate`. No scheduler, no idle or power detection in the MVP (ADRs 0010, 0011). Steps, each one derivation run: assign faces; re-segment all camera photos; refresh episode data; recompute facts and closure; recompute home/work (phase 05); rebuild `vec_txt_fact`; push low-margin items to the review queue. Optional LLM text is phase 10.
+Runs at the end of `pp index` and with `pp consolidate`. No scheduler, no idle or power detection in the MVP (ADRs 0010, 0011). Steps, each one derivation run: assign faces; re-segment all camera photos; refresh episode data; recompute facts and closure; recompute home (phase 05); rebuild `vec_txt_fact`; push low-margin items to the review queue. Optional LLM text is phase 10.
 
 ### 7.6 Provenance
 `explain(kind, id)` walks `lineage` (L1–L4 rows) down to photo hashes and returns a tree (process, version, model, confidence, trust tier). Every answer stores a `provenance_id` listing the episode, fact, and photo ids it used. Metrics: coverage and precision.

@@ -59,6 +59,12 @@ One unit of work: one photo, one stage, one model version. States: pending, runn
 **Thumbnail**:
 A 256 px JPEG stored in the encrypted database. It is made from pixels only, so it holds no EXIF and no GPS.
 
+**OCR gate**:
+One text-box detector pass. Text recognition runs only when the detector finds enough boxes (`ocr_min_boxes`).
+
+**Hybrid search**:
+Text search (FTS5) and image and text vector search, combined with reciprocal rank fusion (RRF, k = 60) after the hard filters are applied.
+
 ## People and corrections
 
 **Person**:
@@ -74,12 +80,18 @@ One of up to 20 diverse, high-quality faces that represent a person.
 **Core point**:
 A face with at least three close matches. It can start a new person.
 
+**Hidden person**:
+A new person who has fewer than three faces. It becomes visible at three faces.
+
 **Correction**:
 A user action stored as a replayable row. It survives every re-run.
 _Avoid_: edit, override
 
 **Review queue**:
 Low-confidence items shown to the user as yes/no cards.
+
+**Review item**:
+One card in the review queue: a merge proposal, a low-margin face, or a self proposal. Nothing is applied without the user's answer.
 
 **Tombstone**:
 A marker left when a person is merged. It redirects old references. After a hard forget, a keyed-HMAC tombstone blocks the same file from being ingested again.
@@ -94,7 +106,19 @@ _Avoid_: file, scan
 Replacing an ID number with its masked form before any write.
 
 **Sensitive tier**:
-Data that needs a PIN reveal: document text and document images.
+Data that needs a PIN reveal: document text and document images. A photo with a document detection belongs to it. Its thumbnail is blurred and the sharp one is not kept.
+
+**ID detection**:
+One ID number found in OCR text: its kind, the masked number, and the keyed HMAC. The raw number is never stored.
+
+**Number HMAC**:
+A keyed HMAC of an ID number. The key lives in a second keyring entry. It lets two photos of one document share one entity without storing the number.
+
+**Reveal**:
+Opening the original of a document after a correct PIN. Every reveal and every failed try is written to the audit log.
+
+**Audit log**:
+An append-only table. It holds reveals, failed PIN tries, and PIN changes. It never holds query text, photo content, or names.
 
 **Migration**:
 A numbered SQL file (`sql/schema/NNNN_name.sql`) that changes the schema one step. It is applied once, in order, and never edited afterwards.
