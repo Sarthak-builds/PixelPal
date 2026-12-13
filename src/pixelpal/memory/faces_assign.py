@@ -25,6 +25,7 @@ Vector = NDArray[np.float32]
 
 # How many neighbours the KNN returns. Wider than min_faces so a second-best person can show up.
 KNN_K = 10
+DEFAULT_MAX_EXEMPLARS = 20
 
 
 @dataclass(frozen=True)
@@ -49,7 +50,7 @@ def face_key(face: FaceId) -> str:
     return f"{face[0]}:{face[1]}"
 
 
-def _split_key(key: str) -> FaceId:
+def split_key(key: str) -> FaceId:
     content_hash, index = key.rsplit(":", 1)
     return content_hash, int(index)
 
@@ -91,7 +92,7 @@ def _neighbours(
     rows = conn.execute(
         load_sql("internal/knn_clustered_faces.sql"), (vector.tobytes(), KNN_K)
     ).fetchall()
-    return [_split_key(k) for k, d in rows if d <= max_dist and _split_key(k) != face]
+    return [split_key(k) for k, d in rows if d <= max_dist and split_key(k) != face]
 
 
 def _candidate_persons(conn: sqlcipher3.Connection, neighbours: list[FaceId]) -> set[int]:
@@ -175,7 +176,7 @@ def assign_faces(
     now: str,
     min_faces: int = 3,
     margin_min: float = 0.05,
-    max_exemplars: int = 20,
+    max_exemplars: int = DEFAULT_MAX_EXEMPLARS,
 ) -> list[Assignment]:
     """Assign each face in order, on the writer connection. Use `assign_new_faces` from outside."""
     params = AssignParams(max_dist, min_faces, margin_min, max_exemplars, now)
@@ -189,7 +190,7 @@ def assign_new_faces(
     max_dist: float,
     min_faces: int = 3,
     margin_min: float = 0.05,
-    max_exemplars: int = 20,
+    max_exemplars: int = DEFAULT_MAX_EXEMPLARS,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> list[Assignment]:
     """The public entry (spec 03, section Interfaces): one writer job, so one transaction."""
