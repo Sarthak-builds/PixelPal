@@ -16,6 +16,7 @@ from pixelpal.config import Settings
 from pixelpal.db.backup import backup_database
 from pixelpal.db.connection import InvalidKeyError, WrongKeyError, open_encrypted
 from pixelpal.db.init import AlreadyInitialisedError, init_database
+from pixelpal.db.reference import read_reference_records
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
 from pixelpal.doctor import DiskFree, exit_code, format_report, run_doctor
@@ -67,7 +68,7 @@ from pixelpal.perception.embedder import Embedder, SentenceEmbedder
 from pixelpal.perception.faces import FaceEngine, FaceParams, OpenCvFaceEngine
 from pixelpal.perception.id_docs import DocParams
 from pixelpal.perception.ocr import OcrEngine, RapidOcrEngine
-from pixelpal.perception.places import load_reference
+from pixelpal.perception.places import ReferenceData
 from pixelpal.query.find_photos import SearchFilters
 from pixelpal.security.keys import (
     KEYRING_HMAC_USER,
@@ -181,6 +182,11 @@ async def _run_if_pending[R](
     return await run_stage(writer, make_stage(), now)
 
 
+def _load_reference(path: Path) -> ReferenceData:
+    records = read_reference_records(path)
+    return ReferenceData.from_records(records.pois, records.localities)
+
+
 async def _run_places(
     writer: Writer, settings: Settings, now: Callable[[], datetime]
 ) -> StageReport:
@@ -198,7 +204,7 @@ async def _run_places(
         STAGE_PLACES,
         PLACES_MODEL_ID,
         lambda: PlaceStage(
-            reference=load_reference(path),
+            reference=_load_reference(path),
             settings=settings,
             config=PlaceScoringConfig.from_settings(settings),
         ),

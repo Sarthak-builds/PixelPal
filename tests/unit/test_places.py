@@ -2,14 +2,20 @@ import socket
 from pathlib import Path
 
 import pytest
-from places_fixture import FAR_AWAY, LOCALITIES, NEAR_CAFE, POIS, fake_reference
+from places_fixture import (
+    FAR_AWAY,
+    LOCALITIES,
+    NEAR_CAFE,
+    POIS,
+    fake_reference,
+    load_reference,
+)
 from scripts.build_reference import write_reference_file
 
 from pixelpal.config import Settings
 from pixelpal.perception.geo import GeoPoint
 from pixelpal.perception.places import (
     ReferenceData,
-    load_reference,
     lookup_locality,
     lookup_places,
 )

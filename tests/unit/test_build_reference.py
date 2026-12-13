@@ -1,10 +1,10 @@
 from pathlib import Path
 
-from places_fixture import FAR_AWAY, NEAR_CAFE, fake_reference
+from places_fixture import FAR_AWAY, NEAR_CAFE, fake_reference, load_reference
 from scripts.build_reference import build_reference
 
 from pixelpal.config import Settings
-from pixelpal.perception.places import load_reference, lookup_locality, lookup_places
+from pixelpal.perception.places import lookup_locality, lookup_places
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "reference"
 
