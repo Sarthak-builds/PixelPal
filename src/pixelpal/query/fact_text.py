@@ -58,9 +58,7 @@ def _document_type(conn: sqlcipher3.Connection, reference: str) -> str:
     kind, value = _split(reference)
     if kind != "document" or not value.isdigit():
         return "document"
-    row = conn.execute(
-        load_sql("internal/select_document_type.sql"), {"id": int(value)}
-    ).fetchone()
+    row = conn.execute(load_sql("internal/select_document_type.sql"), {"id": int(value)}).fetchone()
     return "document" if row is None else str(row[0]).replace("_", " ")
 
 
