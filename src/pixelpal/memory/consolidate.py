@@ -174,12 +174,15 @@ def consolidate_connection(
     places = rebuild_places(conn, now)  # reads the new episodes
     home_proposed = queue_home(conn, params.home, now)
     trips = regroup_trips(conn, params.trip, now)  # after episodes and home
+    merges_proposed = propose_merges(conn, params, now)
+    low_margin_queued = queue_low_margin(conn, now)
+    self_proposed = propose_self(conn, now)
     return ConsolidateReport(
         assigned=sum(r.outcome in ("joined", "created") for r in results),
         deferred=sum(r.outcome == "deferred" for r in results),
-        merges_proposed=propose_merges(conn, params, now),
-        low_margin_queued=queue_low_margin(conn, now),
-        self_proposed=propose_self(conn, now),
+        merges_proposed=merges_proposed,
+        low_margin_queued=low_margin_queued,
+        self_proposed=self_proposed,
         episodes=episodes,
         home_proposed=home_proposed,
         trips=trips,
