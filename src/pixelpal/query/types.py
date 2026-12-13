@@ -72,6 +72,16 @@ class Answer:
     provenance_id: int | None = None
 
 
+@dataclass(frozen=True)
+class PlanResult:
+    """What one intent SQL gave: display rows, and the ids the answer used (its provenance)."""
+
+    rows: list[dict[str, Any]] = field(default_factory=list)
+    episode_ids: tuple[int, ...] = ()
+    fact_ids: tuple[int, ...] = ()
+    photo_ids: tuple[str, ...] = ()
+
+
 class QueryState(TypedDict, total=False):
     raw: str
     text: str  # normalized
@@ -82,6 +92,7 @@ class QueryState(TypedDict, total=False):
     intent: str
     intent_score: float
     rows: list[Any]
+    plan: PlanResult
     answer: Answer
 
 
