@@ -142,3 +142,50 @@ def _valid_windows_left(text: str) -> bool:
         for run in re.findall(r"\d{12,}", text)
         for i in range(len(run) - 11)
     )
+
+
+def test_spaced_run_number_masked_when_split_by_spaces() -> None:
+    number = make_valid_aadhaar("23456789012")
+    # A longer spaced run; the valid number starts one digit later and is grouped 3-4-4.
+    run = f"7 {number[:3]} {number[3:7]} {number[7:]}"
+
+    result = mask_ids(f"id {run} end", hmac_key=KEY)
+
+    assert [d.kind for d in result.detections] == ["aadhaar"]
+    assert f"XXXX XXXX {number[-4:]}" in result.text
+    assert result.text.startswith("id 7 ")  # the digit before the number stays
+
+
+def test_trailing_digit_kept_when_aadhaar_is_followed_by_spaced_digit() -> None:
+    number = make_valid_aadhaar("23456789012")
+    spaced = f"{number[:4]} {number[4:8]} {number[8:]}"
+
+    result = mask_ids(f"ref {spaced} 3 end", hmac_key=KEY)
+
+    assert result.text == f"ref XXXX XXXX {number[-4:]} 3 end"
+
+
+@given(
+    cuts=st.lists(st.integers(min_value=1, max_value=11), max_size=4, unique=True),
+    sep=st.sampled_from([" ", "-"]),
+    before=st.text(alphabet="0123456789", max_size=3),
+)
+def test_number_masked_for_any_grouping_inside_a_spaced_run(
+    cuts: list[int], sep: str, before: str
+) -> None:
+    number = make_valid_aadhaar("23456789012")
+    points = [0, *sorted(cuts), 12]
+    groups = [number[a:b] for a, b in zip(points, points[1:], strict=False)]
+    text = f"id {sep.join([before, *groups]) if before else sep.join(groups)} end"
+
+    result = mask_ids(text, hmac_key=KEY)
+
+    compact = re.sub(r"(?<=\d)[ -](?=\d)", "", result.text)
+    leftover = [
+        run[k : k + 12]
+        for run in re.findall(r"\d{12,}", compact)
+        for k in range(len(run) - 11)
+        if verhoeff_valid(run[k : k + 12])
+    ]
+    assert result.detections
+    assert leftover == []
