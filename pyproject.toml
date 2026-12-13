@@ -4,11 +4,13 @@ version = "0.0.0"
 description = "A local, Windows-first memory for a personal photo gallery."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "dateparser>=1.5.1",
     "keyring>=25.7.0",
     "numpy>=2.5.5",
     "pillow>=13.0.0",
     "pillow-heif>=1.9.0",
     "pydantic-settings",
+    "rapidfuzz>=3.14.7",
     "scipy>=1.18.1",
     "sqlcipher3-wheels>=0.5.7",
     "sqlite-vec>=0.1.9",
