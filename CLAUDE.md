@@ -39,7 +39,7 @@ run worker:       uv run pp scan && uv run pp index   # index runs exif, thumb, 
 ask:              uv run pp ask "<query>" [--year N] [--limit N]   # photo ids, score, provenance
 people:           uv run pp people [--all]   # persons: id, name, face count, self, aliases (counts only)
 review:           uv run pp review [--limit N]   # answer open review items; no answer, no change
-correct:          uv run pp correct rename|add-alias|merge|split|assign|not-this-person|confirm-self ...
+correct:          uv run pp correct rename|add-alias|merge|split|assign|not-this-person|confirm-self|set-place|rename-place ...
 pin:              uv run pp pin set   # set or change the PIN (asks for the old PIN when one exists)
 places:           uv run pp places [--limit N]   # places: id, name, kind, episode count, photo count; then locality-only and no-place photo counts (no coordinates)
 episodes:         uv run pp episodes [--limit N]   # episodes, newest first: id, start_utc, end_utc, photo count, place or -, person count (no coordinates)
