@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { BookOpen, Database, Download, Home, Menu, Monitor, Moon, PanelLeft, ShieldCheck, Info, Sun } from "lucide-react";
+import { BookOpen, Database, Home, Mail, Menu, Monitor, Moon, PanelLeft, ShieldCheck, Info, Sun } from "lucide-react";
 import { ROUTES, useSidebar, useTheme, type Route } from "../lib/hooks";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 
-// The download page is a separate page (download/), not a route of this app.
-export const DOWNLOAD_HREF = "download/";
+// The waitlist page is a separate page (waitlist/), not a route of this app. No download yet.
+export const WAITLIST_HREF = "waitlist/";
 export const LABEL: Record<Route, string> = { home: "Home", "how-it-works": "How it works", data: "Data", privacy: "Privacy", about: "About" };
 const ICON: Record<Route, typeof Home> = { home: Home, "how-it-works": BookOpen, data: Database, privacy: ShieldCheck, about: Info };
 const GROUP: [string, Route[]][] = [["Overview", ["home"]], ["Learn", ["how-it-works", "data"]], ["Trust", ["privacy", "about"]]];
@@ -35,8 +35,8 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
 }
 
 // Floating pill nav for the home and download pages.
-// `base` is the path to the landing page: "" on the landing page, "../" on the download page.
-export function PillNav({ base = "", downloadHref = DOWNLOAD_HREF }: { base?: string; downloadHref?: string }) {
+// `base` is the path to the landing page: "" on the landing page, "../" on the waitlist page.
+export function PillNav({ base = "", waitlistHref = WAITLIST_HREF }: { base?: string; waitlistHref?: string }) {
   const [open, setOpen] = useState(false);
   const { theme, cycle } = useTheme();
   const ThemeIcon = theme === "dark" ? Moon : theme === "light" ? Sun : Monitor;
@@ -50,13 +50,13 @@ export function PillNav({ base = "", downloadHref = DOWNLOAD_HREF }: { base?: st
           ))}
         </nav>
         <button onClick={cycle} aria-label={`Theme: ${theme}. Click to change.`} title={`Theme: ${theme}`} className="grid size-9 cursor-pointer place-items-center rounded-full border border-[#ddd] bg-white transition-colors hover:bg-[#f0f0f0]"><ThemeIcon className="size-4" /></button>
-        <Button asChild size="sm" className="bg-black text-white"><a href={downloadHref}>Download</a></Button>
+        <Button asChild size="sm" className="bg-black text-white"><a href={waitlistHref}>Join the waitlist</a></Button>
         <button className="grid size-9 cursor-pointer place-items-center rounded-full md:hidden" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}><Menu className="size-5" /></button>
       </div>
       {open && (
         <nav aria-label="Pages" className="mt-2 animate-rise rounded-2xl bg-white p-2 text-[#171717] shadow-[0_8px_30px_rgb(0_0_0/18%)] md:hidden">
           {ROUTES.map((r) => <a key={r} href={`${base}#/${r}`} onClick={() => setOpen(false)} className="block rounded-xl px-4 py-3 text-sm hover:bg-[#f0f0f0]">{LABEL[r]}</a>)}
-          <a href={downloadHref} className="block rounded-xl px-4 py-3 text-sm font-medium hover:bg-[#f0f0f0]">Download</a>
+          <a href={waitlistHref} className="block rounded-xl px-4 py-3 text-sm font-medium hover:bg-[#f0f0f0]">Join the waitlist</a>
         </nav>
       )}
     </header>
@@ -100,7 +100,7 @@ export function DocsShell({ route, children }: { route: Route; children: ReactNo
             </div>
           ))}
         </nav>
-        <a href={DOWNLOAD_HREF} title="Download" className={cn("flex w-full items-center justify-center gap-2 rounded-full bg-text px-3 py-2 text-sm font-medium text-bg transition-opacity hover:opacity-85")}><Download className="size-4 shrink-0" />{!collapsed && "Download"}</a>
+        <a href={WAITLIST_HREF} title="Join the waitlist" className={cn("flex w-full items-center justify-center gap-2 rounded-full bg-text px-3 py-2 text-sm font-medium text-bg transition-opacity hover:opacity-85")}><Mail className="size-4 shrink-0" />{!collapsed && "Join the waitlist"}</a>
         <div className="w-full"><ThemeSwitch compact={collapsed} /></div>
       </aside>
       <main className="mx-auto w-full max-w-[920px] px-4 py-8 md:px-10 md:py-12">{children}</main>

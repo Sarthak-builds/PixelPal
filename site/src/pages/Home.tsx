@@ -1,4 +1,4 @@
-import { Check, Fingerprint, MapPin, Users, CalendarDays, FileText } from "lucide-react";
+import { Check, Fingerprint, MapPin, Users, CalendarDays, Images } from "lucide-react";
 import { HeroDemo } from "../components/HeroDemo";
 import { Reveal } from "../components/Reveal";
 import { Button } from "../components/ui/button";
@@ -9,17 +9,18 @@ const ASKS = [
   { icon: Users, t: "Who was there?", d: "Name a person once. PixelPal finds them across years of photos, and asks you before it merges two faces.", q: "“Who was with me last summer?”", r: "3 people · 8 photos" },
   { icon: CalendarDays, t: "When did it happen?", d: "Dates, festivals, and ranges. “Last week” and “Diwali” both work.", q: "“Photos from Holi 2022”", r: "12 photos · 18 Mar 2022" },
   { icon: MapPin, t: "Where were we?", d: "Places and trips come from photo GPS, grouped by day. Your own names win over automatic ones.", q: "“Where did we go in May 2022?”", r: "Norway · 86 photos · 5 days" },
-  { icon: FileText, t: "Which document?", d: "Reads text in cards and papers, keeps only the masked number, and blurs the photo until you enter your PIN.", q: "“Find my passport photo”", r: "XXXXXXX 4821 · Sensitive" },
+  { icon: Images, t: "What does it look like?", d: "Describe a photo in plain words and PixelPal finds it by what the photos look like.", q: "“A beach at sunset”", r: "24 photos" },
 ];
 
 export function Home() {
   return (
     <>
       <section className="relative overflow-clip bg-[radial-gradient(60%_40%_at_15%_70%,rgb(255_190_160/55%),transparent_70%),radial-gradient(50%_35%_at_85%_60%,rgb(255_170_150/45%),transparent_70%),radial-gradient(70%_30%_at_50%_100%,var(--color-sky-glow),transparent_75%),linear-gradient(180deg,var(--color-sky-top)_0%,var(--color-sky-mid)_50%,var(--color-sky-low)_100%)] px-4 pt-36 text-center text-white">
+        <p className="mx-auto mb-6 inline-flex animate-rise items-center gap-2 rounded-full border border-white/40 bg-white/15 px-4 py-1.5 text-sm text-white backdrop-blur"><span className="size-2 rounded-full bg-[#ffd36b]" aria-hidden="true" />In building. Windows first.</p>
         <h1 className="mx-auto max-w-[14ch] animate-rise text-[clamp(2.5rem,7vw,5rem)] font-semibold tracking-[-0.05em] [text-shadow:0_2px_30px_rgb(0_0_0/25%)]">Ask your photos. See the proof.</h1>
-        <p style={{ animationDelay: "120ms" }} className="mx-auto mt-6 max-w-[56ch] animate-rise text-xl leading-snug text-white/90">PixelPal is a private memory for your photo gallery. It runs on your computer. Ask who, when, where, or which document, and every answer shows the photos behind it.</p>
+        <p style={{ animationDelay: "120ms" }} className="mx-auto mt-6 max-w-[56ch] animate-rise text-xl leading-snug text-white/90">PixelPal is a private memory for your photo gallery. It runs on your computer. Ask who, when, or where, and every answer shows the photos behind it.</p>
         <div style={{ animationDelay: "240ms" }} className="mt-8 flex animate-rise flex-wrap justify-center gap-3">
-          <Button asChild variant="light" size="default" className="h-11 px-6"><a href="download/">Get the app</a></Button>
+          <Button asChild variant="light" size="default" className="h-11 px-6"><a href="waitlist/">Join the waitlist</a></Button>
           <Button asChild variant="glass" className="h-11 px-6"><a href="#/how-it-works">See how it works</a></Button>
         </div>
         <p className="mb-3 mt-12 text-xs text-white/85">Sample photos from Unsplash. Not a real gallery.</p>
@@ -27,14 +28,14 @@ export function Home() {
       </section>
 
       <ul className="m-0 flex list-none flex-wrap justify-center gap-x-8 gap-y-3 border-b border-border bg-bg-subtle px-4 py-8 text-sm text-text-muted">
-        {["One encrypted file", "Works offline", "English and Hinglish questions", "ID numbers stored masked", "Every answer has sources"].map((f) => (
+        {["One encrypted file", "Works offline", "English and Hinglish questions", "Faces, places, and trips", "Every answer has sources"].map((f) => (
           <li key={f} className="flex items-center gap-2"><span className="size-1.5 rounded-full bg-text" />{f}</li>
         ))}
       </ul>
 
       <section className="mx-auto max-w-[1080px] px-4 pt-28">
         <Reveal><h2 className="mx-auto max-w-[22ch] text-center text-4xl font-semibold md:text-5xl">Four kinds of question. One place to ask.</h2></Reveal>
-        <Reveal delay={80}><p className="mx-auto mt-4 max-w-[56ch] text-center text-xl text-text-muted">PixelPal turns your photos into people, places, trips, and documents. You ask in plain words.</p></Reveal>
+        <Reveal delay={80}><p className="mx-auto mt-4 max-w-[56ch] text-center text-xl text-text-muted">PixelPal turns your photos into people, places, and trips. You ask in plain words.</p></Reveal>
         <div className="mt-12 grid gap-4 md:grid-cols-2">
           {ASKS.map((a, i) => (
             <Reveal key={a.t} delay={i * 90}>
@@ -60,7 +61,7 @@ export function Home() {
               <Button asChild variant="light" className="mt-6"><a href="#/privacy">Read the privacy policy</a></Button>
             </div>
             <ul className="m-0 grid list-none gap-3 p-0">
-              {["Database is encrypted. The key lives in the Windows keyring.", "The app opens only on 127.0.0.1, with a new token each launch.", "ID numbers are never stored. Only masked text is kept.", "Forget removes a photo, a person, or a document from every table."].map((t) => (
+              {["Database is encrypted. The key lives in the Windows keyring.", "The app opens only on 127.0.0.1, with a new token each launch.", "Forget removes a photo or a person from every table."].map((t) => (
                 <li key={t} className="flex gap-3 text-[#d6d6d6]"><Check className="mt-1 size-4 shrink-0 text-[#3ecf6e]" />{t}</li>
               ))}
             </ul>
