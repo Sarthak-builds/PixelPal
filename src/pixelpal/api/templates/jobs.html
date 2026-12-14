@@ -15,6 +15,7 @@
   <table>
     <thead>
       <tr>
+        <th>Step</th>
         <th>Stage</th>
         <th>Pending</th>
         <th>Running</th>
@@ -26,6 +27,7 @@
     <tbody>
       {% for row in rows %}
       <tr>
+        <td>{% set info = stage_info.get(row.stage) %}{% if row.running %}<span class="pulse" aria-hidden="true"></span>{% endif %}<b>{{ info.name if info else row.stage }}</b>{% if info %}<br><span class="muted">{{ info.purpose }}</span>{% endif %}</td>
         <td class="mono">{{ row.stage }}</td>
         <td>{{ row.pending }}</td>
         <td>{{ row.running }}</td>

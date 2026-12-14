@@ -10,6 +10,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from pixelpal.api.render import page
+from pixelpal.api.routes.data import read_counts
 from pixelpal.api.state import get_state
 from pixelpal.memory.sensitive import is_sensitive
 from pixelpal.perception.embedder import Embedder
@@ -22,7 +23,8 @@ YEAR_MIN, YEAR_MAX = 1900, 2100
 
 @router.get("/")
 async def search_page(request: Request) -> HTMLResponse:
-    return page(request, "search.html", active="/")
+    counts = await get_state(request).run(read_counts)
+    return page(request, "search.html", active="/", counts=counts)
 
 
 def _year(raw: str) -> int | None:

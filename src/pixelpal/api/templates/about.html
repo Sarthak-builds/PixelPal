@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}About · PixelPal{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1>About PixelPal</h1>
+  <p class="muted">A local memory for a personal photo gallery.</p>
+</header>
+<article class="prose">
+  <h2>Why it exists</h2>
+  <p>Photo galleries grow until nobody can find anything. Folders and dates do not answer “who was with me at Diwali?” PixelPal reads your photos once and builds a memory that can.</p>
+  <h2>Principles</h2>
+  <ul class="plain">
+    <li><b>Local first.</b> Your photos and your memory stay on your computer.</li>
+    <li><b>Sources for every answer.</b> You can always see which photos support a fact.</li>
+    <li><b>You correct, it obeys.</b> A correction beats any automatic result.</li>
+    <li><b>Privacy you can see.</b> Sensitive photos are blurred, and numbers are masked.</li>
+  </ul>
+  <h2>How it is built</h2>
+  <p>Python and SQLite, with local models for faces, text, and search. The memory builds in layers: photos, people, documents, places, trips, then facts. Each layer can be rebuilt from the ones below it plus your corrections.</p>
+  <h2>A learning project</h2>
+  <p>PixelPal is also a way to learn. The owner builds each layer step by step, and each decision is written down with its reason.</p>
+</article>
+{% endblock %}
