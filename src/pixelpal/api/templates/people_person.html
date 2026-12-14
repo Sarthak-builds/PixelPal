@@ -1,7 +1,19 @@
 <tr data-person-id="{{ p.id }}" data-faces="{{ p.faces }}">
   <td class="mono">{{ p.id }}</td>
   <td>{{ p.display_name or ("Person " ~ p.id) }}</td>
-  <td>{{ p.faces }}</td>
+  <td>
+    {{ p.faces }}
+    {% set shown = (samples or {}).get(p.id, []) %}
+    {% if shown %}
+    <div class="face-row">
+      {% for content_hash, face_index in shown %}
+      <button type="button" class="face-btn" title="Fix this face" hx-get="/people/face/edit?hash={{ content_hash }}&index={{ face_index }}&owner={{ p.id }}" hx-target="#face-editor" hx-swap="innerHTML">
+        <img src="/face/{{ content_hash }}/{{ face_index }}" alt="Example face of {{ p.display_name or ('person ' ~ p.id) }}. Press to fix it." width="48" height="48" loading="lazy">
+      </button>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </td>
   <td>{% if p.is_self %}<span class="chip">You</span>{% endif %}</td>
   <td>{{ p.aliases }}</td>
   <td>

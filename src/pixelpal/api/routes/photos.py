@@ -64,3 +64,25 @@ async def full(content_hash: str, request: Request) -> Response:
     if path is None or not Path(path).is_file():
         raise HTTPException(status_code=404)
     return FileResponse(path, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/face/{content_hash}/{face_index}")
+async def face(content_hash: str, face_index: int, request: Request) -> Response:
+    """A stored face crop by id. Faces of document photos are never served (sensitive)."""
+    state = get_state(request)
+    content_hash = _checked(content_hash)
+    if face_index < 0:
+        raise HTTPException(status_code=404)
+
+    def work(conn: sqlcipher3.Connection) -> bytes | None:
+        if is_sensitive(conn, content_hash):
+            return None
+        row = conn.execute(
+            load_sql("internal/select_face_crop.sql"), (content_hash, face_index)
+        ).fetchone()
+        return None if row is None else bytes(row[0])
+
+    data = await state.run(work)
+    if data is None:
+        raise HTTPException(status_code=404)
+    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "no-store"})

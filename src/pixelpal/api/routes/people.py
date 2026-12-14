@@ -16,13 +16,16 @@ from pixelpal.api.forms import form_fields
 from pixelpal.api.render import page, templates
 from pixelpal.api.state import AppState, get_state
 from pixelpal.memory.people import InputError, PersonRow, correct, list_people
+from pixelpal.memory.people_views import FaceRef, person_face_samples
 from pixelpal.memory.place_views import PlaceSummary, list_places
 
 router = APIRouter()
 
 
-def _load(conn: sqlcipher3.Connection) -> tuple[list[PersonRow], list[PlaceSummary]]:
-    return list_people(conn, include_hidden=False), list_places(conn)
+def _load(
+    conn: sqlcipher3.Connection,
+) -> tuple[list[PersonRow], list[PlaceSummary], dict[int, list[FaceRef]]]:
+    return list_people(conn, include_hidden=False), list_places(conn), person_face_samples(conn)
 
 
 def _as_id(text: str) -> int:
@@ -64,8 +67,10 @@ def _merge_preview(conn: sqlcipher3.Connection, source: int, target: int) -> str
 @router.get("/people", response_class=HTMLResponse)
 async def people_page(request: Request) -> HTMLResponse:
     state = get_state(request)
-    persons, places = await state.run(_load)
-    return page(request, "people.html", active="/people", persons=persons, places=places)
+    persons, places, samples = await state.run(_load)
+    return page(
+        request, "people.html", active="/people", persons=persons, places=places, samples=samples
+    )
 
 
 @router.post("/people/{person_id}/rename", response_class=HTMLResponse)

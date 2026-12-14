@@ -205,3 +205,51 @@ def pin_set(state: AppState) -> str:
         lambda conn: set_pin(conn, PIN, state.clock(), params=params, hmac_key=state.hmac_key)
     ).result()
     return PIN
+
+
+# --- First-run wizard fixtures (tests/unit/test_wizard_*.py) ---
+from dataclasses import dataclass  # noqa: E402
+
+from wizard_fakes import FakeDisk, FakeFiles, FakePicker, FakeSpawner  # noqa: E402
+
+from pixelpal.api.setup_app import create_setup_app  # noqa: E402
+from pixelpal.setup.context import SetupContext  # noqa: E402
+from pixelpal.setup.worker import WorkerController  # noqa: E402
+
+
+@dataclass
+class Wizard:
+    client: TestClient
+    ctx: SetupContext
+    picker: FakePicker
+    disk: FakeDisk
+    files: FakeFiles
+    spawner: FakeSpawner
+    keys: FakeKeyStore
+    config_path: Path
+
+
+@pytest.fixture
+def wizard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Wizard:
+    """A logged-in client for the setup app, with fakes for the OS parts and a temp config."""
+    config_path = tmp_path / "cfg" / "config.toml"
+    monkeypatch.setenv("PP_CONFIG_PATH", str(config_path))
+    monkeypatch.setenv("PP_PIN_SCRYPT_N", "16")
+    picker, disk, files, spawner = FakePicker(), FakeDisk(), FakeFiles(), FakeSpawner()
+    keys = FakeKeyStore()
+    ctx = SetupContext(
+        config_path=config_path,
+        key_store=keys,
+        hmac_store=FakeKeyStore(),
+        picker=picker,
+        disk=disk,
+        files=files,
+        worker=WorkerController(spawner, ["fake-index"]),
+        clock=lambda: datetime(2026, 12, 14, 12, 0, tzinfo=UTC),
+        suggest=lambda: [],
+    )
+    client = TestClient(create_setup_app(ctx), base_url=BASE)
+    token = ctx.registry.new_launch_token()
+    assert client.get(f"/auth?token={token}", follow_redirects=False).status_code == 303
+    client.headers["x-csrf-token"] = ctx.registry.sessions[client.cookies["pp_session"]]
+    return Wizard(client, ctx, picker, disk, files, spawner, keys, config_path)

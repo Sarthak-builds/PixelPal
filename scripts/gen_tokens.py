@@ -40,10 +40,34 @@ def _steps(text: str, label: str) -> list[int]:
     return [int(x) for x in m.group(1).split(",") if x.strip()]
 
 
+_GLASS_ROW = re.compile(r"^\|\s*`(glass-[a-z-]+)`\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*$")
+
+
+def _glass_section(text: str) -> str:
+    start = text.find("## 13.")
+    if start < 0:
+        raise ValueError("missing design.md section 13")
+    end = text.find("\n## ", start + 1)
+    return text[start:] if end < 0 else text[start:end]
+
+
+def parse_glass(text: str) -> list[tuple[str, str, str]]:
+    """Return (name, light, dark) rows; a dark value of '=' means same as light."""
+    rows = [
+        m.groups() for line in _glass_section(text).splitlines() if (m := _GLASS_ROW.match(line))
+    ]
+    if not rows:
+        raise ValueError("no glass rows found in design.md section 13")
+    return rows
+
+
 def render(text: str) -> str:
     colours = parse_colours(text)
     light = "\n".join(f"  --color-{n}: {a};" for n, a, _ in colours)
     dark = "\n".join(f"  --color-{n}: {b};" for n, _, b in colours)
+    glass = parse_glass(text)
+    glass_light = "\n".join(f"  --{n}: {a};" for n, a, _ in glass)
+    glass_dark = "\n".join(f"  --{n}: {b};" for n, _, b in glass if b != "=")
     sizes = _steps(text, "Sizes")
     space = _steps(text, "Steps")
     size_css = "\n".join(f"  --text-{s}: {s / 16:g}rem;" for s in sizes)
@@ -63,14 +87,16 @@ def render(text: str) -> str:
   --grid-cell-min: 160px;
   --grid-gap: 8px;
   --sidebar-w: 240px;
+{glass_light}
 }}
 @media (prefers-color-scheme: dark) {{
   :root:not([data-theme="light"]) {{
-{dark.replace(chr(10), chr(10) + "  ")}
+{"\n".join([dark, glass_dark]).replace(chr(10), chr(10) + "  ")}
   }}
 }}
 :root[data-theme="dark"] {{
 {dark}
+{glass_dark}
 }}
 """
 

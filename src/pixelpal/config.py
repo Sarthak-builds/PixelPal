@@ -5,7 +5,14 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+    TomlConfigSettingsSource,
+)
+
+from pixelpal.setup.config_file import default_config_path
 
 
 def _default_db_path() -> Path:
@@ -16,6 +23,19 @@ def _default_db_path() -> Path:
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="PP_", extra="ignore")
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Order: arguments, environment, the wizard's config.toml, then defaults (spec 12)."""
+        toml = TomlConfigSettingsSource(settings_cls, toml_file=default_config_path())
+        return (init_settings, env_settings, toml, file_secret_settings)
 
     db_path: Path = Field(default_factory=_default_db_path)
     home_tz: str = "Asia/Kolkata"

@@ -151,3 +151,8 @@ ul.plain { padding-left: var(--space-24); } ul.plain li { margin-bottom: var(--s
   @keyframes pulse { 0%, 100% { opacity: 1; scale: 1; } 50% { opacity: .35; scale: .7; } }
 }
 @media (max-width: 1000px) { .guide-grid { grid-template-columns: minmax(0, 1fr); } .processing { position: static; } }
+.face-row { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-8); }
+.face-row img { width: var(--space-48); height: var(--space-48); object-fit: cover; border-radius: var(--radius-control); border: 1px solid var(--color-border); background: var(--color-bg-subtle); }
+.face-btn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--radius-control); }
+.face-btn:hover img { border-color: var(--color-accent); }
+.face-editor form { margin-top: var(--space-12); }

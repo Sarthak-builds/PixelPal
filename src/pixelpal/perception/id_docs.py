@@ -212,7 +212,11 @@ _TYPE_KEYWORDS: dict[str, tuple[str, ...]] = {
 }
 # Words that fit any card of the government. They can only make a photo `other`.
 _GENERIC_KEYWORDS = ("government of india", "भारत सरकार", "identity card", "पहचान पत्र")
-_NUMBER_STRONG: frozenset[str] = frozenset({"aadhaar", "pan"})  # checksum, or a very tight pattern
+# Only a very tight pattern is strong enough alone (PAN: five letters, four digits, one letter).
+# An Aadhaar checksum is not: about 1 in 10 random 12-digit numbers passes it (phone numbers with
+# +91, payment and order numbers), so a real gallery of screenshots produced many false cards.
+# Aadhaar needs a text keyword too (real-gallery finding, 2026-12-14).
+_NUMBER_STRONG: frozenset[str] = frozenset({"pan"})
 _TYPE_ORDER = ("aadhaar", "pan", "passport", "driving_licence")  # also the tie-break order
 
 

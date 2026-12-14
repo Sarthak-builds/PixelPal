@@ -826,26 +826,16 @@ def _register_serve(
 ) -> None:
     @app.command()
     def serve() -> None:
-        """Start the local web UI and open the browser (one-time token in the URL)."""
-        from pixelpal.api.launch import PortBusyError
-        from pixelpal.api.launch import serve as run_server
-        from pixelpal.api.state import AppState
+        """Start the local web UI and open the browser. A first run opens the setup wizard."""
+        from pixelpal.api.gateway import build_gateway
+        from pixelpal.api.launch import PortBusyError, serve_gateway
 
-        settings = Settings()
-        hmac_key = get_or_create_hmac_key(factories.hmac_store())
         configure_logging()
-        with _open_writer(store_factory, "Serve failed") as writer:
-            state = AppState(
-                settings=settings,
-                writer=writer,
-                hmac_key=hmac_key,
-                embedder_factory=factories.text_embedder,
-                clock=lambda: datetime.now(UTC),
-            )
-            try:
-                run_server(state)
-            except PortBusyError as error:
-                _refuse(str(error), "Serve failed")
+        gateway = build_gateway(store_factory(), factories.hmac_store, factories.text_embedder)
+        try:
+            serve_gateway(gateway)
+        except PortBusyError as error:
+            _refuse(str(error), "Serve failed")
 
 
 def _register_launcher(
@@ -854,31 +844,23 @@ def _register_launcher(
     @app.command()
     def launcher() -> None:
         """Start the floating launcher: a global hotkey opens a small search window."""
+        from pixelpal.api.gateway import build_gateway
         from pixelpal.api.launch import PortBusyError
-        from pixelpal.api.state import AppState
         from pixelpal.launcher.app import HotkeyConflictError
         from pixelpal.launcher.hotkey import HotkeyError
         from pixelpal.launcher.run import run_launcher
 
-        hmac_key = get_or_create_hmac_key(factories.hmac_store())
         configure_logging()
-        with _open_writer(store_factory, "Launcher failed") as writer:
-            state = AppState(
-                settings=Settings(),
-                writer=writer,
-                hmac_key=hmac_key,
-                embedder_factory=factories.text_embedder,
-                clock=lambda: datetime.now(UTC),
+        gateway = build_gateway(store_factory(), factories.hmac_store, factories.text_embedder)
+        try:
+            run_launcher(gateway)
+        except ModuleNotFoundError:
+            _refuse(
+                "the optional extra is not installed. Run `uv sync --extra launcher`.",
+                "Launcher failed",
             )
-            try:
-                run_launcher(state)
-            except ModuleNotFoundError:
-                _refuse(
-                    "the optional extra is not installed. Run `uv sync --extra launcher`.",
-                    "Launcher failed",
-                )
-            except (PortBusyError, HotkeyConflictError, HotkeyError) as error:
-                _refuse(str(error), "Launcher failed")
+        except (PortBusyError, HotkeyConflictError, HotkeyError) as error:
+            _refuse(str(error), "Launcher failed")
 
 
 def _load_eval(tier_runner: TierRunner | None) -> tuple[TierRunner, Callable[[Any], str]]:
@@ -967,3 +949,7 @@ def make_app(
 
 
 app = make_app(KeyringStore)
+
+
+if __name__ == "__main__":
+    app()

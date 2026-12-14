@@ -70,3 +70,18 @@ def test_signals_hold_rule_names_only() -> None:
     )
 
     assert result.signals == ("number:aadhaar", "keywords:1", "image")
+
+
+def test_aadhaar_not_typed_when_only_a_checksum_number_and_image_match() -> None:
+    """Real-gallery finding: a valid 12-digit number is not enough (phone and payment numbers)."""
+    text = "pay to 919876543210 ref XXXX XXXX 1234"
+
+    result = classify_document(text, [AADHAAR], 0.9, params=PARAMS)
+
+    assert result.doc_type != "aadhaar"
+
+
+def test_aadhaar_typed_when_checksum_number_has_an_aadhaar_keyword() -> None:
+    result = classify_document("aadhaar XXXX XXXX 1234", [AADHAAR], None, params=PARAMS)
+
+    assert result.doc_type == "aadhaar"

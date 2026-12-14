@@ -1,0 +1,22 @@
+<table class="models-table">
+  <thead>
+    <tr>
+      <th scope="col">Model</th>
+      <th scope="col">What it is for</th>
+      <th scope="col">Status</th>
+      <th scope="col">Size</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for s, label in rows %}
+    <tr data-model="{{ s.key }}">
+      <td>{{ s.title }}</td>
+      <td>{{ s.needed_for }}</td>
+      <td class="{{ 'ok' if label == 'Ready' else 'error' if label == 'Damaged' else 'warn' }}">
+        {{ label }}{% if label != 'Ready' %}<br><span class="muted">{{ s.how_to_fix }}</span>{% endif %}
+      </td>
+      <td class="mono">{{ "%.1f MB"|format(s.size_mb) if s.size_mb is not none else "-" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>

@@ -1,6 +1,6 @@
 # PixelPal — Design System
 
-Every visual value lives here and nowhere else. `static/tokens.css` is generated from section 2 and sections 4 to 7 by `scripts/gen_tokens.py`. Never edit it by hand. Approved by the owner on 2026-12-14. ADR 0022.
+Every visual value lives here and nowhere else. `static/tokens.css` is generated from section 2, sections 4 to 7 and section 13 by `scripts/gen_tokens.py`. Never edit it by hand. Approved by the owner on 2026-12-14. ADR 0022.
 
 ## 1. Brief
 1. Who: one owner on a Windows laptop. They search their own photos and fix what the system got wrong. Sensitive photos (IDs) are on screen, so privacy must be visible.
@@ -81,3 +81,43 @@ App shell: a left sidebar (240 px, `--sidebar-w`) and one content column, max wi
 
 ## 12. Landing page (`site/`)
 Static HTML and CSS, no build. Same tokens (`site/assets/tokens.css` is generated) and same theme key (`pp-theme`) as the app. Layout follows the owner's reference (cakecapital.com): floating white pill nav, full-width sky hero with a centred headline, an app window and phone overlapping the hero, bento cards, a dark card, code blocks. The hero sky is artwork: `#34426a`, `#7a5f86`, `#e5917b`, `#f6cfa4` (values in `site.css`). Sample photos are gradients, labelled as sample data. Setup steps are numbered because they are a real sequence. Download cards state the truth: Windows from source, Android and Mac coming soon.
+
+## 13. Glass (floating layers)
+Design language: Apple Human Interface Guidelines (Liquid Glass) principles. No Apple assets, logos or font files. Content comes first. Glass is used only on floating layers that sit above content: the wizard card and stepper, the top bar, dialogs and the launcher window. Dense data (tables, forms inside cards, text blocks) stays flat on `surface`.
+
+Why these values:
+- `glass-blur` 20px: enough to soften content behind a layer, not enough to hide its shape.
+- `glass-saturate` 160%: keeps the backdrop colour alive through the blur (depth through translucency).
+- `glass-tint` 50%: chosen for margin. The worst pair is 4.98 against 4.5. A 30% tint also passes, but the worst pair drops to 4.67.
+- `glass-specular` 50% light, 8% dark: a soft light sheen at the top edge. Dark needs much less, or the muted text loses contrast.
+- `glass-edge` and `glass-edge-alpha`: a 1px light top edge (`inset 0 1px 0`). Light needs more alpha to show on a white surface.
+- `glass-blob` 12%: strength of the accent and `sensitive` colour blobs in the wizard backdrop.
+- Radius: floating cards use `--radius-window` (12 px, concentric with the launcher window). The flush top bar has no radius. Chips use `--radius-chip`.
+- Shadow: `--shadow-overlay` (existing token). No animation (section 9).
+
+Values (generated into `tokens.css` by `scripts/gen_tokens.py`; `=` means the same value as Light):
+
+| Token | Light | Dark |
+|---|---|---|
+| `glass-blur` | 20px | = |
+| `glass-saturate` | 160% | = |
+| `glass-tint` | 50% | = |
+| `glass-specular` | 50% | 8% |
+| `glass-edge` | #ffffff | = |
+| `glass-edge-alpha` | 90% | 14% |
+| `glass-blob` | 12% | = |
+
+Contrast on glass (WCAG AA needs 4.5). Worst case: the glass colour over the wizard backdrop (`--color-bg` with accent and `sensitive` blobs at `glass-blob`), with the tint and the specular sheen applied. Computed with a python script (sRGB composite, WCAG relative luminance):
+
+| Pair | Theme | Worst glass colour | Ratio |
+|---|---|---|---|
+| `--color-text` | light | #f4f5fc | 16.52 |
+| `--color-text-muted` | light | #f4f5fc | 5.29 |
+| `--color-text` | dark | #30313c | 10.99 |
+| `--color-text-muted` | dark | #30313c | 4.98 |
+
+Fallbacks (`static/glass.css`):
+- `prefers-reduced-transparency: reduce` or `prefers-contrast: more`: opaque `surface`, 1px `border-strong`, no blur, no sheen, no backdrop blobs.
+- Browser without `backdrop-filter` (and without `-webkit-backdrop-filter`): the same opaque fallback.
+- Buttons and inputs inside glass keep their flat styles and focus ring.
+- Text on glass is `text` or `text-muted` only; `sensitive` and `accent` never mark glass.

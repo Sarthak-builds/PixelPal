@@ -1,0 +1,44 @@
+{% macro action(url, label, primary=False) -%}
+<button type="button"{% if primary %} class="primary"{% endif %} hx-post="{{ url }}" hx-target="#indexing-panel" hx-swap="innerHTML">{{ label }}</button>
+{%- endmacro %}
+<div id="indexing-progress"{% if board.polling %} hx-get="/setup/indexing/progress" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  {% if board.control == "retry" %}
+  <div class="card error" role="alert">
+    <p>Processing stopped with an error.</p>
+    <p><a href="/setup/diagnostics">Open diagnostics</a></p>
+  </div>
+  {% endif %}
+
+  {% if not board.has_database %}
+  <p class="muted">Not started</p>
+  {% else %}
+  <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ board.percent }}">
+    <span style="width: {{ board.percent }}%"></span>
+  </div>
+  <p>{{ "{:,}".format(board.photos_done) }} of {{ "{:,}".format(board.photos_total) }} photos</p>
+  <ul class="stages">
+    {% for stage in board.stages %}
+    <li>{{ stage.title }}: {{ "{:,}".format(stage.done) }} of {{ "{:,}".format(stage.total) }}{% if board.ready and stage.done < stage.total %} (waiting){% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if board.ready and board.pending > 0 %}
+  <p class="muted">Some steps are waiting for data that is not there yet. For example, place names need a places file, and a photo with no text cannot be checked as a document. This is normal. You can continue.</p>
+  {% endif %}
+  {% if board.estimate %}
+  <p class="muted">Time left: {{ board.estimate }}</p>
+  {% endif %}
+  {% if board.failed > 0 %}
+  <p class="muted">{{ board.failed }} photos could not be processed and were skipped. <a href="/setup/diagnostics">Open diagnostics</a></p>
+  {% endif %}
+  {% endif %}
+
+  <div class="actions">
+    {% if board.control == "start" %}{{ action("/setup/indexing/start", "Start", true) }}
+    {% elif board.control == "pause" %}{{ action("/setup/indexing/pause", "Pause") }}
+    {% elif board.control == "resume" %}{{ action("/setup/indexing/resume", "Resume", true) }}
+    {% elif board.control == "retry" %}{{ action("/setup/indexing/resume", "Retry", true) }}
+    {% elif board.control == "continue" %}
+    <button type="button" class="primary" hx-post="/setup/indexing/next" hx-target="#setup-message" hx-swap="innerHTML">Continue</button>
+    {% endif %}
+  </div>
+</div>

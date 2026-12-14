@@ -38,6 +38,13 @@
   --grid-cell-min: 160px;
   --grid-gap: 8px;
   --sidebar-w: 240px;
+  --glass-blur: 20px;
+  --glass-saturate: 160%;
+  --glass-tint: 50%;
+  --glass-specular: 50%;
+  --glass-edge: #ffffff;
+  --glass-edge-alpha: 90%;
+  --glass-blob: 12%;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -54,6 +61,8 @@
     --color-warning: #f5a524;
     --color-danger: #ff6369;
     --color-sensitive: #bf8fff;
+    --glass-specular: 8%;
+    --glass-edge-alpha: 14%;
   }
 }
 :root[data-theme="dark"] {
@@ -70,4 +79,6 @@
   --color-warning: #f5a524;
   --color-danger: #ff6369;
   --color-sensitive: #bf8fff;
+  --glass-specular: 8%;
+  --glass-edge-alpha: 14%;
 }

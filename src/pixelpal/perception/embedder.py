@@ -8,6 +8,7 @@ imported only when a real model is built.
 
 import hashlib
 import io
+import os
 from importlib import import_module
 from typing import Any, Protocol
 
@@ -102,12 +103,17 @@ class SentenceEmbedder:
     def __init__(self, settings: Settings, device: str) -> None:
         # Check the dtype first: a refused dtype must fail before torch is even imported.
         dtype_name = resolve_dtype(settings.embedder_dtype)
+        # No network in the MVP (ADR 0015): load the model from the local cache only. Without this
+        # the loader asks the Hugging Face hub for the newest version on every start. The variable
+        # is read when the libraries are imported, so it is set before them.
+        os.environ.setdefault("HF_HUB_OFFLINE", "1")
         torch = import_module("torch")
         st = import_module("sentence_transformers")
         self._batch_size = settings.embedder_batch_size
         self._model: Any = st.SentenceTransformer(
             settings.embedder_model_id,
             device=device,
+            local_files_only=True,
             model_kwargs={"torch_dtype": getattr(torch, dtype_name)},
             # Audio encoder off: text and image only (spike S2).
             config_kwargs={"audio_config": None},
