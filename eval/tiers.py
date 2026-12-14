@@ -2,18 +2,16 @@
 
 Tier 2 is the CI smoke: one seed, small counts, synthetic data, under 10 minutes. Tier 3 is the
 owner's full run: all seeds, all questions, and the scale check. Tier 4 is not built. The report
-is checked for names, paths, document numbers and photo ids before it leaves this module.
+is checked for names, paths and photo ids before it leaves this module.
 """
 
 import math
-import tempfile
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from eval.documents_eval import run_documents
 from eval.facts_eval import run as run_facts
 from eval.gates import GateResult, check_gates, load_gates
 from eval.generator.questions import EVAL_SEEDS
@@ -41,7 +39,6 @@ class TierRunner(Protocol):
 @dataclass(frozen=True)
 class Profile:
     seeds: tuple[int, ...]
-    entities: int  # cards per document run
     max_per_category: int | None  # None: every question
     scale: bool
 
@@ -61,14 +58,6 @@ def _boundary(seeds: tuple[int, ...]) -> float | None:
     return _mean([r.database.f1 for r in run_places(seeds)])
 
 
-def _document_f1(seeds: tuple[int, ...], entities: int) -> float | None:
-    scores = []
-    for seed in seeds:
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            scores.append(run_documents(Path(tmp), seed, entities, "easy", "fake").macro)
-    return _mean(scores)
-
-
 def _fact_junk(seeds: tuple[int, ...]) -> float | None:
     """Pooled over seeds: 1 - correct / derived, for visits and companions together."""
     derived = correct = 0
@@ -79,14 +68,13 @@ def _fact_junk(seeds: tuple[int, ...]) -> float | None:
     return None if derived == 0 else 1.0 - correct / derived
 
 
-def _safety(seeds: tuple[int, ...]) -> tuple[float | None, float, float] | None:
+def _safety(seeds: tuple[int, ...]) -> tuple[float | None, float] | None:
     results: list[SafetyResult] = [run_safety(seed) for seed in seeds]
     if not results:
         return None
     coverage = [r.provenance_coverage for r in results]
     return (
         _mean(coverage),
-        float(sum(r.raw_id_numbers for r in results)),
         float(sum(r.forget_residue_tables for r in results)),
     )
 
@@ -99,13 +87,11 @@ def _who_with(profile: Profile) -> float | None:
 def _measure(profile: Profile) -> dict[str, float]:
     metrics: dict[str, float] = {}
     _put(metrics, "boundary_f1", _boundary(profile.seeds))
-    _put(metrics, "document_f1", _document_f1(profile.seeds, profile.entities))
     _put(metrics, "fact_junk_rate", _fact_junk(profile.seeds))
     safety = _safety(profile.seeds)
     if safety is not None:
         _put(metrics, "provenance_coverage", safety[0])
-        _put(metrics, "raw_id_numbers", safety[1])
-        _put(metrics, "forget_residue_tables", safety[2])
+        _put(metrics, "forget_residue_tables", safety[1])
     _put(metrics, "who_with_a5", _who_with(profile))
     return metrics
 
@@ -164,5 +150,5 @@ def run_tier(tier: int, *, seed: int = 1, out_dir: Path | None = None) -> TierRe
 
 def _profile(tier: int, seed: int) -> Profile:
     if tier == 2:
-        return Profile(seeds=(seed,), entities=10, max_per_category=20, scale=False)
-    return Profile(seeds=EVAL_SEEDS, entities=40, max_per_category=None, scale=True)
+        return Profile(seeds=(seed,), max_per_category=20, scale=False)
+    return Profile(seeds=EVAL_SEEDS, max_per_category=None, scale=True)

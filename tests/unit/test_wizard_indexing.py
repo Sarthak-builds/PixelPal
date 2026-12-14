@@ -8,7 +8,7 @@ from conftest import Wizard
 from wizard_fakes import FakeProcess
 
 from pixelpal.db.connection import open_encrypted
-from pixelpal.jobs_common import STAGE_EXIF, STAGE_FACES, STAGE_OCR
+from pixelpal.jobs_common import STAGE_EXIF, STAGE_FACES
 from pixelpal.setup.state import Step, initialise
 from pixelpal.setup.worker import WorkerController
 
@@ -162,7 +162,7 @@ def test_failed_worker_shows_error_and_diagnostics_link(wizard: Wizard) -> None:
 def test_progress_has_no_path_or_photo_id_when_jobs_exist(wizard: Wizard) -> None:
     _begin(wizard)
     _make_database(wizard)
-    _add_jobs(wizard, [(STAGE_EXIF, "done"), (STAGE_OCR, "failed")])
+    _add_jobs(wizard, [(STAGE_EXIF, "done"), (STAGE_FACES, "failed")])
     db_path: Path = wizard.ctx.settings().db_path
     text = wizard.client.get("/setup/indexing/progress").text
     assert "hash0000" not in text

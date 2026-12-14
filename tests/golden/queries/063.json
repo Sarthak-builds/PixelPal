@@ -1,14 +1,11 @@
 {
-  "query": "find my pan card",
-  "text": "find my pan card",
+  "query": "food on a table",
+  "text": "food on a table",
   "time": null,
   "people": [],
   "places": [],
-  "document_types": [
-    "pan"
-  ],
   "ambiguous": [],
-  "leftover": "find my",
-  "intent": "find_document",
-  "intent_source": "rule"
+  "leftover": "food on a table",
+  "intent": "find_photos",
+  "intent_source": "fallback"
 }

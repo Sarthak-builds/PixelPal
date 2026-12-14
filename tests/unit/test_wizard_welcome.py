@@ -93,9 +93,9 @@ def test_already_set_up_message_when_initialised_by_command_line(wizard: Wizard)
 
 def test_redirect_to_stored_step_when_initialised_and_step_saved(wizard: Wizard) -> None:
     initialise(wizard.ctx.settings(), wizard.keys)
-    wizard.ctx.store.set_step(Step.PIN)
+    wizard.ctx.store.set_step(Step.RECOVERY)
     r = wizard.client.get("/setup/welcome", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/setup/pin"
+    assert r.status_code == 303 and r.headers["location"] == "/setup/recovery"
 
 
 def test_get_started_refused_when_old_key_present(wizard: Wizard) -> None:

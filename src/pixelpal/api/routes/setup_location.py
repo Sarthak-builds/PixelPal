@@ -12,12 +12,16 @@ from pixelpal.api.setup_common import advance, get_context, guard_step, setup_pa
 from pixelpal.doctor import MIN_FREE_GB
 from pixelpal.setup.context import SetupContext
 from pixelpal.setup.location import LocationCheck, check_location
-from pixelpal.setup.state import Step
+from pixelpal.setup.state import SetupError, Situation, Step, ensure_database
 
 router = APIRouter()
 
 DB_FILE_NAME = "pixelpal.db"
 DB_PATH_KEY = "db_path"  # the one setting this page writes; Settings reads it from config.toml
+OLD_KEY_MESSAGE = (
+    "Setup cannot continue. An earlier setup left a key on this computer. "
+    "Go back to the first step to choose what to do."
+)
 EXISTING_DB_MESSAGE = "A PixelPal database is already in this folder. Choose another folder."
 
 
@@ -99,10 +103,24 @@ async def location_next(request: Request) -> Response:
     if not check.ok:
         return _refusal(" ".join(check.problems))
     db_path = folder / DB_FILE_NAME
-    if await asyncio.to_thread(ctx.disk.exists, db_path):
-        return _refusal(EXISTING_DB_MESSAGE)
     # Saved even when the person kept the default, so the config always holds the folder.
     ctx.store.update(db_path=str(db_path))
     if (message := _override_message(ctx, db_path)) is not None:
         return _refusal(message)
+    situation = await asyncio.to_thread(ctx.situation)
+    if situation is not Situation.INITIALISED and await asyncio.to_thread(ctx.disk.exists, db_path):
+        return _refusal(EXISTING_DB_MESSAGE)  # a database is there, but not ours (no key)
+    try:
+        await asyncio.to_thread(_create_database, ctx)
+    except SetupError:
+        # Fixed text: a SetupError holds internal state names, not words for a person.
+        return _refusal(OLD_KEY_MESSAGE)
     return _htmx_redirect(advance(request, Step.LOCATION))
+
+
+def _create_database(ctx: SetupContext) -> None:
+    """Make the encrypted database here, so the recovery code (next step) has a key to show.
+
+    A retry after a crash finds the database already made and does nothing.
+    """
+    ensure_database(ctx.settings(), ctx.key_store, replace_old_key=ctx.replace_old_key)

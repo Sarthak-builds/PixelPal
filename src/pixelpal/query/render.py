@@ -45,10 +45,6 @@ def _timeline(r: Row) -> str:
     )
 
 
-def _document(r: Row) -> str:
-    return f"{r['doc_type']} {r['masked_number']} ({r['photo_count']} photos)"
-
-
 def _entity(r: Row) -> str:
     detail = f": {r['detail']}" if r.get("detail") else ""
     return f"{r['kind']} {r['label']}{detail}"
@@ -59,7 +55,6 @@ _LINE: dict[str, Callable[[Row], str]] = {
     "last_seen_person": _last_seen,
     "where_was_i": _where,
     "timeline": _timeline,
-    "find_document": _document,
     "about_entity": _entity,
     "fact_search": lambda r: str(r["text"]),
 }
@@ -68,7 +63,6 @@ _HEAD = {
     "last_seen_person": "Last seen:",
     "where_was_i": "You were at:",
     "timeline": "Timeline:",
-    "find_document": "Documents:",
     "about_entity": "What I know:",
     "fact_search": "What I know:",
 }
@@ -84,9 +78,7 @@ def _body(intent: str, rows: list[Row]) -> str:
 
 
 def _chips(slots: Slots) -> list[Chip]:
-    chips = [
-        Chip(s.kind, s.text, s.id) for s in (*slots.people, *slots.places, *slots.document_types)
-    ]
+    chips = [Chip(s.kind, s.text, s.id) for s in (*slots.people, *slots.places)]
     if slots.time is not None:
         label = f"{slots.time.start:%Y-%m-%d} to {slots.time.end:%Y-%m-%d}"
         chips.append(Chip("time", label, "time"))

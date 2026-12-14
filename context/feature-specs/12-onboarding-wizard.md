@@ -1,7 +1,7 @@
 # 12 — Onboarding wizard (version 1)
 - status: in build 2026-12-14 (grill answers Q1 to Q15 settled; public release is a later decision)
 - branch: phase/12-onboarding
-- arch: ADR 0015 (UI, auth), ADR 0005 (keys, recovery code), ADR 0022 (design); new ADR 0024 (worker process)
+- arch: ADR 0015 (UI, auth), ADR 0005 (keys, recovery code), ADR 0022 (design); worker process: no ADR written yet
 
 ## Goal
 A person with no terminal skills sets up PixelPal by clicking: choose photo folders, choose where data lives, set a PIN, save the recovery code, check models, start indexing, watch progress, finish. The wizard replaces `pp init`, environment variables, `pp scan`, `pp index`, and `pp pin set` for a first run. All pages are in the existing web UI.

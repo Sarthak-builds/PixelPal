@@ -46,11 +46,6 @@ def setup_db(
                 " values (?, ?, ?)",
                 (name, year, vector),
             )
-            conn.execute(
-                "insert into photo_text (content_hash, text_masked, language, engine, model_id,"
-                " recorded_at) values (?, ?, 'en', 'fake', 'fake-1', '2026-01-01T00:00:00Z')",
-                (name, text),
-            )
         conn.commit()
     finally:
         conn.close()
@@ -67,9 +62,9 @@ def test_ask_returns_photo_ids_and_provenance(
     assert result.exit_code == 0
     first = photo_lines(result.output)[0]
     assert first.startswith("a" * 12)
-    assert "fts#1" in first  # provenance: which retriever found it, at which rank
+    assert "#1" in first  # provenance: which retriever found it, at which rank
     assert "a" * 13 not in result.output  # a prefix, not the full hash
-    assert SECRET_TEXT not in result.output  # OCR text is never printed
+    assert SECRET_TEXT not in result.output  # text the photo was indexed with is never printed
     assert str(tmp_path) not in result.output
 
 

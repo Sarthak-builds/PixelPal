@@ -70,3 +70,29 @@ def test_done_page_is_served_by_the_wizard_when_continue_was_pressed(
     assert client.get("/").status_code == 200  # now the normal app
     assert client.get("/setup/done", follow_redirects=False).status_code == 404
     gateway.close()
+
+
+def test_old_database_is_migrated_when_the_main_app_opens_it(
+    wizard: Wizard, tmp_path: Path
+) -> None:
+    """A database made before a migration existed gets it on open (no `pp init` needed)."""
+    import shutil
+
+    from pixelpal.db.init import init_database
+    from pixelpal.db.sql import SQL_DIR
+
+    old_schema = tmp_path / "old_schema"
+    old_schema.mkdir()
+    for path in (SQL_DIR / "schema").glob("*.sql"):
+        if not path.name.startswith("0030_"):
+            shutil.copyfile(path, old_schema / path.name)  # bytes: the checksums must match
+    db = tmp_path / "data" / "pixelpal.db"
+    wizard.ctx.store.update(db_path=str(db))
+    init_database(db, old_schema, wizard.keys)  # a database from before migration 0030
+    wizard.ctx.store.set_step(Step.FINISHED)
+    gateway, client = _gateway(wizard)
+    assert client.get("/").status_code == 200  # opening the main app runs the migration
+    sql = "select count(*) from sqlite_master where name = 'pin_state'"
+    left = gateway._writer.submit(lambda c: c.execute(sql).fetchone()[0]).result()  # noqa: SLF001
+    assert left == 0
+    gateway.close()

@@ -1,14 +1,11 @@
 {
-  "query": "show my driving licence",
-  "text": "show my driving licence",
+  "query": "kids playing in the snow",
+  "text": "kids playing in the snow",
   "time": null,
   "people": [],
   "places": [],
-  "document_types": [
-    "driving_licence"
-  ],
   "ambiguous": [],
-  "leftover": "show",
-  "intent": "find_document",
-  "intent_source": "rule"
+  "leftover": "kids playing in the snow",
+  "intent": "find_photos",
+  "intent_source": "fallback"
 }

@@ -59,35 +59,18 @@ def seed_photo(conn: sqlcipher3.Connection, h: str, canary: str = "CANARY") -> N
         "insert into files values (?, ?, 1, 1, 'present', ?, ?)",
         (f"C:/{canary}/{h[:4]}.jpg", h, stamp, stamp),
     )
-    run("insert into jobs values (?, 'ocr', 'm', 'done', 0, ?)", (h, stamp))
+    run("insert into jobs values (?, 'exif', 'm', 'done', 0, ?)", (h, stamp))
     run(
         "insert into thumbnails (content_hash, size_px, jpeg, recorded_at)"
         " values (?, 256, x'00', ?)",
         (h, stamp),
     )
-    run(
-        "insert into photo_text"
-        " (content_hash, text_masked, language, engine, model_id, recorded_at)"
-        " values (?, ?, 'en', 'e', 'm', ?)",
-        (h, f"{canary} text", stamp),
-    )
     run("insert into vec_img_eg2_768 values (?, 2026, ?)", (h, vec(768)))
-    run("insert into vec_txt_eg2_768 values (?, 2026, ?)", (h, vec(768)))
     run("insert into persons (origin, recorded_at) values ('model', ?)", (stamp,))
     run("insert into faces values (?, 0, 1, 1, 10, 10, 0.9, 50, 0.9, 1, x'00', ?, 'm')", (h, stamp))
     run("insert into vec_face_sface values (?, 1, ?)", (f"{h}:0", vec(128)))
     run("insert into face_assignments values (?, 0, 1, 'model', 0.9, 0, ?)", (h, stamp))
     run("insert into person_exemplars values (1, ?, ?)", (f"{h}:0", stamp))
-    run("insert into id_detections values (?, 'aadhaar', 'XXXX', 'hmac', ?)", (h, stamp))
-    run(
-        "insert into doc_detections values (?, 'aadhaar', 0.9, 'XXXX', 'hmac', '[]', ?)", (h, stamp)
-    )
-    run(
-        "insert into documents (doc_type, number_hmac, masked_number, recorded_at)"
-        " values ('aadhaar', ?, 'XXXX', ?)",
-        (h[:8], stamp),
-    )
-    run("insert into document_photos values ((select max(id) from documents), ?)", (h,))
     run("insert into place_candidates values (?, 1, 'k', 'Cafe', 'cafe', 10.0, 0.9)", (h,))
     run("insert into photo_places (content_hash, score) values (?, 0.9)", (h,))
     run(
@@ -127,9 +110,6 @@ def test_leaf_rows_gone_after_forget(conn: sqlcipher3.Connection) -> None:
     assert conn.execute(
         "select count(*) from vec_img_eg2_768 where content_hash = ?", (HASH,)
     ).fetchone() == (0,)
-    assert conn.execute(
-        "select count(*) from vec_txt_eg2_768 where content_hash = ?", (HASH,)
-    ).fetchone() == (0,)
     assert conn.execute("select count(*) from vec_face_sface").fetchone() == (1,)
     assert conn.execute(
         "select count(*) from person_exemplars where face_key like ?", (HASH + "%",)
@@ -139,7 +119,6 @@ def test_leaf_rows_gone_after_forget(conn: sqlcipher3.Connection) -> None:
     )
     assert conn.execute("select count(*) from photos").fetchone() == (1,)
     assert conn.execute("select count(*) from episodes").fetchone() == (1,)
-    assert conn.execute("select count(*) from documents").fetchone() == (1,)  # no photo, no entity
 
 
 def seed_fact(conn: sqlcipher3.Connection, fact_id: int, inputs: list[tuple[str, str]]) -> None:

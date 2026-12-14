@@ -28,23 +28,10 @@ LIVES_IN = "lives_in"
 # Start value from architecture.md section 7.4; no measurement yet.
 MIN_CONFIDENCE = 0.5
 
-# Detection confidence a non-Aadhaar document needs before it makes a `holds_*` fact. Aadhaar needs
-# none: a document entity exists only for a Verhoeff-valid number. Start value; no measurement yet.
-HOLDS_MIN_CONFIDENCE = 0.9
-
-# One `holds_*` predicate per document type: a person holds at most one document of a type.
-HOLDS_PREDICATES: dict[str, str] = {
-    "aadhaar": "holds_aadhaar",
-    "pan": "holds_pan",
-    "passport": "holds_passport",
-    "driving_licence": "holds_dl",
-}
-
 PREDICATES: dict[str, Predicate] = {
     RELATION_TO_SELF: Predicate(RELATION_TO_SELF, Cardinality.ONE, min_support=1),
     COMPANION_OF: Predicate(COMPANION_OF, Cardinality.MANY, min_support=3),  # on >= 2 days too
     VISITS: Predicate(VISITS, Cardinality.MANY, min_support=2),
     HOME_AREA: Predicate(HOME_AREA, Cardinality.ONE, min_support=5),
     LIVES_IN: Predicate(LIVES_IN, Cardinality.ONE, min_support=1),
-    **{name: Predicate(name, Cardinality.ONE, min_support=1) for name in HOLDS_PREDICATES.values()},
 }

@@ -1,17 +1,11 @@
 {
-  "query": "show aadhaar photos from last year",
-  "text": "show aadhaar photos from last year",
-  "time": [
-    "2025-01-01T00:00:00+05:30",
-    "2026-01-01T00:00:00+05:30"
-  ],
+  "query": "people dancing on stage",
+  "text": "people dancing on stage",
+  "time": null,
   "people": [],
   "places": [],
-  "document_types": [
-    "aadhaar"
-  ],
   "ambiguous": [],
-  "leftover": "show photos from last year",
-  "intent": "find_document",
-  "intent_source": "rule"
+  "leftover": "people dancing on stage",
+  "intent": "find_photos",
+  "intent_source": "fallback"
 }

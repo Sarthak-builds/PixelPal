@@ -1,12 +1,11 @@
 {
-  "query": "find documents",
-  "text": "find documents",
+  "query": "rain on the window",
+  "text": "rain on the window",
   "time": null,
   "people": [],
   "places": [],
-  "document_types": [],
   "ambiguous": [],
-  "leftover": "find documents",
-  "intent": "find_document",
-  "intent_source": "rule"
+  "leftover": "rain on the window",
+  "intent": "find_photos",
+  "intent_source": "fallback"
 }

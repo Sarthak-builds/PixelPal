@@ -7,9 +7,7 @@ from eval.gates import Gate, check_gates, format_gates, load_gates
 METRIC_GATES = {
     "boundary_f1",
     "who_with_a5",
-    "document_f1",
     "fact_junk_rate",
-    "raw_id_numbers",
     "provenance_coverage",
     "forget_residue_tables",
 }

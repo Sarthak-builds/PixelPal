@@ -8,9 +8,9 @@ from pixelpal.api.state import AppState
 STAMP = "2026-12-14T12:00:00Z"
 
 
-def _person_with_face(state: AppState, folder: Path, n: int, *, sensitive: bool = False) -> str:
+def _person_with_face(state: AppState, folder: Path, n: int) -> str:
     content_hash = h(n)
-    add_photo(state, content_hash, folder, sensitive=sensitive)
+    add_photo(state, content_hash, folder)
 
     def work(conn):  # noqa: ANN001, ANN202
         conn.execute(
@@ -45,20 +45,6 @@ def test_face_crop_is_served_when_photo_is_not_a_document(
     content_hash = _person_with_face(state, tmp_path, 1)
     r = client.get(f"/face/{content_hash}/0")
     assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
-
-
-def test_face_crop_is_refused_when_photo_is_a_document(
-    client: TestClient, state: AppState, tmp_path: Path
-) -> None:
-    content_hash = _person_with_face(state, tmp_path, 2, sensitive=True)
-    assert client.get(f"/face/{content_hash}/0").status_code == 404
-
-
-def test_document_photo_faces_are_not_listed_when_page_is_built(
-    client: TestClient, state: AppState, tmp_path: Path
-) -> None:
-    content_hash = _person_with_face(state, tmp_path, 3, sensitive=True)
-    assert f"/face/{content_hash}" not in client.get("/people").text
 
 
 def test_face_route_gives_404_when_id_is_malformed(client: TestClient) -> None:

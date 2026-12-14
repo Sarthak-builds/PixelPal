@@ -20,10 +20,6 @@ from pixelpal.perception.embedder import Embedder, Vectors
 CLASSIFICATION_PREFIX = "task: classification | query: "
 DATA_DIR = Path(__file__).parent / "data"
 
-_DOCUMENT = (
-    r"(aadhaar|aadhar|adhaar|pan card|pan|passport|driving licen[cs]e|licen[cs]e|dl|documents?)"
-)
-_FIND = r"(find|show|dikhao|dhoondo|where is|where's|where are)"
 _RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (
         re.compile(
@@ -33,10 +29,6 @@ _RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (re.compile(r"\bwhen did i last (see|meet|visit)\b|\blast seen\b"), "last_seen_person"),
     (re.compile(r"\bwhere (was|were) i\b|\bwhere did i go\b"), "where_was_i"),
-    (
-        re.compile(rf"\b{_FIND}\b.*\b{_DOCUMENT}\b|\b{_DOCUMENT}\b.*\b{_FIND}\b"),
-        "find_document",
-    ),
     (re.compile(r"\bhow many\b|\bcount\b|\bkitne\b|\bkitni\b"), "count_events"),
     (re.compile(r"\btimeline\b|\bwhat happened\b|\bwhat did i do\b"), "timeline"),
     (re.compile(r"\btell me about\b|\babout\b|\bke baare mein\b|\bbatao\b"), "about_entity"),

@@ -15,21 +15,6 @@ from rapidfuzz import fuzz
 from pixelpal.db.sql import load_sql
 from pixelpal.query.types import Slot, SlotKind, Slots
 
-_DOCUMENT_TYPES: dict[str, str] = {
-    "aadhaar": "aadhaar",
-    "aadhar": "aadhaar",
-    "adhaar": "aadhaar",
-    "aadhaar card": "aadhaar",
-    "aadhar card": "aadhaar",
-    "pan": "pan",
-    "pan card": "pan",
-    "passport": "passport",
-    "licence": "driving_licence",
-    "license": "driving_licence",
-    "driving licence": "driving_licence",
-    "driving license": "driving_licence",
-    "dl": "driving_licence",
-}
 _RELATION_WORDS: dict[str, str] = {
     "mom": "mother",
     "mother": "mother",
@@ -63,7 +48,6 @@ _TOKEN = re.compile(r"\w+")
 class Gazetteer:
     people: Mapping[str, int]
     places: Mapping[str, int]
-    document_types: Mapping[str, str]
     relations: Mapping[str, int]
 
 
@@ -115,7 +99,6 @@ def build_gazetteer(conn: sqlcipher3.Connection) -> Gazetteer:
     return Gazetteer(
         people=_people(conn),
         places=_places(conn),
-        document_types=dict(_DOCUMENT_TYPES),
         relations=_relations(conn),
     )
 
@@ -135,8 +118,6 @@ def _entries(gazetteer: Gazetteer) -> list[_Entry]:
         entries.append(_Entry("person", person_id, label))
     for label, place_id in gazetteer.places.items():
         entries.append(_Entry("place", place_id, label))
-    for label, type_name in gazetteer.document_types.items():
-        entries.append(_Entry("document_type", type_name, label))
     return entries
 
 
@@ -174,11 +155,7 @@ _AMBIGUITY_MARGIN = 5.0
 
 
 def _place(
-    candidates: list[Slot],
-    people: list[Slot],
-    places: list[Slot],
-    documents: list[Slot],
-    ambiguous: list[Slot],
+    candidates: list[Slot], people: list[Slot], places: list[Slot], ambiguous: list[Slot]
 ) -> None:
     top = candidates[0]
     if len(candidates) > 1 and top.score - candidates[1].score <= _AMBIGUITY_MARGIN:
@@ -186,10 +163,8 @@ def _place(
         return
     if top.kind == "person":
         people.append(top)
-    elif top.kind == "place":
-        places.append(top)
     else:
-        documents.append(top)
+        places.append(top)
 
 
 def extract_slots(text: str, gazetteer: Gazetteer) -> Slots:
@@ -197,7 +172,6 @@ def extract_slots(text: str, gazetteer: Gazetteer) -> Slots:
     entries = _entries(gazetteer)
     people: list[Slot] = []
     places: list[Slot] = []
-    documents: list[Slot] = []
     ambiguous: list[Slot] = []
     covered = [False] * len(tokens)
     index = 0
@@ -207,7 +181,7 @@ def extract_slots(text: str, gazetteer: Gazetteer) -> Slots:
             index += 1
             continue
         size, candidates = match
-        _place(candidates, people, places, documents, ambiguous)
+        _place(candidates, people, places, ambiguous)
         for offset in range(size):
             covered[index + offset] = True
         index += size
@@ -215,7 +189,6 @@ def extract_slots(text: str, gazetteer: Gazetteer) -> Slots:
     return Slots(
         people=tuple(people),
         places=tuple(places),
-        document_types=tuple(documents),
         ambiguous=tuple(ambiguous),
         leftover=leftover,
     )

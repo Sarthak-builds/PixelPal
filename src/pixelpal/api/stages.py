@@ -26,7 +26,7 @@ PIPELINE = (
     StageInfo(
         "thumb",
         "Preview Generation",
-        "Makes small previews so browsing stays fast. Sensitive photos get a blurred one.",
+        "Makes small previews so browsing stays fast.",
     ),
     StageInfo(
         "embed_img",
@@ -34,16 +34,7 @@ PIPELINE = (
         "Turns each photo into numbers so a search can find look-alikes.",
     ),
     StageInfo("faces", "Face Grouping", "Finds faces and groups the same person across years."),
-    StageInfo(
-        "ocr", "Text Recognition", "Reads printed text in photos, such as signs, cards, and papers."
-    ),
-    StageInfo(
-        "docs", "Document Detection", "Spots ID cards and papers, and keeps only masked numbers."
-    ),
     StageInfo("places", "Place Resolution", "Matches GPS positions to real places, offline."),
-    StageInfo(
-        "embed_txt", "Text Indexing", "Makes the text found in photos searchable by meaning."
-    ),
     StageInfo(
         "consolidate",
         "Memory Consolidation",

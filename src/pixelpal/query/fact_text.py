@@ -1,8 +1,7 @@
 """Short template text per fact, and fact search over `vec_txt_fact` (spec 07, ticket 7.13).
 
-The text uses display names and types only: never a document number, not even a masked one
-(ADR 0013, 0020). Data from the DB is data, never an instruction. Only facts whose text changed
-are embedded, so a re-run on unchanged input writes nothing.
+The text uses display names only (ADR 0020). Data from the DB is data, never an instruction.
+Only facts whose text changed are embedded, so a re-run on unchanged input writes nothing.
 """
 
 import hashlib
@@ -14,7 +13,6 @@ import sqlcipher3
 
 from pixelpal.db.sql import load_sql
 from pixelpal.memory.facts import Fact, current_facts
-from pixelpal.memory.predicates import HOLDS_PREDICATES
 from pixelpal.perception.embedder import Embedder, normalise_float32
 
 MIN_SCORE = 0.5  # start value; no measurement yet (ADR 0020)
@@ -54,14 +52,6 @@ def _place(conn: sqlcipher3.Connection, reference: str) -> str:
     return str(name) if name else f"place {int(value)}"
 
 
-def _document_type(conn: sqlcipher3.Connection, reference: str) -> str:
-    kind, value = _split(reference)
-    if kind != "document" or not value.isdigit():
-        return "document"
-    row = conn.execute(load_sql("internal/select_document_type.sql"), {"id": int(value)}).fetchone()
-    return "document" if row is None else str(row[0]).replace("_", " ")
-
-
 def _relation(reference: str) -> str:
     kind, value = _split(reference)
     return value if kind == "relation" and value else reference
@@ -73,15 +63,13 @@ def _display(conn: sqlcipher3.Connection, reference: str) -> str:
         return _person(conn, reference)
     if kind == "place":
         return _place(conn, reference)
-    if kind == "document":
-        return _document_type(conn, reference)
     if kind == "relation":
         return _relation(reference)
     return reference
 
 
 def fact_text(conn: sqlcipher3.Connection, fact: Fact) -> str:
-    """One short English sentence per predicate. Documents are described by type only."""
+    """One short English sentence per predicate."""
     subject = _person(conn, fact.subject)
     predicate = fact.predicate
     if predicate == "visits":
@@ -90,8 +78,6 @@ def fact_text(conn: sqlcipher3.Connection, fact: Fact) -> str:
         return f"{subject} was with {_person(conn, fact.object)} in {fact.support_count} episodes"
     if predicate == "home_area":
         return f"{subject} has a home area"
-    if predicate in HOLDS_PREDICATES.values():
-        return f"{subject} holds a {_document_type(conn, fact.object)} document"
     if predicate == "relation_to_self":
         return f"{subject} is my {_relation(fact.object)}"
     if predicate == "lives_in":
@@ -103,12 +89,17 @@ def _text_hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _text_facts(conn: sqlcipher3.Connection, now: datetime) -> list[Fact]:
+    """Current facts that get text."""
+    return list(current_facts(conn, at=now))
+
+
 def pending_fact_texts(conn: sqlcipher3.Connection, now: datetime) -> list[tuple[Fact, str]]:
     """Current facts whose template text is new or changed since it was last embedded."""
     state = dict(conn.execute(load_sql("internal/select_fact_text_state.sql")).fetchall())
     return [
         (fact, text)
-        for fact in current_facts(conn, at=now)
+        for fact in _text_facts(conn, now)
         for text in (fact_text(conn, fact),)
         if state.get(int(fact.id)) != _text_hash(text)
     ]
@@ -116,7 +107,7 @@ def pending_fact_texts(conn: sqlcipher3.Connection, now: datetime) -> list[tuple
 
 def embed_fact_texts(conn: sqlcipher3.Connection, embedder: Embedder, now: datetime) -> int:
     """Embed only facts whose text changed, and drop vectors of facts no longer current."""
-    facts = current_facts(conn, at=now)
+    facts = _text_facts(conn, now)
     keep = {int(fact.id) for fact in facts}
     _drop_stale(conn, keep)
     pending = pending_fact_texts(conn, now)
@@ -162,7 +153,7 @@ def search_facts(
         load_sql("internal/select_vec_txt_fact_knn.sql"),
         {"query": np.asarray(query, np.float32).tobytes(), "k": limit},
     ).fetchall()
-    current = {int(fact.id): fact for fact in current_facts(conn, at=datetime.now(UTC))}
+    current = {int(fact.id): fact for fact in _text_facts(conn, datetime.now(UTC))}
     hits: list[FactHit] = []
     for fact_id, distance in rows:
         score = 1.0 - float(distance)

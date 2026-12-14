@@ -131,7 +131,7 @@ def test_check_makes_no_network_call(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
     statuses = check_models(settings, fs=FakeFileProbe({}, {}))
 
-    assert len(statuses) == 4
+    assert len(statuses) == 3
 
 
 def test_os_probe_sha256_matches_hashlib_when_file_is_large(tmp_path: Path) -> None:

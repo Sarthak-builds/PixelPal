@@ -22,26 +22,11 @@ import numpy as np
 import sqlcipher3
 from eval.arms import ARMS
 from eval.generator.world import World, generate_world
-from eval.world_db import (
-    NOW,
-    NOW_TEXT,
-    Populate,
-    _insert_ocr,
-    _insert_persons,
-    _insert_photos,
-    _insert_places,
-    _insert_self,
-    _padded_unit,
-    person_index,
-)
+from eval.world_db import _padded_unit, load_world, person_index
 
 from pixelpal.db.connection import open_encrypted
 from pixelpal.db.migrate import load_migrations, migrate
 from pixelpal.db.sql import SQL_DIR
-from pixelpal.memory.episodes import SegmenterConfig
-from pixelpal.memory.episodes_persist import resegment
-from pixelpal.memory.facts_episodes import derive_episode_facts
-from pixelpal.memory.places_rows import rebuild_places
 from pixelpal.query.find_photos import SearchFilters, _knn_ranking
 from pixelpal.query.intents_episodes import RUNNERS, _params
 from pixelpal.query.slots import build_gazetteer
@@ -61,7 +46,6 @@ ROW_COUNT_TABLES = (
     "photos",
     "persons",
     "face_assignments",
-    "photo_text",
     "places",
     "episodes",
     "facts",
@@ -107,33 +91,17 @@ def _write_encrypted_world(world: World, db_path: Path) -> None:
     """Create the encrypted file, migrate it, and load the A5 world into it.
 
     Copying a :memory: world into an encrypted file fails in this SQLCipher build (backup
-    gives "SQL logic error"), so the world is loaded in place. The steps mirror
-    `eval.world_db.build_world_db`; its insert helpers are reused unchanged.
+    gives "SQL logic error"), so the world is loaded in place with `eval.world_db.load_world`,
+    the same loader that `build_world_db` uses.
     """
     db_path.unlink(missing_ok=True)
     conn = open_encrypted(db_path, TEST_KEY_HEX)
     try:
         migrate(conn, SQL_DIR / "schema")
-        _load_world(conn, world, ARMS["A5"].populate)
+        load_world(conn, world, ARMS["A5"].populate)
         conn.commit()
     finally:
         conn.close()
-
-
-def _load_world(conn: sqlcipher3.Connection, world: World, populate: Populate) -> None:
-    _insert_photos(conn, world, populate)
-    if populate.faces:
-        _insert_persons(conn, world)
-    if populate.ocr:
-        _insert_ocr(conn, world)
-    if populate.places:
-        _insert_places(conn, world)
-    if populate.episodes:
-        resegment(conn, SegmenterConfig(), NOW_TEXT)
-        rebuild_places(conn, NOW_TEXT)
-    if populate.facts:
-        _insert_self(conn, world)
-        derive_episode_facts(conn, now=NOW)
 
 
 def _knn_probes(conn: sqlcipher3.Connection, world: World, seed: int) -> list[dict[str, Any]]:
@@ -146,7 +114,7 @@ def _knn_probes(conn: sqlcipher3.Connection, world: World, seed: int) -> list[di
     for number, index in enumerate(sorted(int(i) for i in chosen)):
         photo = photos[index]
         vector = np.frombuffer(_padded_unit(photo.image_vector), dtype=np.float32)
-        neighbours = _knn_ranking(conn, "img", vector, SearchFilters(), candidates, NEIGHBOURS)
+        neighbours = _knn_ranking(conn, vector, SearchFilters(), candidates, NEIGHBOURS)
         probes.append(
             {
                 "id": number,

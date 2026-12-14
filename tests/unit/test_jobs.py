@@ -2,7 +2,6 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import numpy as np
 import pytest
 import sqlcipher3
 from conftest import FakeKeyStore
@@ -12,14 +11,11 @@ from pixelpal.db.init import init_database
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
 from pixelpal.ingest.jobs import (
-    DOCS_MODEL_ID,
-    STAGE_DOCS,
     claim,
     count_ready,
     fail,
     finish,
     release,
-    requeue,
     reset_stale,
 )
 from pixelpal.times import utc_text
@@ -173,26 +169,3 @@ def test_count_ready_counts_pending_jobs_for_a_plain_stage(writer: Writer) -> No
     seed_job(writer, "b" * 64, "done", NOW)
 
     assert writer.submit(lambda c: count_ready(c, "exif", "exif-v1")).result() == 1
-
-
-def test_count_ready_skips_docs_jobs_without_text_or_image_vector(writer: Writer) -> None:
-    def add(conn: sqlcipher3.Connection) -> None:
-        for content_hash in ("a" * 64, "b" * 64, "c" * 64):
-            conn.execute(
-                "insert into photos (content_hash, recorded_at) values (?, ?)", (content_hash, "x")
-            )
-            requeue(conn, content_hash, STAGE_DOCS, DOCS_MODEL_ID, NOW)
-        for content_hash in ("a" * 64, "b" * 64):  # a and b have text, only a has the vector
-            conn.execute(
-                "insert into photo_text (content_hash, text_masked, language, engine, model_id,"
-                " recorded_at) values (?, 'x', 'en', 'fake', 'm', 'x')",
-                (content_hash,),
-            )
-        conn.execute(
-            "insert into vec_img_eg2_768 (content_hash, taken_year, embedding) values (?, 0, ?)",
-            ("a" * 64, np.zeros(768, dtype=np.float32).tobytes()),
-        )
-
-    writer.submit(add).result()
-
-    assert writer.submit(lambda c: count_ready(c, STAGE_DOCS, DOCS_MODEL_ID)).result() == 1

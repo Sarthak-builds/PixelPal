@@ -55,8 +55,9 @@ def test_run_is_repeatable_when_seed_fixed(result: EvalResult) -> None:
     assert again.verdicts == result.verdicts
 
 
-def test_hypothesis_table_lists_all_six(result: EvalResult) -> None:
+def test_hypothesis_table_lists_h2_to_h6_when_h1_is_removed(result: EvalResult) -> None:
     report = format_report(result)
 
-    for number in range(1, 7):
-        assert f"H{number}" in report
+    for number in range(2, 7):
+        assert f"| H{number} |" in report
+    assert "| H1 |" not in report

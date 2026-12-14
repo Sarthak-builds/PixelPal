@@ -36,7 +36,6 @@ STANDARD_SIZES = (10_000, 50_000, 100_000)
 TARGET_PHOTOS = 100_000
 QUERY_P95_TARGET_MS = 500.0  # architecture.md section 15
 VECTOR_P95_TARGET_MS = 150.0  # tests/unit/test_knn_latency.py budget
-WORDS = ("kayak", "beach", "goa", "cafe", "invoice", "park", "diwali", "wedding", "mall", "hotel")
 GOLDEN_SAMPLE = QUERIES[::20]  # five queries spread over the intents
 IST = ZoneInfo("Asia/Kolkata")
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=IST)
@@ -71,7 +70,6 @@ def _insert_batch(
 ) -> None:
     vectors = _unit_vectors(rng, count)
     years = rng.integers(2015, 2026, size=count)
-    words = rng.choice(WORDS, size=(count, 3))
     stamp = "2026-01-01T00:00:00Z"
     hashes = [f"{start + i:064x}" for i in range(count)]
     conn.executemany(
@@ -81,11 +79,6 @@ def _insert_batch(
     conn.executemany(
         "insert into vec_img_eg2_768 (content_hash, taken_year, embedding) values (?, ?, ?)",
         [(h, int(years[i]), vectors[i].tobytes()) for i, h in enumerate(hashes)],
-    )
-    conn.executemany(
-        "insert into photo_text (content_hash, text_masked, language, engine, model_id,"
-        " recorded_at) values (?, ?, 'en', 'injected', 'none', ?)",
-        [(h, " ".join(str(w) for w in words[i]), stamp) for i, h in enumerate(hashes)],
     )
 
 
@@ -110,7 +103,7 @@ def _time_vector_queries(conn: sqlcipher3.Connection, queries: int, seed: int) -
     timings: list[float] = []
     for vector in query_vectors:
         start = time.perf_counter()
-        _knn_ranking(conn, "img", vector, SearchFilters(), candidates, depth)
+        _knn_ranking(conn, vector, SearchFilters(), candidates, depth)
         timings.append((time.perf_counter() - start) * 1000)
     return timings
 
@@ -175,7 +168,7 @@ def format_report(results: Sequence[ScaleResult]) -> str:
         [
             "# Phase 09 scale and latency eval (injected synthetic galleries)",
             "",
-            "- data: random unit vectors and masked words, inserted with SQL; no image, no model.",
+            "- data: random unit vectors, inserted with SQL; no image, no model.",
             f"- targets at {TARGET_PHOTOS} photos: query p95 < {QUERY_P95_TARGET_MS:.0f} ms "
             f"(pipeline, fake embedder); vector p95 < {VECTOR_P95_TARGET_MS:.0f} ms (KNN).",
             "",

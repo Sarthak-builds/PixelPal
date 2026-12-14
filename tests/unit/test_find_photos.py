@@ -21,9 +21,7 @@ def conn() -> sqlcipher3.Connection:
     return connection
 
 
-def add_photo(
-    conn: sqlcipher3.Connection, name: str, year: int, concept: str, text: str | None = None
-) -> None:
+def add_photo(conn: sqlcipher3.Connection, name: str, year: int, concept: str) -> None:
     """A photo taken in `year`, with an image vector equal to the embedding of `concept`."""
     conn.execute(
         "insert into photos (content_hash, taken_at_utc, recorded_at)"
@@ -35,12 +33,6 @@ def add_photo(
         "insert into vec_img_eg2_768 (content_hash, taken_year, embedding) values (?, ?, ?)",
         (name, year, vector),
     )
-    if text is not None:
-        conn.execute(
-            "insert into photo_text (content_hash, text_masked, language, engine, model_id,"
-            " recorded_at) values (?, ?, 'en', 'fake', 'fake-1', '2026-01-01T00:00:00Z')",
-            (name, text),
-        )
 
 
 def settings(**changes: object) -> Settings:
@@ -50,8 +42,8 @@ def settings(**changes: object) -> Settings:
 def test_hard_filter_applied_before_ranking(conn: sqlcipher3.Connection) -> None:
     # The 2023 photo matches the query perfectly. With depth 1, a filter applied AFTER ranking
     # would keep only that photo and then drop it, leaving nothing.
-    add_photo(conn, "old", 2023, "beach", text="beach holiday")
-    add_photo(conn, "new", 2024, "mountain", text="mountain trip")
+    add_photo(conn, "old", 2023, "beach")
+    add_photo(conn, "new", 2024, "mountain")
 
     results = find_photos(
         conn, EMBEDDER, "beach", SearchFilters(year=2024), settings(search_depth=1)
@@ -101,18 +93,6 @@ def test_large_candidate_set_uses_vec_index_when_over_threshold(
     img = [h for h in results[0].hits if h.retriever == "img"]
     assert results[0].content_hash == "a"
     assert [h.exact for h in img] == [False]
-
-
-def test_result_lists_each_retriever_that_hit_when_text_and_image_agree(
-    conn: sqlcipher3.Connection,
-) -> None:
-    add_photo(conn, "a", 2024, "beach", text="goa beach sunset")
-    add_photo(conn, "b", 2024, "mountain", text="snow")
-
-    results = find_photos(conn, EMBEDDER, "beach", SearchFilters(), settings())
-
-    assert results[0].content_hash == "a"
-    assert {h.retriever for h in results[0].hits} == {"fts", "img"}
 
 
 def test_date_range_excludes_photo_when_outside_range(conn: sqlcipher3.Connection) -> None:

@@ -47,11 +47,11 @@ def test_counts_by_stage_and_state_shown_when_jobs_exist(
     add_job(state, h(1), "exif", "done")
     add_job(state, h(2), "exif", "done")
     add_job(state, h(3), "exif", "failed", 3)
-    add_job(state, h(1), "ocr", "pending")
+    add_job(state, h(1), "faces", "pending")
     html = client.get("/jobs").text
     # Columns: pending, running, done, failed, max attempts.
     assert stage_cells(html, "exif") == ["0", "0", "2", "1", "3"]
-    assert stage_cells(html, "ocr") == ["1", "0", "0", "0", "0"]
+    assert stage_cells(html, "faces") == ["1", "0", "0", "0", "0"]
 
 
 def test_free_disk_shown_when_page_loaded(client: TestClient, monkeypatch: MonkeyPatch) -> None:

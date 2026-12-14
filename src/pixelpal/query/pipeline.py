@@ -75,7 +75,7 @@ class AskOutcome:
 
 
 def _has_any_slot(slots: Slots) -> bool:
-    return bool(slots.people or slots.places or slots.document_types or slots.time)
+    return bool(slots.people or slots.places or slots.time)
 
 
 def _year_range(year: int, tz: ZoneInfo) -> TimeRange:

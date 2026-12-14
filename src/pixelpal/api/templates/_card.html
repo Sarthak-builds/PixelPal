@@ -8,7 +8,7 @@
   {% if photos %}
   <p>{{ answer.text }}</p>
   <div class="grid">
-    {% for content_hash, sensitive in photos %}{{ photo_cell(content_hash, sensitive=sensitive) }}{% endfor %}
+    {% for content_hash in photos %}{{ photo_cell(content_hash) }}{% endfor %}
   </div>
   {% else %}
   <p class="empty">{{ answer.text }}</p>

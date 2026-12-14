@@ -1,14 +1,13 @@
 """Model check for the setup wizard (spec 12, ticket 12.4).
 
 Pure service: it looks at files and folders and never downloads anything or opens a socket.
-The disk sits behind `FileProbe` so tests can use a fake. The embedder and OCR models have no
+The disk sits behind `FileProbe` so tests can use a fake. The embedder model has no
 configured hash, so they only get a presence check.
 """
 
 import hashlib
 import os
 from dataclasses import dataclass
-from importlib.util import find_spec
 from pathlib import Path
 from typing import Protocol
 
@@ -53,7 +52,6 @@ class ModelStatus:
 
 
 _EMBEDDER_FIX = "Accept the model terms on the Hugging Face site, sign in once, then check again."
-_OCR_FIX = "Install the text reader package, then check again."
 _FACE_MISSING_FIX = "Put the model file back in place, then check again."
 _FACE_BAD_HASH_FIX = "Get a fresh copy of the model file, because the current one is damaged."
 _READY_FIX = "No action needed."
@@ -102,21 +100,6 @@ def _embedder_status(model_id: str) -> ModelStatus:
     )
 
 
-def _ocr_status() -> ModelStatus:
-    # find_spec locates the package without importing it, so the check stays cheap.
-    present = find_spec("rapidocr") is not None
-    fix = _READY_FIX if present else _OCR_FIX
-    return ModelStatus(
-        "ocr",
-        "Text reader",
-        present,
-        None,
-        None,
-        "Reads printed text in photos.",
-        fix,
-    )
-
-
 def check_models(settings: Settings, *, fs: FileProbe | None = None) -> list[ModelStatus]:
     probe: FileProbe = fs if fs is not None else OsFileProbe()
     return [
@@ -137,7 +120,6 @@ def check_models(settings: Settings, *, fs: FileProbe | None = None) -> list[Mod
             probe,
         ),
         _embedder_status(settings.embedder_model_id),
-        _ocr_status(),
     ]
 
 

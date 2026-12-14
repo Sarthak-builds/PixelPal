@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_blocks.html" import photo_cell %}
+{% block title %}{{ person.display_name or ("Person " ~ person.id) }} - PixelPal{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/people">People</a></p>
+<header class="person-head">
+  <div class="face-row big" aria-label="Example faces">
+    {% for content_hash, face_index in faces %}
+    <button type="button" class="face-btn" title="Fix this face" hx-get="/people/face/edit?hash={{ content_hash }}&index={{ face_index }}&owner={{ person.id }}" hx-target="#face-editor" hx-swap="innerHTML">
+      <img src="/face/{{ content_hash }}/{{ face_index }}" alt="Example face. Press to fix it." width="64" height="64" loading="lazy">
+    </button>
+    {% else %}
+    <span class="muted">No faces to show.</span>
+    {% endfor %}
+  </div>
+  <h1>{% if person.display_name %}{{ person.display_name }}{% else %}Unnamed person{% endif %}{% if person.is_self %} <span class="chip">You</span>{% endif %}</h1>
+  <p class="muted">{{ person.faces }} faces in {{ photo_total }} photos. Press a face to move it to someone else or take it out.</p>
+</header>
+
+<div id="people-result" aria-live="polite"></div>
+<div id="face-editor"></div>
+
+<section class="card" aria-labelledby="name-h">
+  <h2 id="name-h">Name</h2>
+  <form class="inline" hx-post="/people/{{ person.id }}/rename" hx-target="#people-result">
+    <label>Name <input type="text" name="display_name" value="{{ person.display_name or '' }}" autocomplete="off"></label>
+    <button type="submit" class="primary">Save name</button>
+  </form>
+  <form class="inline" hx-post="/people/{{ person.id }}/alias" hx-target="#people-result">
+    <label>Also known as <input type="text" name="alias" autocomplete="off"></label>
+    <button type="submit">Add</button>
+  </form>
+  {% if not person.is_self %}
+  <form class="inline" hx-post="/people/{{ person.id }}/self" hx-target="#people-result">
+    <button type="submit">This is me</button>
+  </form>
+  {% endif %}
+</section>
+
+<section aria-labelledby="photos-h">
+  <h2 id="photos-h">Photos</h2>
+  {% if photos %}
+  <div class="grid">{% for content_hash in photos %}{{ photo_cell(content_hash) }}{% endfor %}</div>
+  <p class="pager">
+    {% if prev_offset is not none %}<a class="btn" href="/people/{{ person.id }}?offset={{ prev_offset }}">Newer</a>{% endif %}
+    {% if next_offset is not none %}<a class="btn" href="/people/{{ person.id }}?offset={{ next_offset }}">Older</a>{% endif %}
+  </p>
+  {% else %}
+  <p class="empty">No photos yet for this person.</p>
+  {% endif %}
+</section>
+
+{% if others %}
+<section class="card" aria-labelledby="merge-h">
+  <h2 id="merge-h">Same person as someone else?</h2>
+  <p class="muted">Merging moves all of this person's faces to the one you choose. The first press only shows a preview.</p>
+  <form class="inline" hx-post="/people/merge" hx-target="#people-result">
+    <input type="hidden" name="source" value="{{ person.id }}">
+    <label>Merge into
+      <select name="target">
+        {% for o in others %}<option value="{{ o.id }}">{{ o.display_name or ("Person " ~ o.id) }} ({{ o.faces }} faces)</option>{% endfor %}
+      </select>
+    </label>
+    <label><input type="checkbox" name="confirm" value="yes"> Confirm</label>
+    <button type="submit">Merge</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

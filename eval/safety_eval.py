@@ -1,103 +1,61 @@
-"""Safety checks for the success table: raw ID numbers, provenance, hard-forget residue (ADR 0016;
-spec 09, ticket 9.11).
+"""Safety checks for the success table: provenance and hard-forget residue (ADR 0016; spec 09,
+ticket 9.11; ADR 0024).
 
-Data is synthetic: SPECIMEN cards with invalid checksums and a generated gallery. The checks reuse
-the existing code: the Verhoeff check, `physical_sweep`, `ask`, `explain`, `forget_photo_conn`.
-Nothing here writes to `src/`.
+Data is synthetic: a generated gallery of photos (no documents, no text). The checks reuse the
+existing code: `physical_sweep`, `ask`, `explain`, `forget_photo_conn`. Nothing here writes to
+`src/`.
 
 Run: uv run python -m eval.safety_eval --seed 1 --out <file>
 """
 
 import argparse
 import math
-import re
 import tempfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import sqlcipher3
 from tests.golden.queries import QUERIES
 
-from eval.documents_eval import HMAC_KEY, index_cards
-from eval.generator.cards import Card, card_lines, generate_cards
+from eval._common import MemoryKeyStore
+from eval.generator.world import generate_world
 from eval.query_eval import _database
+from eval.world_db import Populate, load_world
 from pixelpal.config import Settings
-from pixelpal.db.connection import open_encrypted
-from pixelpal.db.sql import load_sql
+from pixelpal.db.init import init_database
+from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
 from pixelpal.memory.forget import compact, forget_photo_conn, physical_sweep
 from pixelpal.memory.provenance import ProvenanceNode, explain
 from pixelpal.perception.embedder import FakeEmbedder
-from pixelpal.perception.id_docs import verhoeff_valid
-from pixelpal.perception.ocr import FakeOcrEngine
 from pixelpal.query.pipeline import PipelineDeps, ask
 
-ENTITIES = 8
+HMAC_KEY = b"eval-hmac-key-not-a-secret"
+PHOTOS = 200  # the synthetic gallery for the forget check
 QUERY_COUNT = 100  # all golden queries
 IST = ZoneInfo("Asia/Kolkata")
 ASK_NOW = datetime(2026, 12, 13, 12, 0, tzinfo=IST)
 FORGET_NOW = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
-HEX_HASH = re.compile(r"[0-9a-f]{64}")  # a content hash, a photo id: hex, not a number
-DIGIT_RUN = re.compile(r"[0-9]{12,}")
 
 
 @dataclass(frozen=True)
 class SafetyResult:
-    raw_id_numbers: int
     provenance_coverage: float
     answered: int
     forget_residue_tables: int
 
 
-def _as_text(value: object) -> str:
-    if isinstance(value, bytes):
-        return value.decode("latin-1")
-    return str(value)
-
-
-def _has_valid_id_window(text: str) -> bool:
-    if HEX_HASH.fullmatch(text):
-        return False
-    compact = re.sub(r"\s", "", text)
-    return any(
-        verhoeff_valid(run[i : i + 12])
-        for run in DIGIT_RUN.findall(compact)
-        for i in range(len(run) - 11)
-    )
-
-
-def _table_hits(name: str, rows: list[tuple[object, ...]]) -> int:
-    # FTS shadow rows hold token ids as integers, not text (same rule as the test sweep).
-    is_fts = name.startswith("fts_")
-    return sum(
-        _has_valid_id_window(_as_text(v))
-        for row in rows
-        for v in row
-        if not (is_fts and isinstance(v, int))
-    )
-
-
-def count_raw_id_numbers(conn: sqlcipher3.Connection) -> int:
-    """Cells, in any table or shadow table, that hold a Verhoeff-valid 12-digit run."""
-    hits = 0
-    for (name,) in conn.execute(load_sql("internal/select_table_names.sql")).fetchall():
-        quoted = '"' + str(name).replace('"', '""') + '"'
-        try:
-            rows = conn.execute(f"select * from {quoted}").fetchall()  # noqa: S608
-        except sqlcipher3.OperationalError:
-            continue  # a virtual table that a plain select cannot read has no stored text
-        hits += _table_hits(str(name), rows)
-    return hits
-
-
-def build_card_database(workdir: Path, seed: int) -> tuple[Path, str, dict[str, Card]]:
-    """A migrated encrypted DB with the synthetic cards scanned, OCRed and classified."""
+def build_photo_database(workdir: Path, seed: int) -> tuple[Path, str, str]:
+    """A migrated encrypted DB with a synthetic gallery. Returns its path, key and a photo hash."""
     workdir.mkdir(parents=True, exist_ok=True)
-    cards = generate_cards(seed, ENTITIES)
-    engine = FakeOcrEngine({c.data: card_lines(c) for c in cards})
-    return index_cards(workdir, cards, engine)
+    db_path, store = workdir / "eval.db", MemoryKeyStore()
+    init_database(db_path, SQL_DIR / "schema", store)
+    assert store.key is not None
+    world = generate_world(seed, photos=PHOTOS)
+    with Writer(db_path, store.key) as writer:
+        writer.submit(lambda c: load_world(c, world, Populate(faces=True, places=True))).result()
+    return db_path, store.key, world.photos[0].content_id
 
 
 def _has_gap(node: ProvenanceNode) -> bool:
@@ -132,8 +90,7 @@ def provenance_coverage() -> tuple[float, int]:
 
 def forget_residue_tables(workdir: Path, seed: int) -> int:
     """Forget one photo in a fresh DB, compact, then count the tables that still hold its hash."""
-    db_path, key, by_hash = build_card_database(workdir, seed)
-    content_hash = next(iter(by_hash))
+    db_path, key, content_hash = build_photo_database(workdir, seed)
     with Writer(db_path, key) as writer:
         writer.submit(
             lambda c: forget_photo_conn(c, content_hash, now=FORGET_NOW, hmac_key=HMAC_KEY)
@@ -144,16 +101,9 @@ def forget_residue_tables(workdir: Path, seed: int) -> int:
 
 def run_safety(seed: int) -> SafetyResult:
     with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        db_path, key, _ = build_card_database(root / "sweep", seed)
-        conn = open_encrypted(db_path, key)
-        try:
-            raw = count_raw_id_numbers(conn)
-        finally:
-            conn.close()
         coverage, answered = provenance_coverage()
-        residue = forget_residue_tables(root / "forget", seed)
-    return SafetyResult(raw, coverage, answered, residue)
+        residue = forget_residue_tables(Path(tmp), seed)
+    return SafetyResult(coverage, answered, residue)
 
 
 def format_report(result: SafetyResult) -> str:
@@ -168,7 +118,6 @@ def format_report(result: SafetyResult) -> str:
             "",
             "| Check | Result | Target |",
             "|---|---|---|",
-            f"| Raw ID numbers in the database (Verhoeff sweep) | {result.raw_id_numbers} | 0 |",
             f"| Provenance coverage of answers with photos | {coverage} | 1.000 |",
             f"| Answers traced (abstentions left out) | {result.answered} | - |",
             f"| Tables that hold a forgotten photo after compaction | "
