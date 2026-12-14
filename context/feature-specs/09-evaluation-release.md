@@ -1,5 +1,5 @@
 # 09 — Evaluation release
-- status: built on branch (owner review pending); drift notes at the end
+- status: built, PR #22 open (owner review pending); drift notes at the end
 - branch: phase/09-evaluation-release
 - arch: architecture.md §15 (eval); ADR 0016 (method), ADR 0002 (CI tiers)
 - adr: 0016 (arms, bootstrap, tiers, private data), 0002 (CI)
