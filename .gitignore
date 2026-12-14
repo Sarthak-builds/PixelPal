@@ -60,3 +60,8 @@ Thumbs.db
 # Real faces: never in the repo (S3)
 *.npz
 spikes/**/crops/
+mobile/assets/sql/
+mobile/fixtures/
+
+# Landing site build output
+site/dist/

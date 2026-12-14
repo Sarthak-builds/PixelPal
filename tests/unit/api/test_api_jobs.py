@@ -77,7 +77,8 @@ def test_photo_total_shown_when_photos_exist(
 def test_page_has_no_forms_or_buttons_when_loaded(client: TestClient) -> None:
     response = client.get("/jobs")
     assert response.status_code == 200
-    text = response.text
+    # The sidebar holds the theme and menu buttons, so the check covers the page content only.
+    text = response.text.partition("<main>")[2]
     assert "<form" not in text
     assert "<button" not in text
     assert "hx-post" not in text

@@ -8,7 +8,7 @@ Every visual value lives here and nowhere else. `static/tokens.css` is generated
 3. Screens: launcher search box, answer card with photo grid, people and corrections, review queue, documents (masked text, reveal), why tree, jobs.
 
 ## 2. Colour (light and dark, semantic roles)
-The theme follows the system (`prefers-color-scheme`). No toggle in the MVP.
+The theme follows the system (`prefers-color-scheme`) until the owner picks System, Light, or Dark with the toggle. The choice is kept in the browser (`data-theme` on `<html>`; no attribute means System). Updated 2026-12-14 (landing page and sidebar; ADR 0022 note).
 
 | Role | Light | Dark |
 |---|---|---|
@@ -59,14 +59,15 @@ Control 6 px. Card 8 px. Launcher window 12 px. Chip full.
 `none` by default. `card`: 1px border plus `0 1px 2px` at 5% black. `overlay` (launcher, dialogs): `0 8px 30px` at 12% black.
 
 ## 8. Layout
-One column, max width 960 px. Photo grid: square cells, 160 px minimum, 8 px gap. Launcher: 640 px wide, results below the box.
+App shell: a left sidebar (240 px, `--sidebar-w`) and one content column, max width 960 px. Under 800 px the sidebar becomes a top menu. The landing page (`site/`) uses the same tokens and a 1080 px page width. Photo grid: square cells, 160 px minimum, 8 px gap. Launcher: 640 px wide, results below the box.
 
 ## 9. Component rules
-- Button: primary is filled `accent`; secondary has a `border-strong` outline; destructive uses `danger` text and a typed confirmation.
-- Card: 1px `border`, no shadow stack, 16 px padding.
+- Button: primary is a filled pill in `text` on `bg` (black on light, white on dark; the landing page uses the same); secondary has a `border-strong` outline; destructive uses `danger` text and a typed confirmation.
+- Card: 1px `border`, window radius (12 px) in the app and 20 px on the landing page, no shadow stack, 16 px padding.
+- Nav item: pill (full radius); the current page has a `surface` fill and a 1px `border`.
 - Focus ring on every control: 2px `accent` outline, 2px offset.
 - Source lines and ids: Geist Mono, 12 px.
-- Icons: inline SVG only. No icon font. No animation except the focus ring.
+- Icons: inline SVG only. No icon font. Motion only answers an action (theme change, copy confirm, menu open), 150 ms, none under `prefers-reduced-motion`.
 
 ## 10. States (loading, empty, error)
 - Loading: skeleton in `bg-subtle`. No spinner. No motion under `prefers-reduced-motion`.
@@ -77,3 +78,6 @@ One column, max width 960 px. Photo grid: square cells, 160 px minimum, 8 px gap
 - Blurred photo: 24 px blur plus a "Sensitive" chip in `sensitive`.
 - Masked number: Geist Mono, shown as `XXXX XXXX 1234`.
 - Reveal: a chip with a 5-minute countdown. When the token ends, the photo blurs again.
+
+## 12. Landing page (`site/`)
+Static HTML and CSS, no build. Same tokens (`site/assets/tokens.css` is generated) and same theme key (`pp-theme`) as the app. Layout follows the owner's reference (cakecapital.com): floating white pill nav, full-width sky hero with a centred headline, an app window and phone overlapping the hero, bento cards, a dark card, code blocks. The hero sky is artwork: `#34426a`, `#7a5f86`, `#e5917b`, `#f6cfa4` (values in `site.css`). Sample photos are gradients, labelled as sample data. Setup steps are numbered because they are a real sequence. Download cards state the truth: Windows from source, Android and Mac coming soon.

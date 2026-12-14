@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Data · PixelPal{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1>Data</h1>
+  <p class="muted">What PixelPal holds about your gallery right now, and what it never holds. Counts only. No names or paths show here.</p>
+</header>
+
+<dl class="stats">
+  {% for label, value in counts %}
+  <div class="stat"><dt>{{ label }}</dt><dd data-count="{{ value }}">{{ value }}</dd></div>
+  {% endfor %}
+</dl>
+
+<section class="card">
+  <h2>What is stored</h2>
+  <table>
+    <thead><tr><th>Kind</th><th>What it holds</th><th>How to remove it</th></tr></thead>
+    <tbody>
+      <tr><td>Photo records</td><td>File path, content hash, date, GPS if the photo has it. Not a copy of the photo.</td><td><code>pp forget photo &lt;id&gt;</code></td></tr>
+      <tr><td>Thumbnails and vectors</td><td>Small previews and number lists used for search. Sensitive photos get a blurred preview.</td><td>Removed with the photo</td></tr>
+      <tr><td>People</td><td>Face vectors and the names you gave.</td><td><code>pp forget person &lt;id&gt;</code></td></tr>
+      <tr><td>Documents</td><td>Type, masked number, a keyed hash, masked text.</td><td><code>pp forget document &lt;id&gt;</code></td></tr>
+      <tr><td>Places, trips, facts</td><td>Built from the rows above. Each fact links back to its photos.</td><td>Rebuilt by <code>pp consolidate</code></td></tr>
+      <tr><td>Corrections</td><td>What you fixed. They win over automatic results.</td><td><code>pp correct</code></td></tr>
+      <tr><td>Audit log</td><td>Each reveal and each forget, with the time.</td><td>Kept on purpose</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>What is never stored</h2>
+  <ul class="plain">
+    <li>A raw ID number. Only the masked text and a keyed hash are kept.</li>
+    <li>A copy of your original photos.</li>
+    <li>Anything sent to a cloud service. The current version has no cloud channel.</li>
+  </ul>
+</section>
+{% endblock %}

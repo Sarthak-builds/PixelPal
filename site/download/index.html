@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Download PixelPal for Windows. Android and Mac are coming soon.">
+  <title>Download PixelPal</title>
+  <script>
+    // Before first paint, so the saved theme and sidebar state never flash.
+    try {
+      var t = localStorage.getItem("pp-theme");
+      if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      if (localStorage.getItem("pp-sidebar") === "collapsed") document.documentElement.setAttribute("data-sidebar", "collapsed");
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/download.tsx"></script>
+</body>
+</html>
