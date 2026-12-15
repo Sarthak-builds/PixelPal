@@ -48,10 +48,10 @@ def generate_key() -> str:
 
 
 def get_or_create_hmac_key(store: KeyStore) -> bytes:
-    """The key for forget tombstone and audit tags (ADR 0001). Use `KeyringStore(user=KEYRING_HMAC_USER)`.
+    """The key for forget tombstone and audit tags (ADR 0001).
 
-    Made on first use. It is a different key from the database key, so a leaked tag does not
-    help to open the database.
+    Use `KeyringStore(user=KEYRING_HMAC_USER)`. Made on first use. It is a different key
+    from the database key, so a leaked tag does not help to open the database.
     """
     key_hex = store.get_key()
     if key_hex is None:
