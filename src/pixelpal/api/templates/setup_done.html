@@ -1,0 +1,21 @@
+{% extends "setup_base.html" %}{% block content %}
+<section class="card glass-card">
+  <h2>Your gallery is ready</h2>
+  <ul>
+    <li>Photo folders chosen: {{ folder_count }}</li>
+    {% if photo_count is not none %}
+    <li>Photos found so far: {{ photo_count }}</li>
+    {% endif %}
+  </ul>
+  <p class="actions"><button type="button" class="primary" hx-post="/setup/done/finish">Open PixelPal</button></p>
+</section>
+
+<section class="card glass-card">
+  <h2>Next steps</h2>
+  <ul>
+    <li>Use the Review page to answer questions that PixelPal is not sure about.</li>
+    <li>Use the Search box. Try words like "beach 2019" or "photos with Mum".</li>
+    <li>Forget deletes for good. Use it only when you want a photo or person removed.</li>
+  </ul>
+</section>
+{% endblock %}

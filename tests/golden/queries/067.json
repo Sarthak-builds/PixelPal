@@ -1,14 +1,11 @@
 {
-  "query": "show my aadhar card photo",
-  "text": "show my aadhar card photo",
+  "query": "a crowded market",
+  "text": "a crowded market",
   "time": null,
   "people": [],
   "places": [],
-  "document_types": [
-    "aadhaar"
-  ],
   "ambiguous": [],
-  "leftover": "show photo",
-  "intent": "find_document",
-  "intent_source": "rule"
+  "leftover": "a crowded market",
+  "intent": "find_photos",
+  "intent_source": "fallback"
 }

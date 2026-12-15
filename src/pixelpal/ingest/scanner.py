@@ -12,17 +12,13 @@ from pixelpal.db.tombstones import has_tombstones, is_forgotten
 from pixelpal.db.writer import Writer
 from pixelpal.ingest.hashing import sha256_file
 from pixelpal.ingest.jobs import (
-    DOCS_MODEL_ID,
     EMBED_MODEL_ID,
     EXIF_MODEL_ID,
     FACES_MODEL_ID,
-    OCR_MODEL_ID,
     PLACES_MODEL_ID,
-    STAGE_DOCS,
     STAGE_EMBED_IMG,
     STAGE_EXIF,
     STAGE_FACES,
-    STAGE_OCR,
     STAGE_PLACES,
     STAGE_THUMB,
     THUMB_MODEL_ID,
@@ -32,15 +28,12 @@ from pixelpal.times import utc_text
 
 # ADR 0010: JPEG, HEIC, PNG and WebP.
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".heic", ".png", ".webp"}
-# Stage order: exif, thumb, embed_img, faces, ocr, docs, embed_txt. `embed_txt` is queued by the
-# OCR stage, when text was stored. `docs` waits as pending until the photo has stored text.
+# Stage order: exif, thumb, embed_img, faces, places.
 PHOTO_STAGES = (
     (STAGE_EXIF, EXIF_MODEL_ID),
     (STAGE_THUMB, THUMB_MODEL_ID),
     (STAGE_EMBED_IMG, EMBED_MODEL_ID),
     (STAGE_FACES, FACES_MODEL_ID),
-    (STAGE_OCR, OCR_MODEL_ID),
-    (STAGE_DOCS, DOCS_MODEL_ID),
     (STAGE_PLACES, PLACES_MODEL_ID),
 )
 MIN_AGE = timedelta(seconds=8)  # start value (ADR 0010)

@@ -11,7 +11,7 @@ QUERIES = [
     "when did I last see Ravi",
     "where was I last weekend",
     "what did I do in March",
-    "show my aadhaar card",
+    "show my dog photos",
     "photos of Ravi",
     "tell me about Ravi",
     "tell me about Cafe",

@@ -1,0 +1,7 @@
+{% extends "setup_base.html" %}
+{% block content %}
+<p>PixelPal is reading your photos on this computer. You can pause and continue later.</p>
+<section class="card glass-card">
+  <div id="indexing-panel">{% include "setup_indexing_progress.html" %}</div>
+</section>
+{% endblock %}

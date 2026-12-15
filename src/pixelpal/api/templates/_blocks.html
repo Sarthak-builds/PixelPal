@@ -1,7 +1,6 @@
 {# Shared macros. A photo cell: only ids in URLs, never paths. #}
-{% macro photo_cell(content_hash, sensitive=False) %}
+{% macro photo_cell(content_hash) %}
 <div class="cell">
   <a href="/full/{{ content_hash }}" target="_blank" rel="noopener"><img src="/thumb/{{ content_hash }}" alt="Photo {{ content_hash[:12] }}" loading="lazy" width="160" height="160"></a>
-  {% if sensitive %}<span class="chip sensitive">Sensitive</span>{% endif %}
 </div>
 {% endmacro %}

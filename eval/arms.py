@@ -1,9 +1,10 @@
-"""Arms A0 to A5 for the scaled eval (ADR 0016, spec 09, ticket 9.5).
+"""Arms A0, A1, A3, A4 and A5 for the scaled eval (ADR 0016, spec 09, ticket 9.5).
 
-Each arm adds one layer on top of the one before. A0 is metadata SQL only (`baseline_a0`). A1
-to A5 run the real query pipeline with an arm switch: the RRF weights (fts, img, txt), the
-person and place filters, and the episode intents. The DB of each arm holds only the layers the
-arm uses (`Populate`). No retrieval logic is copied here.
+A2 ("OCR and FTS") was removed with the OCR feature (ADR 0024); the other arm names are kept so
+the reports stay comparable. Each arm adds one layer on top of the one before. A0 is metadata
+SQL only (`baseline_a0`). The others run the real query pipeline with an arm switch: the RRF
+weights (fts, img, txt), the person and place filters, and the episode intents. The DB of each
+arm holds only the layers the arm uses (`Populate`). No retrieval logic is copied here.
 """
 
 from collections.abc import Callable
@@ -29,29 +30,23 @@ KEY = b"k" * 32  # the query log needs a key; arm runs use a fixed synthetic one
 class ArmConfig:
     name: str
     populate: Populate
-    rrf_weights: tuple[float, float, float]  # (fts, img, txt)
     person_place_filters: bool
     episode_intents: bool
 
 
 ARMS: dict[str, ArmConfig] = {
-    "A0": ArmConfig("A0", Populate(faces=True, places=True), (1.0, 1.0, 1.0), False, False),
-    "A1": ArmConfig("A1", Populate(), (0.0, 1.0, 0.0), False, False),
-    "A2": ArmConfig("A2", Populate(ocr=True), (1.0, 1.0, 1.0), False, False),
-    "A3": ArmConfig(
-        "A3", Populate(ocr=True, faces=True, places=True), (1.0, 1.0, 1.0), True, False
-    ),
+    "A0": ArmConfig("A0", Populate(faces=True, places=True), False, False),
+    "A1": ArmConfig("A1", Populate(), False, False),
+    "A3": ArmConfig("A3", Populate(faces=True, places=True), True, False),
     "A4": ArmConfig(
         "A4",
-        Populate(ocr=True, faces=True, places=True, episodes=True),
-        (1.0, 1.0, 1.0),
+        Populate(faces=True, places=True, episodes=True),
         True,
         True,
     ),
     "A5": ArmConfig(
         "A5",
-        Populate(ocr=True, faces=True, places=True, episodes=True, facts=True),
-        (1.0, 1.0, 1.0),
+        Populate(faces=True, places=True, episodes=True, facts=True),
         True,
         True,
     ),
@@ -59,7 +54,7 @@ ARMS: dict[str, ArmConfig] = {
 
 
 def settings_for_arm(arm: ArmConfig) -> Settings:
-    return Settings(search_rrf_weights=list(arm.rrf_weights))
+    return Settings()
 
 
 def run_question(

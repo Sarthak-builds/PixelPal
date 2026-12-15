@@ -1,7 +1,6 @@
-"""find_photos: hard filters first, then three retrievers over the filtered set, fused by RRF.
+"""find_photos: hard filters first, then the image vectors ranked inside the filtered set.
 
-Retrievers (architecture.md section 8): FTS5 (unicode61 + trigram), image vectors, and vectors
-of masked OCR text. The query text is embedded once. Models and SQL stay out of this file's
+The ranking is by meaning only (image vectors, ADR 0025). Models and SQL stay out of this file's
 logic: the embedder is a Protocol and every statement lives in sql/queries/ (CLAUDE.md section 8).
 """
 
@@ -17,11 +16,10 @@ from pydantic import BaseModel, ConfigDict
 from pixelpal.config import Settings
 from pixelpal.db.sql import load_sql
 from pixelpal.perception.embedder import Embedder
-from pixelpal.query.fuse import RRF_K, rrf
+from pixelpal.query.fuse import RRF_K
 from pixelpal.times import utc_text
 
-Retriever = Literal["fts", "img", "txt"]
-_ORDER: tuple[Retriever, ...] = ("fts", "img", "txt")
+Retriever = Literal["img"]
 _MAX_YEAR = 9999
 _WIDEN_FACTOR = 4  # how much more the index returns when a date filter removes hits
 
@@ -50,7 +48,7 @@ class SearchFilters(BaseModel):
 
 
 class Hit(BaseModel):
-    """One retriever found the photo at `rank` (1 = best). `exact` is true for numpy scoring."""
+    """The image vector found the photo at `rank` (1 = best). `exact` is true for numpy scoring."""
 
     retriever: Retriever
     rank: int
@@ -61,15 +59,6 @@ class SearchResult(BaseModel):
     content_hash: str
     score: float
     hits: list[Hit]
-
-
-def fts_match(query: str, min_length: int) -> str | None:
-    """Turn free text into an FTS5 MATCH string: quoted words joined by OR. None if empty.
-
-    Quoting keeps FTS5 operators in user text (AND, NEAR, *, :) from being read as syntax.
-    """
-    words = [w.replace('"', '""') for w in query.split() if len(w) >= min_length]
-    return " OR ".join(f'"{w}"' for w in words) if words else None
 
 
 def _candidates(conn: sqlcipher3.Connection, filters: SearchFilters) -> list[str]:
@@ -86,34 +75,14 @@ def _candidates(conn: sqlcipher3.Connection, filters: SearchFilters) -> list[str
     return [row[0] for row in conn.execute(load_sql("queries/find_photos_rrf.sql"), params)]
 
 
-def _fts_ranking(
-    conn: sqlcipher3.Connection, query: str, candidates_json: str, depth: int
-) -> list[str]:
-    unicode_hits: list[str] = []
-    trigram_hits: list[str] = []
-    # trigram indexes 3-character windows, so shorter words can never match there.
-    for name, min_length, out in (
-        ("unicode", 1, unicode_hits),
-        ("trigram", 3, trigram_hits),
-    ):
-        match = fts_match(query, min_length)
-        if match is None:
-            continue
-        sql = load_sql(f"queries/find_photos_rrf_fts_{name}.sql")
-        params = {"match": match, "candidates": candidates_json, "depth": depth}
-        out.extend(row[0] for row in conn.execute(sql, params))
-    return rrf([unicode_hits, trigram_hits])[:depth]
-
-
 def _exact_ranking(
     conn: sqlcipher3.Connection,
-    kind: str,
     query_vector: NDArray[np.float32],
     candidates_json: str,
     depth: int,
 ) -> list[str]:
     rows = conn.execute(
-        load_sql(f"queries/find_photos_rrf_exact_{kind}.sql"), {"candidates": candidates_json}
+        load_sql("queries/find_photos_rrf_exact_img.sql"), {"candidates": candidates_json}
     ).fetchall()
     if not rows:
         return []
@@ -126,14 +95,13 @@ def _exact_ranking(
 
 def _knn_ranking(
     conn: sqlcipher3.Connection,
-    kind: str,
     query_vector: NDArray[np.float32],
     filters: SearchFilters,
     candidates: set[str],
     depth: int,
 ) -> list[str]:
     year_min, year_max = filters.year_range()
-    sql = load_sql(f"queries/find_photos_rrf_knn_{kind}.sql")
+    sql = load_sql("queries/find_photos_rrf_knn_img.sql")
     fetch = depth
     while True:
         params = {
@@ -144,16 +112,15 @@ def _knn_ranking(
         }
         rows = [row[0] for row in conn.execute(sql, params)]
         # The index filters by year only. A finer date filter is applied here, still before
-        # fusion. When it removes too many rows, ask the index for more until it runs dry.
+        # ranking. When it removes too many rows, ask the index for more until it runs dry.
         kept = [h for h in rows if h in candidates]
         if len(kept) >= depth or len(rows) < fetch:
             return kept[:depth]
         fetch *= _WIDEN_FACTOR
 
 
-def _vector_ranking(
+def _image_ranking(
     conn: sqlcipher3.Connection,
-    kind: str,
     query_vector: NDArray[np.float32],
     filters: SearchFilters,
     candidates: list[str],
@@ -161,13 +128,9 @@ def _vector_ranking(
 ) -> tuple[list[str], bool]:
     exact = len(candidates) <= settings.search_exact_threshold
     if exact:
-        ranking = _exact_ranking(
-            conn, kind, query_vector, json.dumps(candidates), settings.search_depth
-        )
+        ranking = _exact_ranking(conn, query_vector, json.dumps(candidates), settings.search_depth)
         return ranking, True
-    ranking = _knn_ranking(
-        conn, kind, query_vector, filters, set(candidates), settings.search_depth
-    )
+    ranking = _knn_ranking(conn, query_vector, filters, set(candidates), settings.search_depth)
     return ranking, False
 
 
@@ -178,31 +141,19 @@ def find_photos(
     filters: SearchFilters,
     settings: Settings,
 ) -> list[SearchResult]:
-    """Rank photos for `query`. Every ranking is built inside the filtered candidate set."""
+    """Rank photos for `query`. The ranking is built inside the filtered candidate set."""
     candidates = _candidates(conn, filters)
     if not candidates:
         return []
     query_vector = embedder.embed_text([query])[0]
-    fts = _fts_ranking(conn, query, json.dumps(candidates), settings.search_depth)
-    img, img_exact = _vector_ranking(conn, "img", query_vector, filters, candidates, settings)
-    txt, txt_exact = _vector_ranking(conn, "txt", query_vector, filters, candidates, settings)
-    rankings = {"fts": fts, "img": img, "txt": txt}
-    fused = rrf([rankings[r] for r in _ORDER], weights=settings.search_rrf_weights)
-    exact = {"fts": False, "img": img_exact, "txt": txt_exact}
-    return [_result(h, rankings, exact, settings) for h in fused[: settings.search_limit]]
+    ranking, exact = _image_ranking(conn, query_vector, filters, candidates, settings)
+    return [
+        _result(content_hash, rank, exact)
+        for rank, content_hash in enumerate(ranking[: settings.search_limit], start=1)
+    ]
 
 
-def _result(
-    content_hash: str,
-    rankings: dict[str, list[str]],
-    exact: dict[str, bool],
-    settings: Settings,
-) -> SearchResult:
-    hits: list[Hit] = []
-    score = 0.0
-    for name, weight in zip(_ORDER, settings.search_rrf_weights, strict=True):
-        if content_hash in rankings[name]:
-            rank = rankings[name].index(content_hash) + 1
-            score += weight / (RRF_K + rank)
-            hits.append(Hit(retriever=name, rank=rank, exact=exact[name]))
-    return SearchResult(content_hash=content_hash, score=score, hits=hits)
+def _result(content_hash: str, rank: int, exact: bool) -> SearchResult:
+    """The score is the reciprocal rank (RRF_K damps the top ranks, as in fuse.py)."""
+    hit = Hit(retriever="img", rank=rank, exact=exact)
+    return SearchResult(content_hash=content_hash, score=1.0 / (RRF_K + rank), hits=[hit])

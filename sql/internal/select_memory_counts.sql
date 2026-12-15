@@ -4,5 +4,4 @@ select
     (select count(*) from persons where visible = 1 and merged_into is null) as people,
     (select count(*) from places) as places,
     (select count(*) from episodes) as episodes,
-    (select count(*) from documents) as documents,
     (select count(*) from facts where expired_at is null) as facts;

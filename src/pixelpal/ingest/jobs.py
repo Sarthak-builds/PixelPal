@@ -7,18 +7,13 @@ import sqlcipher3
 
 from pixelpal.db.sql import load_sql
 from pixelpal.jobs_common import (
-    DOCS_MODEL_ID,
     EMBED_MODEL_ID,
     EXIF_MODEL_ID,
     FACES_MODEL_ID,
-    OCR_MODEL_ID,
     PLACES_MODEL_ID,
-    STAGE_DOCS,
     STAGE_EMBED_IMG,
-    STAGE_EMBED_TXT,
     STAGE_EXIF,
     STAGE_FACES,
-    STAGE_OCR,
     STAGE_PLACES,
     STAGE_THUMB,
     THUMB_MODEL_ID,
@@ -33,14 +28,9 @@ __all__ = [
     "THUMB_MODEL_ID",
     "STAGE_FACES",
     "FACES_MODEL_ID",
-    "STAGE_OCR",
-    "OCR_MODEL_ID",
-    "STAGE_DOCS",
-    "DOCS_MODEL_ID",
     "STAGE_PLACES",
     "PLACES_MODEL_ID",
     "STAGE_EMBED_IMG",
-    "STAGE_EMBED_TXT",
     "EMBED_MODEL_ID",
     "requeue",
 ]
@@ -59,14 +49,11 @@ def enqueue(
     return cursor.rowcount == 1
 
 
-# A stage whose jobs may wait for input counts only the jobs that can run now.
-_READY_COUNT_SQL = {STAGE_DOCS: "internal/count_ready_doc_jobs.sql"}
-
-
 def count_ready(conn: sqlcipher3.Connection, stage: str, model_id: str) -> int:
-    """Pending jobs of a stage that can run now. A job that waits for input is not counted."""
-    sql = _READY_COUNT_SQL.get(stage, "internal/count_pending_jobs.sql")
-    return int(conn.execute(load_sql(sql), (stage, model_id)).fetchone()[0])
+    """Pending jobs of a stage. Every remaining stage can run now: none waits for other input."""
+    return int(
+        conn.execute(load_sql("internal/count_pending_jobs.sql"), (stage, model_id)).fetchone()[0]
+    )
 
 
 def reset_stale(conn: sqlcipher3.Connection, now: datetime) -> int:

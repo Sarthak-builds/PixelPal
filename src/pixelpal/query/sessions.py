@@ -19,12 +19,12 @@ PURGE_AFTER = timedelta(days=7)
 
 
 def _slot_records(slots: Slots) -> list[dict[str, object]]:
-    chosen = (*slots.people, *slots.places, *slots.document_types)
+    chosen = (*slots.people, *slots.places)
     return [{"kind": slot.kind, "id": slot.id} for slot in chosen]
 
 
 def _has_slot(slots: Slots) -> bool:
-    return bool(slots.people or slots.places or slots.document_types or slots.time is not None)
+    return bool(slots.people or slots.places or slots.time is not None)
 
 
 def record_session(

@@ -1,14 +1,11 @@
 {
-  "query": "show my passport",
-  "text": "show my passport",
+  "query": "a wedding dinner",
+  "text": "a wedding dinner",
   "time": null,
   "people": [],
   "places": [],
-  "document_types": [
-    "passport"
-  ],
   "ambiguous": [],
-  "leftover": "show my",
-  "intent": "find_document",
-  "intent_source": "rule"
+  "leftover": "a wedding dinner",
+  "intent": "find_photos",
+  "intent_source": "fallback"
 }

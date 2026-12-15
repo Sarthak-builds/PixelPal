@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import pytest
 import sqlcipher3
 from tests.golden.queries import EXPECTED_INTENT, QUERIES
-from tests.unit.test_facts_documents import add_self
+from tests.unit.facts_helpers import add_self
 from tests.unit.test_facts_episodes import add_person, add_place
 from tests.unit.test_fts import connect_memory
 from tests.unit.test_query_intent import BagOfWordsEmbedder
@@ -63,7 +63,6 @@ def plan_of(conn: sqlcipher3.Connection, query: str) -> dict[str, Any]:
         "time": None if time is None else [time.start.isoformat(), time.end.isoformat()],
         "people": [s.id for s in slots.people],
         "places": [s.id for s in slots.places],
-        "document_types": [s.id for s in slots.document_types],
         "ambiguous": [s.text for s in slots.ambiguous],
         "leftover": slots.leftover,
         "intent": state["intent"],

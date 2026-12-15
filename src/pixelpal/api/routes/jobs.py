@@ -17,12 +17,9 @@ from pixelpal.api.state import get_state
 from pixelpal.db.sql import load_sql
 from pixelpal.doctor import MIN_FREE_GB
 from pixelpal.jobs_common import (
-    STAGE_DOCS,
     STAGE_EMBED_IMG,
-    STAGE_EMBED_TXT,
     STAGE_EXIF,
     STAGE_FACES,
-    STAGE_OCR,
     STAGE_PLACES,
     STAGE_THUMB,
 )
@@ -33,11 +30,8 @@ STAGES = (
     STAGE_EXIF,
     STAGE_THUMB,
     STAGE_FACES,
-    STAGE_OCR,
-    STAGE_DOCS,
     STAGE_PLACES,
     STAGE_EMBED_IMG,
-    STAGE_EMBED_TXT,
 )
 _GB = 1024**3
 

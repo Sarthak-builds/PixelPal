@@ -1,0 +1,14 @@
+{% extends "setup_base.html" %}
+{% block content %}
+<section class="card glass-card">
+  <p>PixelPal needs these helper models to find faces and to search by meaning. They run on this computer.</p>
+  <p class="muted">This version cannot download them for you yet. Put the files in place, then check again.</p>
+  <div id="models-table">
+    {% include "setup_models_table.html" %}
+  </div>
+</section>
+<div class="actions">
+  <button type="button" hx-post="/setup/models/recheck" hx-target="#models-table" hx-swap="innerHTML">Check again</button>
+  <button type="button" class="primary" hx-post="/setup/models/next" hx-target="#setup-message" hx-swap="innerHTML">Continue</button>
+</div>
+{% endblock %}

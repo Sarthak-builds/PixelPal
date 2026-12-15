@@ -16,13 +16,21 @@ from pixelpal.api.forms import form_fields
 from pixelpal.api.render import page, templates
 from pixelpal.api.state import AppState, get_state
 from pixelpal.memory.people import InputError, PersonRow, correct, list_people
+from pixelpal.memory.people_views import FaceRef, person_face_samples, person_photo_counts
 from pixelpal.memory.place_views import PlaceSummary, list_places
 
 router = APIRouter()
 
 
-def _load(conn: sqlcipher3.Connection) -> tuple[list[PersonRow], list[PlaceSummary]]:
-    return list_people(conn, include_hidden=False), list_places(conn)
+def _load(
+    conn: sqlcipher3.Connection,
+) -> tuple[list[PersonRow], list[PlaceSummary], dict[int, list[FaceRef]], dict[int, int]]:
+    return (
+        list_people(conn, include_hidden=False),
+        list_places(conn),
+        person_face_samples(conn),
+        person_photo_counts(conn),
+    )
 
 
 def _as_id(text: str) -> int:
@@ -64,8 +72,20 @@ def _merge_preview(conn: sqlcipher3.Connection, source: int, target: int) -> str
 @router.get("/people", response_class=HTMLResponse)
 async def people_page(request: Request) -> HTMLResponse:
     state = get_state(request)
-    persons, places = await state.run(_load)
-    return page(request, "people.html", active="/people", persons=persons, places=places)
+    persons, places, samples, photo_counts = await state.run(_load)
+    # People without a name come first: naming them is the work that matters most.
+    unnamed = [p for p in persons if not p.display_name]
+    named = [p for p in persons if p.display_name]
+    return page(
+        request,
+        "people.html",
+        active="/people",
+        named=named,
+        unnamed=unnamed,
+        places=places,
+        samples=samples,
+        photo_counts=photo_counts,
+    )
 
 
 @router.post("/people/{person_id}/rename", response_class=HTMLResponse)

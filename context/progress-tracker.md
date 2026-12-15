@@ -1,10 +1,10 @@
 # Progress Tracker
 
 updated: 2026-12-14
-phase: 09 Evaluation release (built; PR #22 open)
-spec: context/feature-specs/09-evaluation-release.md
-task: phase 08 is merged (PR #21). Phase 09 tickets 9.1 to 9.12 are built and committed on `phase/09-evaluation-release` (spec and hypotheses first in `69b5850`, work in `b1df232`). PR #22 is open; CI jobs `tier1` and `tier2` are running (the first `tier2` run on GitHub). Next: the owner reviews and merges PR #22. After that: your real-gallery runs, then follow-ups (abstention gap, before/after and state-fact answers, phase 08 UI gaps).
-branch: phase/09-evaluation-release
+phase: 14 People core (built on branch; not committed). Phase 12 wizard committed on phase/12-onboarding (6009b0a).
+spec: context/feature-specs/14-people-core.md
+task: Owner decision 2026-12-14: PixelPal narrows to the people core (faces, people, places, events). Documents, OCR, ID masking, PIN, reveal, blurred photos and search by words are removed (ADR 0025; archive tag `archive/documents-and-text-v1` keeps them). EmbeddingGemma stays. Done: wizard without PIN step, People wall, person page, Photos page, face editor, migration 0030 (applied to the owner's real database after a backup), 1192 unit tests pass, `pp eval --tier 2` 5 of 5 gates. Open: commit and push (owner yes needed), uv.lock changed offline (check with network), owner test of the new UI, camera photos for events/places, landing-site waitlist (needs owner decisions: contact address, storage, deploy).
+branch: phase/14-people-core (worktree D:\pixelpal-cache\wt-phase12); landing site waitlist on phase/15-waitlist (worktree D:\pixelpal-cache\wt-site, not committed)
 status: phases 00 to 08 merged; phase 09 built, PR #22 open. Owner runs open: real faces (S3), real models, real cards, real UI and launcher, tier 3 and 50k/100k scale on the real machine. Owner decisions open: which follow-up first (abstention gap H5; a query answerer for before/after and state facts; temporal_order split; phase 08 UI gaps); `GET /card` writes the query log (make it a POST?).
 
 ## Next
@@ -42,11 +42,16 @@ status: phases 00 to 08 merged; phase 09 built, PR #22 open. Owner runs open: re
 | 06 | Facts, provenance, consolidation, deletion | done (PR #18); report `docs/eval-reports/06-facts-provenance-deletion.md` |
 | 07 | Query pipeline | done (PR #19); report `docs/eval-reports/07-query-pipeline.md` |
 | 08 | Interfaces | done (PR #21); report `docs/eval-reports/08-interfaces.md` |
-| 09 | Evaluation release | built, PR #22 open; report `docs/eval-reports/09-evaluation.md` |
+| 09 | Evaluation release | done (PR #22); report `docs/eval-reports/09-evaluation.md` |
 | 10 | Optional LLM layer | not started |
-| 11 | Android spike | not started |
+| 11 | Android spike | paused (scaffold and S7d parity feature built on `phase/11-mobile-spike`; blocked by network and by the wizard work) |
+| 12 | Onboarding wizard | built on `phase/12-onboarding` (committed, no PR yet) |
+| 13 | UI refresh | done (PR #24) |
+| 14 | People core | built on `phase/14-people-core` (not committed) |
+| 15 | Landing waitlist | built on `phase/15-waitlist` (not committed) |
 
 ## Session log (newest first, max 10)
+- 2026-12-14: people core (phase 14). Archive tag first, then hard removal by five Haiku agents in parallel (memory, stages, query, web text, eval). Real-gallery findings that drove it: Aadhaar checksum alone gave 34 false cards (fixed first with docs-v2, then removed with the feature); PIN, blurred photos and OCR were not the goal. New: People wall (face stacks, unnamed first), person page with photos, Photos grid, face editor (move, new person, not this person), example faces on Review. Wizard: DB created at the data-location step; Done page no longer 404 (FINISHED step). Embedder loads from local files only (an outside connection to the model hub was found and removed). Migrations now apply on open (`db/session.py`). Mistakes: a name clash (`groups`) between a template variable and the sidebar; `.gitignore` rule `data/` hid `site/src/data/content.ts` (fixed on phase/15-waitlist).
 - 2026-12-14: UI refresh part 2 (owner request, PR #24 on `phase/13-ui-refresh`). Landing site `site/` is now Vite + React + Tailwind + shadcn-style components (ADR 0024; npm deps listed there). Two pages: landing (`index.html`, hash routes: home, how it works with FAQ, data, privacy, about) and a separate download page (`download/`). App: collapsible sidebar, `/data` (live counts, new SQL `select_memory_counts.sql`), `/faq`, `/privacy`, `/about`, step names with purpose lines (`api/stages.py`) on Jobs and Guide, processing animation panel. Build: `cd site && npm run build`. Open: real-browser check; the Windows installer link; privacy text is not legal advice.
 - 2026-12-14: UI refresh (owner request, PR #24). Landing page `site/` (static; Windows from source, Android and Mac coming soon). App: sidebar, System/Light/Dark toggle, `/guide`, inverted pill buttons. design.md and ADR 0022 amended. Tests: 98 api and token tests pass. Open: real-browser check of the app, Windows installer link. Mistake: the shared venv imports `pixelpal` from another worktree; run tests with `PYTHONPATH=src`.
 - 2026-12-14: phase 09 built by Haiku sub-agents (9.1 to 9.12) on `phase/09-evaluation-release`, PR #22 (tier-2 CI job included). 1159 unit tests pass, coverage 94.5%. Synthetic result: H1, H3, H4 hold; H2, H5, H6 fail (reasons in the report); temporal_order test split has 4 questions. Review fixes: overview junk link, doc tests. Mistakes: `pp eval` first made mypy follow `eval/` and `tests/` (15 errors; fixed with a Protocol and a lazy import); first-N sampling left a category with no test questions (now spread); about_entity answers were unreadable by the arm adapter (fixed).

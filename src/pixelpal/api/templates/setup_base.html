@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · PixelPal setup</title>
+  <link rel="stylesheet" href="/static/tokens.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/setup.css">
+  <link rel="stylesheet" href="/static/glass.css">
+  <script src="/static/htmx.min.js"></script>
+  <script src="/static/app.js" defer></script>
+  <script src="/static/setup.js" defer></script>
+</head>
+<body class="glass-backdrop" hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
+  <header class="setup-header glass glass-bar">
+    <ol class="stepper" aria-label="Setup steps">
+      {% for s in steps %}
+      <li class="step {{ s.state }}"{% if s.state == "current" %} aria-current="step"{% endif %}>{{ s.title }}</li>
+      {% endfor %}
+    </ol>
+  </header>
+  <main class="setup-main">
+    <h1>{{ title }}</h1>
+    <div id="setup-message" role="status" aria-live="polite"></div>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

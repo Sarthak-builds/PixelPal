@@ -96,4 +96,4 @@ def test_page_lists_people_with_counts(client: TestClient, state: AppState) -> N
     r = client.get("/people")
     assert r.status_code == 200
     assert "Asha" in r.text
-    assert 'data-faces="2"' in r.text
+    assert "2 faces in" in r.text  # the People wall shows the face count

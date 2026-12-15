@@ -2,6 +2,16 @@
   <p class="muted">{{ count }} open</p>
   {% if item %}
   <p>{{ text }}</p>
+  {% for group in face_groups %}
+  <p class="muted">{{ group.label }}</p>
+  <div class="face-row">
+    {% for content_hash, face_index in group.faces %}
+    <img src="/face/{{ content_hash }}/{{ face_index }}" alt="Example face: {{ group.label }}" width="48" height="48" loading="lazy">
+    {% else %}
+    <span class="muted">No example faces to show.</span>
+    {% endfor %}
+  </div>
+  {% endfor %}
   <p>
     <button type="button" class="primary" hx-post="/review/{{ item.id }}/answer" hx-vals='{"choice": "yes"}' hx-target="#review" hx-swap="outerHTML">Yes</button>
     <button type="button" hx-post="/review/{{ item.id }}/answer" hx-vals='{"choice": "no"}' hx-target="#review" hx-swap="outerHTML">No</button>

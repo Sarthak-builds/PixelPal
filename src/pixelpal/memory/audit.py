@@ -1,7 +1,7 @@
 """The append-only audit log (ADR 0015; architecture.md section 9).
 
 A row holds time, route, a keyed HMAC of the request, a result count and a status. It never holds
-query text, photo content, names or a PIN. Call these inside one writer job.
+query text, photo content or names. Call these inside one writer job.
 """
 
 import hashlib
@@ -14,7 +14,7 @@ import sqlcipher3
 from pixelpal.db.sql import load_sql
 from pixelpal.times import utc_text
 
-AuditEvent = Literal["reveal", "pin_failed", "pin_set", "forget"]
+AuditEvent = Literal["forget"]
 
 
 def request_hmac(hmac_key: bytes, route: str, request: str = "") -> str:

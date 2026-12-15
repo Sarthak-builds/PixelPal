@@ -1,4 +1,5 @@
 import io
+import os
 import sys
 
 import numpy as np
@@ -74,3 +75,34 @@ def test_embedder_refuses_fp16(name: str) -> None:
 
 def test_embedder_import_does_not_load_torch_when_unit_tests_run() -> None:
     assert "torch" not in sys.modules
+
+
+def test_model_loads_from_local_files_only_when_embedder_is_built(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No network in the MVP: the loader must never ask the model hub for a newer version."""
+    import types
+
+    from pixelpal.config import Settings
+    from pixelpal.perception import embedder as embedder_module
+
+    seen: dict[str, object] = {}
+
+    class FakeModel:
+        def get_embedding_dimension(self) -> int:
+            return 8
+
+    class FakeSentenceTransformer(FakeModel):
+        def __init__(self, model_id: str, **kwargs: object) -> None:
+            seen.update(kwargs)
+
+    fake_torch = types.SimpleNamespace(bfloat16="bf16", float32="fp32")
+    fake_st = types.SimpleNamespace(SentenceTransformer=FakeSentenceTransformer)
+    modules = {"torch": fake_torch, "sentence_transformers": fake_st}
+    monkeypatch.setattr(embedder_module, "import_module", lambda name: modules[name])
+    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+
+    embedder_module.SentenceEmbedder(Settings(), "cpu")
+
+    assert seen["local_files_only"] is True
+    assert os.environ["HF_HUB_OFFLINE"] == "1"

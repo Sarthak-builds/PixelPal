@@ -72,13 +72,6 @@ def forget_person(writer: Writer, person_id: int, *, hmac_key: bytes, now: datet
     writer.submit(_compact).result()
 
 
-def forget_document(writer: Writer, document_id: int, *, hmac_key: bytes, now: datetime) -> None:
-    writer.submit(
-        lambda conn: forget_document_conn(conn, document_id, now=now, hmac_key=hmac_key)
-    ).result()
-    writer.submit(_compact).result()
-
-
 def compact(writer: Writer) -> None:
     """VACUUM and cut the WAL, so freed pages and old frames hold no deleted data."""
     writer.submit(_compact).result()
@@ -138,29 +131,6 @@ def forget_person_conn(
     for content_hash in sorted({h for h, _ in faces}):
         add_tombstone(conn, "faces", content_hash, hmac_key, now)
     _audit(conn, "person", str(person_id), now, hmac_key)
-
-
-def forget_document_conn(
-    conn: sqlcipher3.Connection, document_id: int, *, now: datetime, hmac_key: bytes
-) -> None:
-    """Forget every photo of the document, then the entity and its number HMAC.
-
-    A tombstone of `(doc_type, number_hmac)` stops the `docs` stage from making the entity again
-    for another photo of the same card.
-    """
-    found = conn.execute(load_sql("internal/select_document_for_forget.sql"), (document_id,))
-    row = found.fetchone()
-    if row is None:
-        raise ValueError(f"document {document_id} does not exist")
-    photos = conn.execute(load_sql("internal/select_document_photo_hashes.sql"), (document_id,))
-    params = {"dnode": f"document:{document_id}", "d": document_id}
-    for statement in sorted((SQL_DIR / "forget_document").glob("*.sql")):
-        conn.execute(statement.read_text(encoding="utf-8"), params)
-    for (content_hash,) in photos.fetchall():
-        forget_photo_conn(conn, content_hash, now=now, hmac_key=hmac_key)
-    conn.execute(load_sql("internal/delete_document.sql"), params)  # no-op once its photos are gone
-    add_tombstone(conn, "document", f"{row[0]}|{row[1]}", hmac_key, now)
-    _audit(conn, "document", str(document_id), now, hmac_key)
 
 
 def _audit(conn: sqlcipher3.Connection, kind: str, target: str, now: datetime, key: bytes) -> None:

@@ -1,8 +1,8 @@
 """Seeded synthetic world for scaled evaluation (ADR 0016, spec 09, ticket 9.3).
 
 Ground truth comes first: episodes, the visits they imply, and the fact updates are drawn
-before photos are cut from them. The truth never depends on the code under test. Document
-numbers are fake and masked; a full number is never built. No files, images or DB here.
+before photos are cut from them. The truth never depends on the code under test. No files,
+images or DB here.
 """
 
 import hashlib
@@ -16,10 +16,7 @@ from pixelpal.perception.exif_time import TimeSource
 VECTOR_DIM = 8
 _TOPICS = 12
 _POI_COUNT = 8
-_DOC_TYPES = ("aadhaar", "pan", "passport")
-_DOC_LABELS = {"aadhaar": "AADHAAR", "pan": "PAN", "passport": "PASSPORT"}
 _SCREENSHOT_SHARE = 0.05
-_DOC_SHARE = 0.10
 _NO_GPS_SHARE = 0.10  # with screenshots (no GPS), about 15% of all photos have no GPS
 _EXTRA_PERSON_SHARE = 0.30
 _AVG_EPISODE_SIZE = 5
@@ -46,9 +43,6 @@ class WorldPhoto:
     lon: float | None
     person_ids: tuple[str, ...]
     poi_id: str | None  # set for geotagged photos only, as in gallery.py
-    ocr_text: str | None
-    doc_type: str | None
-    doc_masked_number: str | None
     image_vector: tuple[float, ...]
 
 
@@ -195,6 +189,7 @@ def _photo(
     poi: WorldPoi,
     cast: tuple[str, ...],
 ) -> WorldPhoto:
+    # The roll is drawn for every photo, so the other draws keep their place in the seeded stream.
     kind = _kind(rng.random())
     content_id = _content_id(seed, index)
     vector = _vector(rng, rng.randrange(_TOPICS))
@@ -208,13 +203,9 @@ def _photo(
             lon=None,
             person_ids=(),
             poi_id=None,
-            ocr_text=None,
-            doc_type=None,
-            doc_masked_number=None,
             image_vector=vector,
         )
     lat, lon = _gps(rng, poi)
-    document = _document(rng) if kind == "document" else None
     return WorldPhoto(
         content_id=content_id,
         taken_at_utc=taken,
@@ -224,19 +215,12 @@ def _photo(
         lon=lon,
         person_ids=cast,
         poi_id=poi.poi_id if lat is not None else None,
-        ocr_text=document[2] if document else None,
-        doc_type=document[0] if document else None,
-        doc_masked_number=document[1] if document else None,
         image_vector=vector,
     )
 
 
 def _kind(roll: float) -> str:
-    if roll < _SCREENSHOT_SHARE:
-        return "screenshot"
-    if roll < _SCREENSHOT_SHARE + _DOC_SHARE:
-        return "document"
-    return "camera"
+    return "screenshot" if roll < _SCREENSHOT_SHARE else "camera"
 
 
 def _gps(rng: random.Random, poi: WorldPoi) -> tuple[float | None, float | None]:
@@ -246,13 +230,6 @@ def _gps(rng: random.Random, poi: WorldPoi) -> tuple[float | None, float | None]
         poi.lat + rng.uniform(-_GPS_NOISE_DEG, _GPS_NOISE_DEG),
         poi.lon + rng.uniform(-_GPS_NOISE_DEG, _GPS_NOISE_DEG),
     )
-
-
-def _document(rng: random.Random) -> tuple[str, str, str]:
-    """Return (doc_type, masked number, OCR text). Only the masked form is ever built."""
-    doc_type = rng.choice(_DOC_TYPES)
-    masked = f"XXXX XXXX {rng.randrange(10_000):04d}"
-    return doc_type, masked, f"{_DOC_LABELS[doc_type]} SPECIMEN {masked}"
 
 
 def _vector(rng: random.Random, topic: int) -> tuple[float, ...]:

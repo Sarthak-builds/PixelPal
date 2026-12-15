@@ -21,7 +21,7 @@ ROUTE = "query"
 
 
 def _slot_ids(slots: Slots) -> list[dict[str, object]]:
-    every = (*slots.people, *slots.places, *slots.document_types)
+    every = (*slots.people, *slots.places)
     return [{"kind": s.kind, "id": s.id} for s in every]
 
 

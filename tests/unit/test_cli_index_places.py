@@ -13,7 +13,6 @@ from pixelpal.cli import make_app
 from pixelpal.db.connection import open_encrypted
 from pixelpal.perception.embedder import FakeEmbedder
 from pixelpal.perception.faces import FakeFaceEngine
-from pixelpal.perception.ocr import FakeOcrEngine
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "reference"
 LONG_AGO = 1_577_836_800
@@ -60,7 +59,6 @@ def prepare(
         text_embedder_factory=FakeEmbedder,
         image_embedder_factory=FakeEmbedder,
         face_engine_factory=lambda: FakeFaceEngine({}),
-        ocr_engine_factory=lambda: FakeOcrEngine({image: ["goa", "beach", "chai"]}),
         hmac_store_factory=lambda: FakeKeyStore(),
     )
     runner = CliRunner()
@@ -86,7 +84,7 @@ def test_index_stores_place_when_photo_has_gps(
     result = runner.invoke(app, ["index"])  # type: ignore[arg-type]
 
     assert result.exit_code == 0
-    assert "8 done" in result.output  # seven old stages and places
+    assert "5 done" in result.output  # exif, thumb, embed_img, faces, places
     assert query(tmp_path, key_store, "select poi_key, locality from photo_places") == [
         ("node/9003", "Fakeville")
     ]
@@ -102,7 +100,7 @@ def test_places_stage_pending_when_reference_missing(
     result = runner.invoke(app, ["index"])  # type: ignore[arg-type]
 
     assert result.exit_code == 0
-    assert "7 done" in result.output  # the seven other stages ran: no error, no retry
+    assert "4 done" in result.output  # the four other stages ran: no error, no retry
     assert query(tmp_path, key_store, "select status from jobs where stage = 'places'") == [
         ("pending",)
     ]

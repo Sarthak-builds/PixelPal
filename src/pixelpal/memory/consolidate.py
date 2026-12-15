@@ -21,7 +21,6 @@ from pixelpal.db.writer import Writer
 from pixelpal.memory.episodes import SegmenterConfig
 from pixelpal.memory.episodes_persist import resegment
 from pixelpal.memory.faces_assign import AssignParams, FaceId, assign_faces
-from pixelpal.memory.facts_documents import derive_holds_facts
 from pixelpal.memory.facts_episodes import derive_episode_facts
 from pixelpal.memory.home import HomeConfig
 from pixelpal.memory.home_persist import queue_home
@@ -231,9 +230,8 @@ def tables_exist(conn: sqlcipher3.Connection) -> bool:
 
 
 def _fact_steps(now: datetime) -> list[Step]:
-    """Fact steps read the rows of the pass before them (documents, episodes, places)."""
+    """Fact steps read the rows of the pass before them (episodes, places)."""
     return [
-        Step("facts_documents", lambda conn: derive_holds_facts(conn, now=now)),
         Step("facts_episodes", lambda conn: derive_episode_facts(conn, now=now)),
     ]
 

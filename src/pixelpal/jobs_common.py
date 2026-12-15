@@ -13,17 +13,12 @@ from pixelpal.times import utc_text
 STAGE_EXIF = "exif"
 EXIF_MODEL_ID = "exif-v2"  # not a model: the version of our own EXIF code
 STAGE_THUMB = "thumb"
-THUMB_MODEL_ID = "thumb-v1"  # version of our own thumbnail code
+THUMB_MODEL_ID = "thumb-v2"  # version of our own thumbnail code
 STAGE_FACES = "faces"
 FACES_MODEL_ID = "yunet2023mar-sface2021dec-v1"  # our face code and both models; bump to re-run
-STAGE_OCR = "ocr"
-OCR_MODEL_ID = "ocr-v1"  # version of our gate and masking code; bump it to re-run OCR
-STAGE_DOCS = "docs"
-DOCS_MODEL_ID = "docs-v1"  # version of our document rules and keyword lists; bump it to re-run
 STAGE_PLACES = "places"
 PLACES_MODEL_ID = "places-v1"  # version of our place lookup and scoring; bump it to re-run
 STAGE_EMBED_IMG = "embed_img"
-STAGE_EMBED_TXT = "embed_txt"
 EMBED_MODEL_ID = "eg2-768-v1"  # version of our embedding code and prompts; bump it to re-embed
 
 

@@ -43,8 +43,3 @@ def test_source_folders_load_from_json_list_when_pp_env_set(
     monkeypatch.setenv("PP_SOURCE_FOLDERS", json.dumps([str(tmp_path / "a"), str(tmp_path / "b")]))
 
     assert Settings().source_folders == [tmp_path / "a", tmp_path / "b"]
-
-
-def test_settings_reject_rrf_weights_when_count_is_not_three() -> None:
-    with pytest.raises(ValueError, match="three"):
-        Settings(search_rrf_weights=[1.0, 1.0])

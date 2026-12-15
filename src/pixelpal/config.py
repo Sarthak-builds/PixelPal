@@ -4,8 +4,15 @@ import os
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+    TomlConfigSettingsSource,
+)
+
+from pixelpal.setup.config_file import default_config_path
 
 
 def _default_db_path() -> Path:
@@ -16,6 +23,19 @@ def _default_db_path() -> Path:
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="PP_", extra="ignore")
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Order: arguments, environment, the wizard's config.toml, then defaults (spec 12)."""
+        toml = TomlConfigSettingsSource(settings_cls, toml_file=default_config_path())
+        return (init_settings, env_settings, toml, file_secret_settings)
 
     db_path: Path = Field(default_factory=_default_db_path)
     home_tz: str = "Asia/Kolkata"
@@ -31,19 +51,8 @@ class Settings(BaseSettings):
     embedder_vision_budget: int = 280
     embedder_batch_size: int = 8
 
-    # Search (ADR 0014; architecture.md section 8). RRF weights are in the order
-    # (fts, img, txt); PP_SEARCH_RRF_WEIGHTS is a JSON list. Equal weights until an eval says else.
-    search_rrf_weights: list[float] = Field(default_factory=lambda: [1.0, 1.0, 1.0])
-
-    @field_validator("search_rrf_weights")
-    @classmethod
-    def _three_rrf_weights(cls, weights: list[float]) -> list[float]:
-        # One weight per retriever (fts, img, txt); a wrong count must fail at load, not mid-query.
-        if len(weights) != 3:
-            raise ValueError("search_rrf_weights needs three values (fts, img, txt)")
-        return weights
-
-    search_depth: int = 100  # items each retriever returns
+    # Search (ADR 0014, 0025; architecture.md section 8). Ranking is by image vector only.
+    search_depth: int = 100  # items the image ranking returns
     search_limit: int = 20  # items the fused list returns
     # At or below this many candidates, score vectors exactly with numpy instead of the vec0 index.
     search_exact_threshold: int = 2000
@@ -51,13 +60,6 @@ class Settings(BaseSettings):
     # Intent classifier (ticket 7.5; ADR 0014). Start values until the calibration set is measured.
     intent_min_score: float = 0.55
     intent_min_margin: float = 0.05
-
-    # OCR (ADR 0007, 0009). The gate runs one text-box detector pass; recognition runs only when it
-    # finds at least `ocr_min_boxes` boxes. The Devanagari recogniser is a model file chosen by the
-    # owner (PP_OCR_DEVANAGARI_REC_MODEL); empty means the default English recogniser only.
-    ocr_min_boxes: int = 3  # start value
-    ocr_languages: str = "en,hi"
-    ocr_devanagari_rec_model: str = ""
 
     # Faces (ADR 0009, 0011; architecture.md section 6). Model files live outside the repo; the
     # sha256 of each file is checked before it loads. Every number is a start value, calibrated on
@@ -91,35 +93,6 @@ class Settings(BaseSettings):
     @property
     def faces_max_dist(self) -> float:
         return 1.0 - self.faces_match_cosine_min
-
-    # Document detection (ADR 0017; spec 04). All values are start values, not measured. A type
-    # scores: number (strong = Aadhaar with checksum, PAN; weak = passport or licence pattern)
-    # + keywords (first hit, then each extra hit, up to a cap) + image (cosine to the prototype
-    # text, only on top of other evidence). At `docs_conf_min` or more the photo gets that type;
-    # at `docs_other_min` or more it is `other`; below that it is not a document.
-    docs_prototype_prompt: str = "a photo of an identity card"
-    docs_image_sim_min: float = 0.25
-    docs_conf_min: float = 0.6
-    docs_other_min: float = 0.4
-    docs_w_number_strong: float = 0.6
-    docs_w_number_weak: float = 0.3
-    docs_w_keyword_first: float = 0.3
-    docs_w_keyword_extra: float = 0.1
-    docs_w_keyword_max: float = 0.4
-    docs_w_image: float = 0.2
-    # A photo with a document detection is sensitive: its 256 px thumbnail is blurred with this
-    # Gaussian radius (pixels). Start value, not measured.
-    thumb_blur_radius: float = 12.0
-
-    # PIN (ADR 0015). All numbers are start values. After `pin_max_tries` wrong tries the PIN is
-    # locked for `pin_lock_minutes`; each next lock lasts `pin_lock_growth` times longer.
-    pin_min_length: int = 6
-    pin_max_tries: int = 5
-    pin_lock_minutes: int = 15
-    pin_lock_growth: float = 2.0
-    pin_scrypt_n: int = 2**14
-    pin_scrypt_r: int = 8
-    pin_scrypt_p: int = 1
 
     # Places (ADR 0018; spec 05). Reference lookup radii and list size, all start values.
     # `places_reference_path` is the read-only file built by scripts/build_reference.py (ADR 0006).
@@ -165,7 +138,6 @@ class Settings(BaseSettings):
     serve_host: Literal["127.0.0.1"] = "127.0.0.1"  # loopback only (CLAUDE.md section 10)
     serve_port: int = 8000
     page_size: int = 24
-    reveal_minutes: int = 5
     forget_confirm_word: str = "forget"
     # `Ctrl+Alt+Space` is taken on the owner's machine, so the default differs.
     launcher_hotkey: str = "ctrl+shift+space"

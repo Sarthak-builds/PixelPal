@@ -1,14 +1,11 @@
 {
-  "query": "show my dl",
-  "text": "show my dl",
+  "query": "a cat sleeping on a sofa",
+  "text": "a cat sleeping on a sofa",
   "time": null,
   "people": [],
   "places": [],
-  "document_types": [
-    "driving_licence"
-  ],
   "ambiguous": [],
-  "leftover": "show my",
-  "intent": "find_document",
-  "intent_source": "rule"
+  "leftover": "a cat sleeping on a sofa",
+  "intent": "find_photos",
+  "intent_source": "fallback"
 }

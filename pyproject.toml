@@ -32,12 +32,6 @@ embed = [
     "torchvision",
 ]
 
-# Real OCR engine only (ADR 0009). Off by default so unit tests start fast: uv sync --extra ocr
-ocr = [
-    "onnxruntime>=1.32.0",
-    "rapidocr>=3.10.1",
-]
-
 # Real face engine only (ADR 0009): YuNet + SFace through OpenCV. uv sync --extra faces
 faces = [
     "opencv-python-headless>=4.10.0",

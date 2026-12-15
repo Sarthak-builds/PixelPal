@@ -3,7 +3,6 @@
 import asyncio
 import importlib
 import logging
-import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -19,31 +18,24 @@ from pixelpal.db.backup import backup_database, list_backups
 from pixelpal.db.connection import InvalidKeyError, WrongKeyError, open_encrypted
 from pixelpal.db.init import AlreadyInitialisedError, init_database
 from pixelpal.db.reference import read_reference_records
+from pixelpal.db.session import open_migrated_writer
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.db.writer import Writer
 from pixelpal.doctor import DiskFree, exit_code, format_report, run_doctor
 from pixelpal.ingest.jobs import (
-    DOCS_MODEL_ID,
     EMBED_MODEL_ID,
     FACES_MODEL_ID,
-    OCR_MODEL_ID,
     PLACES_MODEL_ID,
-    STAGE_DOCS,
     STAGE_EMBED_IMG,
-    STAGE_EMBED_TXT,
     STAGE_FACES,
-    STAGE_OCR,
     STAGE_PLACES,
     count_ready,
 )
 from pixelpal.ingest.scanner import scan_folders
 from pixelpal.ingest.stages import (
-    DocStage,
     EmbedImgStage,
-    EmbedTxtStage,
     ExifStage,
     FaceStage,
-    OcrStage,
     PlaceStage,
     ThumbStage,
 )
@@ -55,7 +47,6 @@ from pixelpal.memory.consolidate import (
     consolidate,
     tables_exist,
 )
-from pixelpal.memory.documents import get_document, list_documents
 from pixelpal.memory.episodes import SegmenterConfig
 from pixelpal.memory.faces_assign import AssignParams
 from pixelpal.memory.facts import current_facts
@@ -72,13 +63,10 @@ from pixelpal.memory.people import (
 from pixelpal.memory.place_views import list_episodes, list_places, place_coverage
 from pixelpal.memory.places_fuse import PlaceScoringConfig
 from pixelpal.memory.provenance import explain, render_tree
-from pixelpal.memory.reveal import reveal_document
 from pixelpal.memory.review import answer_item, card, open_items
 from pixelpal.memory.trips import TripConfig
 from pixelpal.perception.embedder import Embedder, SentenceEmbedder
 from pixelpal.perception.faces import FaceEngine, FaceParams, OpenCvFaceEngine
-from pixelpal.perception.id_docs import DocParams
-from pixelpal.perception.ocr import OcrEngine, RapidOcrEngine
 from pixelpal.perception.places import ReferenceData
 from pixelpal.query.fact_text import embed_fact_texts, pending_fact_texts
 from pixelpal.query.pipeline import AskOutcome, PipelineDeps
@@ -90,16 +78,6 @@ from pixelpal.security.keys import (
     KeyStore,
     get_or_create_hmac_key,
     key_from_recovery_code,
-)
-from pixelpal.security.pin import (
-    PinMismatchError,
-    PinParams,
-    PinResult,
-    PinTooShortError,
-    check_new_pin,
-    pin_is_set,
-    set_pin,
-    verify_pin,
 )
 from pixelpal.times import utc_text
 
@@ -116,7 +94,6 @@ class TierRunner(Protocol):
     def __call__(self, tier: int, *, seed: int, out_dir: Path | None) -> EvalOutcome: ...
 
 
-Opener = Callable[[Path], None]
 HASH_PREFIX_LENGTH = 12  # a photo id is shown as the first 12 characters of its content_hash
 logger = logging.getLogger(__name__)
 
@@ -125,10 +102,9 @@ logger = logging.getLogger(__name__)
 class Factories:
     """Builders for the heavy parts. Called only when a command needs them (tests pass fakes)."""
 
-    text_embedder: Callable[[], Embedder]  # CPU: queries and OCR text
+    text_embedder: Callable[[], Embedder]  # CPU: queries and fact texts
     image_embedder: Callable[[], Embedder]  # GPU: images
     face_engine: Callable[[], FaceEngine]
-    ocr_engine: Callable[[], OcrEngine]
     hmac_store: Callable[[], KeyStore]
 
 
@@ -137,7 +113,6 @@ def _real_factories() -> Factories:
         text_embedder=lambda: SentenceEmbedder(Settings(), Settings().embedder_text_device),
         image_embedder=lambda: SentenceEmbedder(Settings(), Settings().embedder_device),
         face_engine=lambda: OpenCvFaceEngine(Settings()),
-        ocr_engine=lambda: RapidOcrEngine(Settings()),
         hmac_store=lambda: KeyringStore(user=KEYRING_HMAC_USER),
     )
 
@@ -185,7 +160,7 @@ def _open_writer(store_factory: Callable[[], KeyStore], prefix: str) -> Writer:
     if key is None or not settings.db_path.exists():
         _refuse("no key in the key store, or no database. Run `pp init` first.", prefix)
     try:
-        return Writer(settings.db_path, key)
+        return open_migrated_writer(settings.db_path, key)
     except (WrongKeyError, InvalidKeyError):
         _refuse("the stored key does not open the database.", prefix)
 
@@ -261,7 +236,7 @@ async def _run_places(
 
 
 async def _run_all_stages(writer: Writer, settings: Settings, factories: Factories) -> StageReport:
-    """Stage order: exif, thumb, embed_img, faces, ocr, docs, places, embed_txt. One at a time."""
+    """Stage order: exif, thumb, embed_img, faces, places. One at a time."""
     now = lambda: datetime.now(UTC)  # noqa: E731 - one clock for all stages
 
     def embed_img() -> EmbedImgStage:
@@ -278,33 +253,12 @@ async def _run_all_stages(writer: Writer, settings: Settings, factories: Factori
             hmac_key=lambda: get_or_create_hmac_key(factories.hmac_store()),
         )
 
-    def ocr() -> OcrStage:
-        hmac_key = get_or_create_hmac_key(factories.hmac_store())
-        engine = _build(factories.ocr_engine, "ocr")
-        return OcrStage(engine=engine, hmac_key=hmac_key, min_boxes=settings.ocr_min_boxes, now=now)
-
-    def docs() -> DocStage:
-        return DocStage(
-            embedder=_build(factories.text_embedder, "embed"),
-            prompt=settings.docs_prototype_prompt,
-            params=DocParams.from_settings(settings),
-            now=now,
-            blur_radius=settings.thumb_blur_radius,
-            hmac_key=lambda: get_or_create_hmac_key(factories.hmac_store()),
-        )
-
-    def embed_txt() -> EmbedTxtStage:
-        return EmbedTxtStage(embedder=_build(factories.text_embedder, "embed"))
-
     reports = [
         await run_stage(writer, ExifStage(home_tz=settings.home_tz), now),
-        await run_stage(writer, ThumbStage(now=now, blur_radius=settings.thumb_blur_radius), now),
+        await run_stage(writer, ThumbStage(now=now), now),
         await _run_if_pending(writer, STAGE_EMBED_IMG, EMBED_MODEL_ID, embed_img, now),
         await _run_if_pending(writer, STAGE_FACES, FACES_MODEL_ID, faces, now),
-        await _run_if_pending(writer, STAGE_OCR, OCR_MODEL_ID, ocr, now),
-        await _run_if_pending(writer, STAGE_DOCS, DOCS_MODEL_ID, docs, now),
         await _run_places(writer, settings, now),
-        await _run_if_pending(writer, STAGE_EMBED_TXT, EMBED_MODEL_ID, embed_txt, now),
     ]
     return StageReport(
         done=sum(r.done for r in reports),
@@ -505,7 +459,7 @@ def _register_index(
 
 
 def _print_answer(outcome: AskOutcome, limit: int) -> None:
-    """Text, photo lines, chips, and the source id. Ids and counts only: no path, no OCR text."""
+    """Text, photo lines, chips, and the source id. Ids and counts only: no path."""
     typer.echo(outcome.answer.text)
     rows = {r["content_hash"]: r for r in outcome.plan.rows if "content_hash" in r}
     for content_hash in outcome.answer.photo_ids[:limit]:
@@ -672,52 +626,6 @@ def _register_correct(app: typer.Typer, store_factory: Callable[[], KeyStore]) -
         run_correction("confirm_self", person_id=person)
 
 
-def _pin_refusal(result: PinResult) -> str:
-    if result.locked_until is not None:
-        return f"the PIN is locked until {result.locked_until:%H:%M} UTC."
-    return f"wrong PIN. {result.remaining} tries left before a lock."
-
-
-def _register_pin(
-    app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories
-) -> None:
-    pin_app = typer.Typer(no_args_is_help=True, help="The PIN that guards reveals.")
-    app.add_typer(pin_app, name="pin")
-
-    @pin_app.command("set")
-    def pin_set() -> None:
-        """Set the PIN, or change it. Asks for the old PIN when one exists."""
-        params = PinParams.from_settings(Settings())
-        hmac_key = get_or_create_hmac_key(factories.hmac_store())
-        now = datetime.now(UTC)
-        with _open_writer(store_factory, "PIN not changed") as writer:
-            if writer.submit(pin_is_set).result():
-                old = str(typer.prompt("Current PIN", hide_input=True))
-                check = writer.submit(
-                    lambda c: verify_pin(c, old, now, params=params, hmac_key=hmac_key)
-                ).result()
-                if not check.ok:
-                    _refuse(_pin_refusal(check), "PIN not changed")
-            new = str(typer.prompt("New PIN", hide_input=True))
-            again = str(typer.prompt("New PIN again", hide_input=True))
-            try:
-                check_new_pin(new, again, params)
-            except (PinTooShortError, PinMismatchError) as error:
-                _refuse(str(error), "PIN not changed")
-            writer.submit(lambda c: set_pin(c, new, now, params=params, hmac_key=hmac_key)).result()
-        typer.echo("PIN saved.")
-
-
-class UnsupportedPlatformError(OSError):
-    """The action needs a platform feature this OS does not have."""
-
-
-def _default_opener(path: Path) -> None:
-    if sys.platform != "win32":  # `os.startfile` exists on Windows only
-        raise UnsupportedPlatformError("opening the original is supported on Windows only.")
-    os.startfile(path)  # opens the file with its default app
-
-
 def _register_places_episodes(app: typer.Typer, store_factory: Callable[[], KeyStore]) -> None:
     @app.command()
     def places(
@@ -765,87 +673,21 @@ def _register_explain(app: typer.Typer, store_factory: Callable[[], KeyStore]) -
             typer.echo(line)
 
 
-def _register_docs(
-    app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories, opener: Opener
-) -> None:
-    @app.command()
-    def docs() -> None:
-        """List documents: id, type, masked number, photo count. Never a path or raw text."""
-        with _open_writer(store_factory, "Docs failed") as writer:
-            rows = writer.submit(list_documents).result()
-        if not rows:
-            typer.echo("No documents.")
-        for d in rows:
-            typer.echo(f"{d.id}  {d.doc_type}  {d.masked_number}  photos={d.photos}")
-
-    doc_app = typer.Typer(no_args_is_help=True, help="Show or reveal one document.")
-    app.add_typer(doc_app, name="doc")
-
-    @doc_app.command("show")
-    def doc_show(document: int) -> None:
-        """Show type, masked number, photo count and the masked OCR text of the photos."""
-        with _open_writer(store_factory, "Show failed") as writer:
-            detail = writer.submit(lambda c: get_document(c, document)).result()
-        if detail is None:
-            _refuse(f"no document {document}.", "Show failed")
-        s = detail.summary
-        typer.echo(f"{s.id}  {s.doc_type}  {s.masked_number}  photos={s.photos}")
-        for content_hash, text in detail.texts:
-            typer.echo(f"photo {content_hash[:HASH_PREFIX_LENGTH]}: {text or '(no text)'}")
-
-    @doc_app.command("reveal")
-    def doc_reveal(document: int) -> None:
-        """Ask for the PIN, then open the original file. Prints no path. Every try is audited."""
-        params = PinParams.from_settings(Settings())
-        hmac_key = get_or_create_hmac_key(factories.hmac_store())
-        now = datetime.now(UTC)
-        with _open_writer(store_factory, "Reveal failed") as writer:
-            if writer.submit(lambda c: get_document(c, document)).result() is None:
-                _refuse(f"no document {document}.", "Reveal failed")
-            if not writer.submit(pin_is_set).result():
-                _refuse("no PIN is set. Run `pp pin set` first.", "Reveal failed")
-            pin = str(typer.prompt("PIN", hide_input=True))
-            outcome = writer.submit(
-                lambda c: reveal_document(c, document, pin, now, params=params, hmac_key=hmac_key)
-            ).result()
-        if outcome.status == "refused":
-            _refuse(_pin_refusal(outcome.pin), "Reveal refused")
-        if outcome.path is None:
-            _refuse("the original file is not present on disk.", "Reveal failed")
-        try:
-            opener(outcome.path)
-        except UnsupportedPlatformError as error:
-            _refuse(str(error), "Reveal failed")
-        except OSError:  # the message may hold the path: do not print it
-            _refuse("the file could not be opened.", "Reveal failed")
-        typer.echo(f"Opened the original of document {document}.")
-
-
 def _register_serve(
     app: typer.Typer, store_factory: Callable[[], KeyStore], factories: Factories
 ) -> None:
     @app.command()
     def serve() -> None:
-        """Start the local web UI and open the browser (one-time token in the URL)."""
-        from pixelpal.api.launch import PortBusyError
-        from pixelpal.api.launch import serve as run_server
-        from pixelpal.api.state import AppState
+        """Start the local web UI and open the browser. A first run opens the setup wizard."""
+        from pixelpal.api.gateway import build_gateway
+        from pixelpal.api.launch import PortBusyError, serve_gateway
 
-        settings = Settings()
-        hmac_key = get_or_create_hmac_key(factories.hmac_store())
         configure_logging()
-        with _open_writer(store_factory, "Serve failed") as writer:
-            state = AppState(
-                settings=settings,
-                writer=writer,
-                hmac_key=hmac_key,
-                embedder_factory=factories.text_embedder,
-                clock=lambda: datetime.now(UTC),
-            )
-            try:
-                run_server(state)
-            except PortBusyError as error:
-                _refuse(str(error), "Serve failed")
+        gateway = build_gateway(store_factory(), factories.hmac_store, factories.text_embedder)
+        try:
+            serve_gateway(gateway)
+        except PortBusyError as error:
+            _refuse(str(error), "Serve failed")
 
 
 def _register_launcher(
@@ -854,31 +696,23 @@ def _register_launcher(
     @app.command()
     def launcher() -> None:
         """Start the floating launcher: a global hotkey opens a small search window."""
+        from pixelpal.api.gateway import build_gateway
         from pixelpal.api.launch import PortBusyError
-        from pixelpal.api.state import AppState
         from pixelpal.launcher.app import HotkeyConflictError
         from pixelpal.launcher.hotkey import HotkeyError
         from pixelpal.launcher.run import run_launcher
 
-        hmac_key = get_or_create_hmac_key(factories.hmac_store())
         configure_logging()
-        with _open_writer(store_factory, "Launcher failed") as writer:
-            state = AppState(
-                settings=Settings(),
-                writer=writer,
-                hmac_key=hmac_key,
-                embedder_factory=factories.text_embedder,
-                clock=lambda: datetime.now(UTC),
+        gateway = build_gateway(store_factory(), factories.hmac_store, factories.text_embedder)
+        try:
+            run_launcher(gateway)
+        except ModuleNotFoundError:
+            _refuse(
+                "the optional extra is not installed. Run `uv sync --extra launcher`.",
+                "Launcher failed",
             )
-            try:
-                run_launcher(state)
-            except ModuleNotFoundError:
-                _refuse(
-                    "the optional extra is not installed. Run `uv sync --extra launcher`.",
-                    "Launcher failed",
-                )
-            except (PortBusyError, HotkeyConflictError, HotkeyError) as error:
-                _refuse(str(error), "Launcher failed")
+        except (PortBusyError, HotkeyConflictError, HotkeyError) as error:
+            _refuse(str(error), "Launcher failed")
 
 
 def _load_eval(tier_runner: TierRunner | None) -> tuple[TierRunner, Callable[[Any], str]]:
@@ -926,10 +760,8 @@ def make_app(
     text_embedder_factory: Callable[[], Embedder] | None = None,
     image_embedder_factory: Callable[[], Embedder] | None = None,
     face_engine_factory: Callable[[], FaceEngine] | None = None,
-    ocr_engine_factory: Callable[[], OcrEngine] | None = None,
     hmac_store_factory: Callable[[], KeyStore] | None = None,
     disk_free: DiskFree | None = None,
-    opener: Opener | None = None,
     tier_runner: TierRunner | None = None,
 ) -> typer.Typer:
     """Build the app. Tests pass a fake key store and fakes; the real app passes the OS keyring."""
@@ -938,7 +770,6 @@ def make_app(
         text_embedder=text_embedder_factory or real.text_embedder,
         image_embedder=image_embedder_factory or real.image_embedder,
         face_engine=face_engine_factory or real.face_engine,
-        ocr_engine=ocr_engine_factory or real.ocr_engine,
         hmac_store=hmac_store_factory or real.hmac_store,
     )
     app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -956,10 +787,8 @@ def make_app(
     _register_ask(app, store_factory, factories)
     _register_people_review(app, store_factory)
     _register_correct(app, store_factory)
-    _register_pin(app, store_factory, factories)
     _register_places_episodes(app, store_factory)
     _register_explain(app, store_factory)
-    _register_docs(app, store_factory, factories, opener or _default_opener)
     _register_serve(app, store_factory, factories)
     _register_launcher(app, store_factory, factories)
     _register_eval(app, tier_runner)
@@ -967,3 +796,7 @@ def make_app(
 
 
 app = make_app(KeyringStore)
+
+
+if __name__ == "__main__":
+    app()

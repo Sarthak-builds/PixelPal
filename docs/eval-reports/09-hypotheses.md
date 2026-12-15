@@ -16,3 +16,5 @@ Goal 4 (overview) holds only if H3 and H4 both hold. If an interval contains 0, 
 Fixed before the run: seeds 1 to 3, at least 100 questions per category, split by persona or month (never random), 95% bootstrap with 10,000 resamples and a fixed seed.
 
 Not tested here (needs real data, owner runs): quality on the real gallery, real-model OCR and face accuracy. These stay `not measured`.
+
+- 2026-12-14: H1 was removed by ADR 0025 (documents and OCR are out of the main line). Arm A2 (OCR and FTS) was removed with it, so H2 (A3 over A2) is `not measured` until the owner redefines its comparison.

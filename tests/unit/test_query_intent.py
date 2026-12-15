@@ -101,11 +101,11 @@ def test_prototypes_file_has_15_to_20_per_intent() -> None:
 
 def test_calibration_set_scores_recorded() -> None:
     # Accuracy with the real embedding model is not measured. The fake embedder only shows that
-    # the thresholds are plausible start values for the 50 held-out template queries.
+    # the thresholds are plausible start values for the 44 held-out template queries.
     path = Path(__file__).parents[1] / "data" / "intent_calibration.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     held_out = data["held_out"]
-    assert len(held_out) == 50
+    assert len(held_out) == 44
 
     embedder = BagOfWordsEmbedder()
     config = IntentConfig.from_settings(Settings())
@@ -121,16 +121,9 @@ def test_calibration_set_scores_recorded() -> None:
     ("text", "intent"),
     [
         ("who was there this morning", "who_with"),
-        ("where is my passport", "find_document"),
-        ("find documents", "find_document"),
-        ("show my dl", "find_document"),
-        ("find my adhaar", "find_document"),
-        ("show my aadhar card photo", "find_document"),
     ],
 )
-def test_rules_cover_common_phrasings_when_text_names_who_or_a_document(
-    text: str, intent: str
-) -> None:
+def test_rules_cover_common_phrasings_when_text_names_who(text: str, intent: str) -> None:
     result = classify(text, BagOfWordsEmbedder(), IntentConfig(min_score=0.55, min_margin=0.05))
 
     assert (result.intent, result.source) == (intent, "rule")

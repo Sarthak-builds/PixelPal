@@ -68,17 +68,6 @@ def test_timeline_lists_episodes() -> None:
     assert "an unknown place" in text
 
 
-def test_find_document_shows_type_and_masked_number() -> None:
-    rows = [
-        {"document_id": 3, "doc_type": "passport", "masked_number": "XXXX1234", "photo_count": 2}
-    ]
-
-    text = render("find_document", plan(rows), Slots()).text
-
-    assert "passport" in text
-    assert "XXXX1234" in text
-
-
 def test_about_entity_shows_label_and_detail() -> None:
     rows = [{"kind": "person", "id": "1", "label": "Ravi", "depth": 0, "detail": "friend"}]
 
@@ -126,24 +115,6 @@ def test_time_chip_shows_dates() -> None:
     answer = render("count_events", plan([{"count": 1}]), Slots(time=rng))
 
     assert [(c.kind, c.label) for c in answer.chips] == [("time", "2026-05-01 to 2026-06-01")]
-
-
-def test_find_document_text_has_no_path_or_coordinate() -> None:
-    rows = [
-        {
-            "document_id": 3,
-            "doc_type": "passport",
-            "masked_number": "XXXX1234",
-            "photo_count": 2,
-            "path": "C:/x.jpg",
-            "lat": 1.5,
-        }
-    ]
-
-    text = render("find_document", plan(rows), Slots()).text
-
-    assert "C:/x.jpg" not in text
-    assert "1.5" not in text
 
 
 def test_provenance_id_passes_through() -> None:

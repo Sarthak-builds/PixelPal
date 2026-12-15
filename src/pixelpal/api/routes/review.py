@@ -15,6 +15,7 @@ from pixelpal.api.forms import form_fields
 from pixelpal.api.render import page, templates
 from pixelpal.api.state import get_state
 from pixelpal.db.sql import load_sql
+from pixelpal.memory.people_views import FaceGroup, review_face_groups
 from pixelpal.memory.review import ANSWER_STALE, ReviewItem, answer_item, card, open_items
 
 router = APIRouter()
@@ -45,9 +46,28 @@ def _open_item(conn: sqlcipher3.Connection, item_id: int) -> ReviewItem | None:
     return _row_item(row.fetchone())
 
 
-def _view(item: ReviewItem | None, count: int, result: str | None = None) -> dict[str, Any]:
+def _view(
+    item: ReviewItem | None,
+    count: int,
+    result: str | None = None,
+    groups: list[FaceGroup] | None = None,
+) -> dict[str, Any]:
     text = card(item) if item is not None else ""
-    return {"item": item, "text": text, "count": count, "result": result}
+    return {
+        "item": item,
+        "text": text,
+        "count": count,
+        "result": result,
+        "face_groups": groups or [],
+    }
+
+
+def _item_and_faces(
+    conn: sqlcipher3.Connection, after: int | None
+) -> tuple[ReviewItem | None, int, list[FaceGroup]]:
+    item = _next_item(conn, after)
+    groups = review_face_groups(conn, item) if item is not None else []
+    return item, _count(conn), groups
 
 
 def _result_text(answer: str) -> str:
@@ -63,8 +83,8 @@ def _error(message: str, status: int) -> HTMLResponse:
 @router.get("/review", response_class=HTMLResponse)
 async def review_page(request: Request, after: int | None = Query(None)) -> HTMLResponse:
     state = get_state(request)
-    item, count = await state.run(lambda conn: (_next_item(conn, after), _count(conn)))
-    return page(request, "review.html", active="/review", **_view(item, count))
+    item, count, groups = await state.run(lambda conn: _item_and_faces(conn, after))
+    return page(request, "review.html", active="/review", **_view(item, count, None, groups))
 
 
 @router.post("/review/{item_id}/answer", response_model=None)
@@ -82,5 +102,7 @@ async def review_answer(request: Request, item_id: int) -> Response:
     else:
         answer = await asyncio.to_thread(answer_item, state.writer, item, yes=choice == "yes")
         result = _result_text(answer)
-    nxt, count = await state.run(lambda conn: (_next_item(conn, after), _count(conn)))
-    return templates.TemplateResponse(request, "review_item.html", _view(nxt, count, result))
+    nxt, count, groups = await state.run(lambda conn: _item_and_faces(conn, after))
+    return templates.TemplateResponse(
+        request, "review_item.html", _view(nxt, count, result, groups)
+    )

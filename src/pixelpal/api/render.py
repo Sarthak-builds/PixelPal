@@ -16,8 +16,5 @@ templates.env.globals["stage_info"] = BY_ID
 
 def page(request: Request, template: str, active: str = "", **context: Any) -> HTMLResponse:
     """Render a template. `active` is the nav href to mark (for example "/people")."""
-    state = request.app.state.pp
-    until = state.reveals.get(request.state.sid)
-    revealed = until if until is not None and state.clock() < until else None
-    context.update(csrf=request.state.csrf, active=active, revealed_until=revealed)
+    context.update(csrf=request.state.csrf, active=active)
     return templates.TemplateResponse(request, template, context)

@@ -94,7 +94,6 @@ def test_session_row_holds_ids_not_words(conn: sqlcipher3.Connection) -> None:
     slots = Slots(
         people=(a_person("ravi"),),
         places=(Slot(kind="place", id=2, text="Goa", score=90.0),),
-        document_types=(Slot(kind="document_type", id="passport", text="passport", score=100.0),),
     )
 
     record_session(conn, NOW, "who_with", slots, ["photo-1"])
@@ -105,7 +104,6 @@ def test_session_row_holds_ids_not_words(conn: sqlcipher3.Connection) -> None:
     assert json.loads(stored_slots) == [
         {"kind": "person", "id": 1},
         {"kind": "place", "id": 2},
-        {"kind": "document_type", "id": "passport"},
     ]
     assert "ravi" not in stored_slots
     assert "Goa" not in stored_slots

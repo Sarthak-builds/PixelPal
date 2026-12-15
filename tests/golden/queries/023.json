@@ -9,7 +9,6 @@
   "places": [
     1
   ],
-  "document_types": [],
   "ambiguous": [],
   "leftover": "how many times did i visit in march",
   "intent": "count_events",
