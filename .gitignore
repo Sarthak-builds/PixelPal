@@ -30,6 +30,7 @@ node_modules/
 *.sqlite3
 *.pbf
 data/
+!site/src/data/
 models/
 .cache/
 eval/private/

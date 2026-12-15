@@ -4,9 +4,9 @@ import tailwindcss from "@tailwindcss/vite";
 import { resolve } from "node:path";
 
 // base "./" so the built folder works from any static host or sub-path.
-// Two pages: the landing page (index.html) and the download page (download/index.html).
+// Two pages: the landing page (index.html) and the waitlist page (waitlist/index.html).
 export default defineConfig({
   base: "./",
   plugins: [react(), tailwindcss()],
-  build: { rollupOptions: { input: { main: resolve(__dirname, "index.html"), download: resolve(__dirname, "download/index.html") } } },
+  build: { rollupOptions: { input: { main: resolve(__dirname, "index.html"), waitlist: resolve(__dirname, "waitlist/index.html") } } },
 });

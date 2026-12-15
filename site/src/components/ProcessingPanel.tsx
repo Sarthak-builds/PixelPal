@@ -20,8 +20,6 @@ export function ProcessingPanel() {
         <img src={photo(64)} alt="" className="absolute inset-0 size-full object-cover" />
         <i className="absolute inset-x-0 top-0 h-0.5 animate-scan bg-white shadow-[0_0_16px_#fff]" />
         <i className={cn("absolute left-[28%] top-[10%] size-[32%] rounded-md border-2 border-success transition-opacity duration-500", stage.id === "faces" ? "opacity-100" : "opacity-0")} />
-        <i className={cn("absolute bottom-[24%] left-[12%] h-1 w-[40%] rounded bg-white/80 transition-opacity duration-500", stage.id === "ocr" || stage.id === "docs" ? "opacity-100" : "opacity-0")} />
-        <i className={cn("absolute bottom-[14%] left-[12%] h-1 w-[28%] rounded bg-white/80 transition-opacity duration-500", stage.id === "ocr" || stage.id === "docs" ? "opacity-100" : "opacity-0")} />
         <span className={cn("absolute right-3 top-3 rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-[#171717] transition-all duration-500", stage.id === "places" ? "opacity-100" : "translate-y-1 opacity-0")}>Home</span>
         <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-2.5 py-1 font-mono text-[11px] text-white">{String(active + 1).padStart(2, "0")} / {STAGES.length}</span>
       </div>

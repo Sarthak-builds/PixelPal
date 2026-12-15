@@ -4,7 +4,7 @@ import { photo } from "../lib/photos";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 
 type Key = keyof typeof SAMPLES;
-const NAV = ["Search", "Explore", "People", "Documents", "Review", "Jobs", "Guide"];
+const NAV = ["Search", "Explore", "People", "Review", "Jobs", "Guide"];
 
 // A sample app window. Sample data only; the page says so.
 export function HeroDemo() {
@@ -28,8 +28,7 @@ export function HeroDemo() {
           <div className="my-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {a.g.map((id) => (
               <div key={id} className="relative aspect-square overflow-hidden rounded-md bg-[#eee]">
-                <img src={photo(id)} alt="" loading="lazy" className={a.blur ? "size-full scale-110 object-cover blur-xl" : "size-full object-cover"} />
-                {a.blur && <span className="absolute bottom-1 left-1 rounded-full border border-[#7b3fbf] bg-white px-2 py-0.5 text-[11px] font-medium text-[#7b3fbf]">Sensitive</span>}
+                <img src={photo(id)} alt="" loading="lazy" className="size-full object-cover" />
               </div>
             ))}
           </div>
