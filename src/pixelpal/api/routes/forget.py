@@ -1,4 +1,4 @@
-"""Hard forget in the UI (ADR 0015, ADR 0013): PIN, dry run, typed word, run, sweep, warning."""
+"""Hard forget in the UI (ADR 0013): dry run, typed word, run, sweep, warning."""
 
 import asyncio
 from html import escape
@@ -9,7 +9,6 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from pixelpal.api.forms import form_fields
-from pixelpal.api.pin import PIN_ERRORS, check_pin
 from pixelpal.api.render import page
 from pixelpal.api.state import get_state
 from pixelpal.db.backup import list_backups
@@ -41,10 +40,7 @@ async def forget_preview(request: Request) -> Response:
     f = await form_fields(request)
     kind, target = f.get("kind", ""), f.get("target", "")
     if kind not in KINDS:
-        return _error("Choose photo, person, or document.", 422)
-    outcome = await check_pin(state, f.get("pin", ""), "web:forget-preview")
-    if outcome != "ok":
-        return _error(*PIN_ERRORS[outcome])
+        return _error("Choose photo or person.", 422)
 
     def work(conn: sqlcipher3.Connection) -> dict[str, int]:
         return preview(conn, kind, target)
@@ -65,12 +61,9 @@ async def forget_run(request: Request) -> Response:
     f = await form_fields(request)
     kind, target = f.get("kind", ""), f.get("target", "")
     if kind not in KINDS:
-        return _error("Choose photo, person, or document.", 422)
+        return _error("Choose photo or person.", 422)
     if f.get("confirm", "") != state.settings.forget_confirm_word:
         return _error(f'Type "{state.settings.forget_confirm_word}" to confirm.', 422)
-    outcome = await check_pin(state, f.get("pin", ""), "web:forget")
-    if outcome != "ok":
-        return _error(*PIN_ERRORS[outcome])
 
     def work(conn: sqlcipher3.Connection) -> list[str]:
         needles = sweep_needles(conn, kind, target)

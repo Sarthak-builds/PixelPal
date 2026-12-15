@@ -6,7 +6,7 @@ from pathlib import Path
 from PIL import Image
 
 from pixelpal.api.state import AppState
-from pixelpal.perception.thumbs import blur_thumbnail, make_thumbnail
+from pixelpal.perception.thumbs import make_thumbnail
 
 STAMP = "2026-12-14T12:00:00Z"
 
@@ -32,14 +32,12 @@ def add_photo(
     content_hash: str,
     folder: Path,
     *,
-    sensitive: bool = False,
     taken: str | None = "2026-11-14T10:00:00Z",
 ) -> Path:
     path = folder / f"{content_hash[-6:]}.jpg"
     data = jpeg()
     path.write_bytes(data)
     thumb = make_thumbnail(data)
-    stored = blur_thumbnail(thumb, 12.0) if sensitive else thumb
 
     def work(conn):  # noqa: ANN001, ANN202
         conn.execute(
@@ -52,15 +50,36 @@ def add_photo(
             (str(path), content_hash, len(data), STAMP, STAMP),
         )
         conn.execute(
-            "insert into thumbnails (content_hash, size_px, jpeg, recorded_at, blurred)"
-            " values (?, 256, ?, ?, ?)",
-            (content_hash, stored, STAMP, int(sensitive)),
+            "insert into thumbnails (content_hash, size_px, jpeg, recorded_at)"
+            " values (?, 256, ?, ?)",
+            (content_hash, thumb, STAMP),
         )
-        if sensitive:
-            conn.execute(
-                "insert into doc_detections values (?, 'other', 0.9, null, null, '[]', ?)",
-                (content_hash, STAMP),
-            )
 
     state.writer.submit(work).result()
     return path
+
+
+def add_person_with_face(
+    state: AppState, folder: Path, n: int, *, name: str | None = None, taken: str | None = None
+) -> str:
+    """A photo, one face on it, and a person that owns the face. Returns the photo hash."""
+    content_hash = h(n)
+    add_photo(state, content_hash, folder, taken=taken or f"2026-11-{n:02d}T10:00:00Z")
+
+    def work(conn):  # noqa: ANN001, ANN202
+        conn.execute(
+            "insert into persons (id, display_name, visible, origin, recorded_at)"
+            " values (?, ?, 1, 'model', ?)",
+            (n, name, STAMP),
+        )
+        conn.execute(
+            "insert into faces values (?, 0, 1, 1, 10, 10, 0.9, 64, 0.8, 1, ?, ?, 'test-model')",
+            (content_hash, jpeg(size=48), STAMP),
+        )
+        conn.execute(
+            "insert into face_assignments values (?, 0, ?, 'model', 0.9, 0, ?)",
+            (content_hash, n, STAMP),
+        )
+
+    state.writer.submit(work).result()
+    return content_hash

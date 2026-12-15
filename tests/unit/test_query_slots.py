@@ -65,7 +65,7 @@ def add_relation(
     )
 
 
-def test_gazetteer_lists_people_aliases_places_document_types(
+def test_gazetteer_lists_people_aliases_and_places(
     conn: sqlcipher3.Connection,
 ) -> None:
     add_person(conn, 1, "Ravi")
@@ -81,10 +81,6 @@ def test_gazetteer_lists_people_aliases_places_document_types(
     assert gazetteer.places["goa"] == 10
     assert gazetteer.places["panaji"] == 10
     assert "cafe" in gazetteer.places
-    assert gazetteer.document_types["aadhar"] == "aadhaar"
-    assert gazetteer.document_types["aadhaar card"] == "aadhaar"
-    assert gazetteer.document_types["dl"] == "driving_licence"
-    assert gazetteer.document_types["pan card"] == "pan"
 
 
 def test_relation_word_maps_to_person_with_relation_fact(conn: sqlcipher3.Connection) -> None:

@@ -16,7 +16,7 @@ from pixelpal.db.migrate import migrate
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.memory.facts import Fact, FactId
 from pixelpal.perception.embedder import FakeEmbedder, Vectors, normalise_float32
-from pixelpal.query.fact_text import embed_fact_texts, fact_text, search_facts
+from pixelpal.query.fact_text import embed_fact_texts, search_facts
 
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
 STAMP = "2026-12-13T12:00:00Z"
@@ -44,17 +44,6 @@ def add_place(conn: sqlcipher3.Connection, place_id: int, name: str) -> None:
         " values (?, 'poi', ?, 'deterministic', ?)",
         (place_id, name, STAMP),
     )
-
-
-def add_document(conn: sqlcipher3.Connection, doc_type: str, masked: str) -> int:
-    document_id = int(
-        conn.execute(
-            "insert into documents (doc_type, number_hmac, masked_number, recorded_at)"
-            " values (?, ?, ?, ?) returning id",
-            (doc_type, f"hmac-{masked}", masked, STAMP),
-        ).fetchone()[0]
-    )
-    return document_id
 
 
 def add_fact_row(
@@ -132,17 +121,6 @@ class WordEmbedder:
 
     def embed_images(self, images: list[bytes]) -> Vectors:
         raise NotImplementedError
-
-
-def test_fact_text_uses_names_and_types_not_numbers(conn: sqlcipher3.Connection) -> None:
-    add_person(conn, 1, "Asha")
-    document_id = add_document(conn, "aadhaar", "XXXX XXXX 4321")
-    fact = add_fact_row(conn, "person:1", "holds_aadhaar", f"document:{document_id}")
-
-    text = fact_text(conn, fact)
-
-    assert "Asha" in text and "aadhaar" in text
-    assert not any(digit in text for digit in "4321")
 
 
 def test_only_changed_facts_are_embedded(conn: sqlcipher3.Connection) -> None:

@@ -19,6 +19,6 @@ def test_post_needs_csrf_when_header_missing(wizard: Wizard) -> None:
 
 
 def test_current_step_follows_the_store_when_step_is_saved(wizard: Wizard) -> None:
-    wizard.ctx.store.set_step(Step.PIN)
+    wizard.ctx.store.set_step(Step.RECOVERY)
     r = wizard.client.get("/setup", follow_redirects=False)
-    assert r.headers["location"] == "/setup/pin"
+    assert r.headers["location"] == "/setup/recovery"

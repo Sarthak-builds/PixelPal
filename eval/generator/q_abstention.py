@@ -1,7 +1,7 @@
 """Abstention questions: they ask for things the world does not hold (ADR 0016, ticket 9.4).
 
-The right answer is no answer, so every gold is `none` with an empty tuple. Names, place and
-document types are invented here and checked against the world in the tests. Months are
+The right answer is no answer, so every gold is `none` with an empty tuple. Names and places
+are invented here and checked against the world in the tests. Months are
 2030 to 2031, outside the photo range of the world (2025 to 2026), so a system that invents
 a match from a nearby month fails.
 """
@@ -33,8 +33,7 @@ UNKNOWN_POIS = (
     "Ghost Farm",
     "Lava Gym",
 )
-ABSENT_DOC_TYPES = ("voter id", "ration card", "driving licence", "birth certificate")
-PER_TEMPLATE_PER_WORLD = 8
+PER_TEMPLATE_PER_WORLD = 9  # 4 templates x 9 x 3 worlds = 108, above MIN_PER_CATEGORY
 _MONTH_NAMES = (
     "January",
     "February",
@@ -56,7 +55,6 @@ _OUT_OF_RANGE_MONTHS = 24  # 2030-01 to 2031-12, all after the world's photo dat
 class _Slots:
     person: str
     place: str
-    doc: str
     poi: str  # an existing place name, so only the month is unknown
     month: str  # "March 2030"
     day: str  # "14 March 2030"
@@ -70,10 +68,6 @@ def _count_visits(s: _Slots) -> str:
     return f"how many times did I go to {s.place} in {s.month}"
 
 
-def _show_doc(s: _Slots) -> str:
-    return f"show my {s.doc} from {s.month}"
-
-
 def _who_with(s: _Slots) -> str:
     return f"who was I with at {s.poi} in {s.month}"
 
@@ -85,7 +79,6 @@ def _where_on(s: _Slots) -> str:
 _TEMPLATES: tuple[Callable[[_Slots], str], ...] = (
     _when_last,
     _count_visits,
-    _show_doc,
     _who_with,
     _where_on,
 )
@@ -127,7 +120,6 @@ def _slots(world: World, n: int, month_key: str) -> _Slots:
     return _Slots(
         person=UNKNOWN_PERSONS[n % len(UNKNOWN_PERSONS)],
         place=UNKNOWN_POIS[n % len(UNKNOWN_POIS)],
-        doc=ABSENT_DOC_TYPES[n % len(ABSENT_DOC_TYPES)],
         poi=poi_name(poi_id),
         month=month_text,
         day=f"{1 + n % 28} {month_text}",

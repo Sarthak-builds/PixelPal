@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from pixelpal.api.app import create_app
 from pixelpal.api.setup_app import create_setup_app
 from pixelpal.api.state import AppState
+from pixelpal.db.session import open_migrated_writer
 from pixelpal.db.writer import Writer
 from pixelpal.perception.embedder import Embedder
 from pixelpal.security.keys import KeyStore, get_or_create_hmac_key
@@ -64,7 +65,7 @@ def make_main_builder(
             raise RuntimeError("setup is complete but the key is missing")
         state = AppState(
             settings=settings,
-            writer=Writer(settings.db_path, key),
+            writer=open_migrated_writer(settings.db_path, key),
             hmac_key=get_or_create_hmac_key(hmac_store()),
             embedder_factory=embedder_factory,
             clock=ctx.clock,

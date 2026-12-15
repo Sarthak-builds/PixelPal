@@ -3,6 +3,8 @@
 Source: research report (Dec 2026), kept in the owner's files. A choice is **final** when an ADR in `adr/` records it (ADRs 0001–0016 exist). A choice with no ADR is still **proposed**. Items marked **[unverified]** need a spike. Parameters marked *start value* are engineering guesses to tune.
 Reasons for choices go to `adr/`. Acceptance criteria go to `feature-specs/`. UI goes to `design.md`.
 
+> **Archived (ADR 0025):** OCR, documents and ID masking, the PIN and reveal, the sensitive tier, and text embedding of photos. The code is in tag `archive/documents-and-text-v1`. See `docs/archive.md`.
+
 ## 0. Concept map (learning)
 | Concept | Source | Built in |
 |---|---|---|
@@ -21,15 +23,15 @@ Reasons for choices go to `adr/`. Acceptance criteria go to `feature-specs/`. UI
 | Concern | Choice | Fallback |
 |---|---|---|
 | Runtime | Python 3.12, uv, `src/` layout | — |
-| DB | SQLite via `sqlcipher3-wheels` (SQLCipher 4); spike S1 gates it (ADR 0005) | stdlib `sqlite3` + disk encryption + AES-GCM sensitive tier |
+| DB | SQLite via `sqlcipher3-wheels` (SQLCipher 4); spike S1 gates it (ADR 0005) | stdlib `sqlite3` + disk encryption |
 | DB access | plain SQL in `sql/`, thin Python wrapper, no ORM (ADR 0004) | — |
 | Key store | `keyring` (Windows Credential Manager) + one-time recovery code (ADR 0005) | — |
 | Vectors | sqlite-vec `vec0` (brute force) | NumPy over candidates |
-| Full text | FTS5 (`unicode61` + `trigram`) | — |
+| Full text | Archived (ADR 0025): FTS over photo text removed | — |
 | Embeddings | EmbeddingGemma 2 (text + vision, 768-d) via sentence-transformers; spike S2 gates it (ADR 0009) | SigLIP 2 base |
 | Faces | OpenCV Zoo YuNet (detect) + SFace (embed) | — |
-| OCR | PaddleOCR PP-OCRv5 mobile | RapidOCR/ONNX, Tesseract, EasyOCR |
-| ID checks | python-stdnum (Aadhaar Verhoeff, PAN, VID) | own validators |
+| OCR | Archived (ADR 0025) | — |
+| ID checks | Archived (ADR 0025) | — |
 | Images | Pillow + pillow-heif (pinned) | — |
 | Places | GeoNames dump + OSM POI extract, `scipy.spatial.cKDTree` | `reverse_geocoder` |
 | Time parsing | own rules + `dateparser` + static festival table (ADR 0014) | — |
@@ -75,8 +77,8 @@ Arrows mean "may import".
 ### 4.1 Memory layers
 | Layer | Tables | Written by | Trust tier |
 |---|---|---|---|
-| L0 Observations | `photos`, `files`, `faces`, `photo_text`, `place_candidates`, `doc_detections`, `vec_*`, `fts_*` | perception workers | `deterministic` / `model` |
-| L1 Entities | `entities`, `persons`, `places`, `documents`, aliases, exemplars | clustering, POI match, document dedup, user | `model` / `user` |
+| L0 Observations | `photos`, `files`, `faces`, `place_candidates`, `vec_*` | perception workers | `deterministic` / `model` |
+| L1 Entities | `entities`, `persons`, `places`, aliases, exemplars | clustering, POI match, user | `model` / `user` |
 | L2 Episodic | `episodes`, `episode_photos`, `episode_people`, `trips` | segmenter | `deterministic` |
 | L3 Semantic | `facts` (evidence in `lineage`; the predicate registry is code, `memory/predicates.py`), `deletions` (tombstones) | consolidation rules, user statements | `deterministic` / `user` |
 | L4 Profile | no table: a SQL view over confirmed facts (home, work, self) (ADR 0013) | — | — |
@@ -93,10 +95,10 @@ Arrows mean "may import".
 - Model swap = build a new `vec_*` table in the background, then flip `settings.active_embedding_model`.
 
 ### 4.3 Vector tables
-`vec_img_eg2_768` (budget 280), `vec_img_eg2_768_hi` (budget 1120, document-like images only), `vec_txt_eg2_768` (masked OCR text), `vec_txt_fact` (template text of facts, masked; built in phase 07 with its reader, ADR 0019), `vec_face_sface`. Vectors are L2-normalised. Do not mix budgets in one table. vec0 metadata columns: max 16, no NULL values, no `LIKE`.
+`vec_img_eg2_768` (budget 280), `vec_txt_fact` (template text of facts, masked; built in phase 07 with its reader, ADR 0019), `vec_face_sface`. Vectors are L2-normalised. Do not mix budgets in one table. vec0 metadata columns: max 16, no NULL values, no `LIKE`.
 
 ## 5. Storage
-- Encryption (ADR 0005): plan **A** `sqlcipher3-wheels` + `sqlite_vec.load`. Only fallback **C** (stdlib sqlite + disk encryption + AES-GCM on the sensitive tier). Plan B is dropped. Spike S1 decides.
+- Encryption (ADR 0005): plan **A** `sqlcipher3-wheels` + `sqlite_vec.load`. Only fallback **C** (stdlib sqlite + disk encryption). Plan B is dropped. Spike S1 decides.
 - Key: a random 256-bit key held by `keyring` (Windows Credential Manager). `pp init` shows a recovery code once; it is never stored.
 - File: `%LOCALAPPDATA%\PixelPal\pixelpal.db` (`PP_DB_PATH`). `pp backup` writes a snapshot with the SQLite backup API and keeps the last 3.
 - Pragmas: `journal_mode=WAL`, `foreign_keys=ON`, `secure_delete=ON`, `busy_timeout=5000`; FTS5 `secure-delete` on.
@@ -111,8 +113,7 @@ Arrows mean "may import".
 - **Embedder:** `SentenceTransformer("google/embeddinggemma-2", config_kwargs={"audio_config": None})`. bf16 if supported, else fp32. **Never fp16** (silent NaN). Query prefix `task: search result | query: {q}`; document prefix `title: none | text: {content}`; images take no prefix. Throughput **[unverified]**; spike S2 gates it (ADR 0009). One model at a time on the 4 GB GPU; query embeddings run on CPU (ADRs 0007, 0014).
 - **Time resolution order per photo (ADR 0008):** (1) `DateTimeOriginal` + `OffsetTimeOriginal`; (2) naive time + offset from GPS UTC; (3) naive time in home timezone (`Asia/Kolkata`); (4) filename patterns (`IMG-YYYYMMDD-WA####`, `IMG_YYYYMMDD_HHMMSS`, `Screenshot_…`); (5) file mtime. Store `time_source` and confidence. WhatsApp-name dates have confidence ≤ 0.4.
 - **Faces:** YuNet at score ≥ 0.7, align on 5 landmarks, SFace embed, L2-normalise. Face quality comes from the YuNet score and the face size only (formula and 0.5 threshold in config). Faces under about 40 px stay as observations but skip clustering (*start value*). SFace dimension is 128 (measured, task 3.1); cosine threshold **[unverified]**; calibrate on about 200 labelled faces.
-- **OCR is gated:** run only on screenshots, document-like images, and photos with detected text boxes. Add the Devanagari recognizer when needed. Kannada and Bengali are out of scope. English and Hindi only. Mask in memory; raw OCR text never reaches the DB, a log, or a test output. Spike S4 measures OCR on specimen cards.
-- **Document detection** (details go to the phase 04 grill, with the Aadhaar legal check) fuses three signals: regexes (Aadhaar with Verhoeff, masked Aadhaar, VID, PAN, passport MRZ), keyword hits, and zero-shot image similarity. Assign a type when a checksum-valid number exists, or when ≥ 2 keywords match and the zero-shot margin is ≥ 0.05 (*start value*). Replace every ID number with its masked form before any write. Store a keyed HMAC of the number so two photos of one card join one document entity.
+- **OCR and document detection:** archived, see ADR 0025.
 - **Places** (ADR 0018): POI table from an OSM extract (cafe, restaurant, park, gym, hotel…). Query POIs within 100 m, score `exp(-d/40m)` (*start value*). OSM coverage of cafes in Indian cities **[unknown]**; zero-shot scene labels back it up.
 - **Captions** are not in the MVP (phase 10). They will be `llm_generated`.
 
@@ -135,7 +136,6 @@ Mode `You-test` (ADR 0013). Two timelines per fact: world time (`valid_from`, `v
 | `companion_of` | many | ≥ 3 episodes on ≥ 2 days |
 | `visits` | many | ≥ 2 episodes at place |
 | `home_area` | one | night rule, ≥ 5 days, owner confirmed (ADR 0018) |
-| `holds_aadhaar`, `holds_pan`, `holds_passport`, `holds_dl` | one | checksum-valid or ≥ 0.9 confidence |
 | `lives_in`, `relation_to_self` | one | user statements only |
 
 `routine` is dropped: no MVP question needs it (ADR 0013).
@@ -152,7 +152,7 @@ Runs at the end of `pp index` and with `pp consolidate`. No scheduler, no idle o
 `assign_face`, `not_this_person`, `merge_person` (tombstone via `merged_into`), `split_person`, `rename`, `add_alias`, `set_place`, `confirm_fact`, `reject_fact`. The `corrections` table is append-only; undo is a new row. Corrections point to stable L0 keys. After any full re-derivation, replay corrections in id order. A rejected fact key is blocked from re-derivation.
 
 ### 7.8 Deletion
-Two modes (ADR 0013): **retract** (bi-temporal close) and **hard forget** on a photo, person, or document. "Decay" is dropped. Hard forget runs as one transaction: (1) closure over `lineage`; (2) delete leaf rows (vec0 by rowid, FTS via triggers, faces, text, detections, evidence); (3) re-derive dependents; (4) write a `deletions` row with keyed HMACs only, as tombstones that block re-ingest (a forgotten person adds `(content_hash, 'faces')` tombstones and keeps the photos); (5) `VACUUM`, `wal_checkpoint(TRUNCATE)`, delete thumbnails and crops; (6) verify with a sweep over `sqlite_master` including shadow tables, the `-wal` and `-shm` files, and a canary string. Backups count as incomplete deletion until they rotate: `pp backup` keeps 3 snapshots, and a hard forget prints a warning that lists older ones.
+Two modes (ADR 0013): **retract** (bi-temporal close) and **hard forget** on a photo or person. "Decay" is dropped. Hard forget runs as one transaction: (1) closure over `lineage`; (2) delete leaf rows (vec0 by rowid, FTS via triggers, faces, text, detections, evidence); (3) re-derive dependents; (4) write a `deletions` row with keyed HMACs only, as tombstones that block re-ingest (a forgotten person adds `(content_hash, 'faces')` tombstones and keeps the photos); (5) `VACUUM`, `wal_checkpoint(TRUNCATE)`, delete thumbnails and crops; (6) verify with a sweep over `sqlite_master` including shadow tables, the `-wal` and `-shm` files, and a canary string. Backups count as incomplete deletion until they rotate: `pp backup` keeps 3 snapshots, and a hard forget prints a warning that lists older ones.
 
 ### 7.9 Profile and working memory
 Profile is a SQL view over confirmed facts. `profile_facts`, `user_rules`, and `learned_prefs` are removed from the MVP; rules and learned preferences go to phase 10 (ADR 0013). `sessions` hold the last slots and result ids only; 30-minute slot TTL; purge after 7 days (*start values*; ADR 0014). Nothing moves from working to long-term memory except by explicit confirmation.
@@ -162,9 +162,9 @@ Stages are plain functions `state -> partial dict` run by a small runner. They c
 1. **Normalize:** NFKC, lowercase, strip possessives, map common Hinglish function words. English and Hinglish in Latin script only; Devanagari query input waits for a golden test that shows a need (ADR 0014).
 2. **TemporalResolver:** `resolve(text, now, home_tz) -> [start, end) | None`. Regex and gazetteer first; `dateparser.search_dates` fallback with `PREFER_DATES_FROM=past`, `DATE_ORDER=DMY`, `RETURN_TIME_SPAN=True`. Festivals from a static table file made once offline, ±2 days (no `holidays` library). dateparser behaviour on "last weekend" and "on Monday" **[unverified]**.
 3. **Intent:** hard regex rules → nearest centroid over 15–20 prototypes per intent (embedded with a manual `task: classification | query:` prefix) → fall back to `find_photos` when score or margin is low. Thresholds come from a 50 + 50 template calibration set plus 20 queries the owner writes. The query embedding runs on CPU in the `pp serve` process.
-4. **Slots:** RapidFuzz 1–3-grams against per-user gazetteers; cutoff ≥ 90 for names ≤ 4 chars, else ≥ 85; token boundaries required. Leftover words go to vector and FTS retrieval.
+4. **Slots:** RapidFuzz 1–3-grams against per-user gazetteers; cutoff ≥ 90 for names ≤ 4 chars, else ≥ 85; token boundaries required. Leftover words go to vector retrieval.
 5. **Session inheritance:** a query with a slot but no intent inherits the previous intent within 30 min.
-6. **Plan and execute:** one versioned SQL file per intent in `sql/queries/`. Intents: `who_with`, `find_document`, `last_seen_person`, `count_events`, `where_was_i`, `find_photos`, `timeline`, `about_entity` (neighbourhood of an entity, depth ≤ 2), `out_of_scope`. Fact search over `vec_txt_fact` is the fallback for questions that match no intent, before `out_of_scope` (ADRs 0012, 0014). `find_photos` = hard filters → FTS5 + image vec + text vec → weighted RRF (k = 60) → MMR across episodes.
+6. **Plan and execute:** one versioned SQL file per intent in `sql/queries/`. Intents: `who_with`, `last_seen_person`, `count_events`, `where_was_i`, `find_photos`, `timeline`, `about_entity` (neighbourhood of an entity, depth ≤ 2), `out_of_scope`. Fact search over `vec_txt_fact` is the fallback for questions that match no intent, before `out_of_scope` (ADRs 0012, 0014). `find_photos` = hard filters → image vec → weighted RRF (k = 60) → MMR across episodes.
 7. **Render:** `render(intent, rows, slots) -> Answer(text, photo_ids, chips, provenance_id)` from templates. Chips echo the parse and are removable; a tap removes that slot for this query only. A lasting change is an explicit correction (`add_alias`, `set_place`). Ask only when two candidates are within 5 fuzzy points, when the margin is low, or when the weekday has no photos but a neighbour has. Never block when results exist.
 8. **Log:** one `query_log` row per query with per-stage timings.
 Optional planner (phase 10): `QueryPlan` schema enforced through Ollama structured output at `temperature=0`, 1.5 s timeout. Every field is re-resolved by the same gazetteer and resolver. The LLM never writes SQL.
@@ -174,20 +174,19 @@ FastAPI on `127.0.0.1:8000` (config; fails if busy). `pp serve` opens the browse
 | Route | Purpose |
 |---|---|
 | `GET /`, `GET /search?q=` | answer card, chips, photo grid |
-| `GET /thumb/{photo_id}?s=256`, `GET /full/{photo_id}` | by ID only; ETag = content hash; thumbs are DB blobs made without EXIF; `/full` streams the original to the local UI; sensitive photos blurred without reveal token |
+| `GET /thumb/{photo_id}?s=256`, `GET /full/{photo_id}` | by ID only; ETag = content hash; thumbs are DB blobs made without EXIF; `/full` streams the original to the local UI |
 | `GET /people`, `POST /faces/{id}/assign`, `POST /people/merge`, `POST /people/{id}/split`, `POST /faces/{id}/not` | corrections |
 | `GET /review` | review queue |
 | `GET /why/{provenance_id}` | provenance tree |
-| `POST /reveal` | PIN (stdlib `scrypt`) → 5-minute in-memory token; 5 wrong tries lock 15 minutes with growing delays; audit row |
-| `POST /forget` | hard forget: PIN, dry-run count, typed confirmation, then sweep report and backup warning |
+| `POST /forget` | hard forget: dry-run count, typed confirmation, then sweep report and backup warning |
 | `GET /jobs` | stage and status counts |
-Never mount `StaticFiles` on the photo root. No Telegram and no MCP in the MVP (ADR 0015). The floating launcher calls the same routes. `audit_log` records reveals, forgets, and failed PIN tries. Full interface rules: ADR 0015.
+Never mount `StaticFiles` on the photo root. No Telegram and no MCP in the MVP (ADR 0015). The floating launcher calls the same routes. `audit_log` records forgets. Full interface rules: ADR 0015.
 
 ## 10. Ingestion and jobs
 All rules: ADR 0010.
 - Discovery: no file watcher in the MVP. `pp index` scans the configured folders. A path is processed when size and mtime are stable for 8 s. Ignore Syncthing temp files. Source folders are read-only: PixelPal never writes, moves, or deletes there. Types: JPEG, HEIC, PNG, WebP.
 - Identity: photos keyed by `content_hash`; `files` maps paths to hashes. Same hash at a new path = update `files`. An edited file is a new photo. A missing file is marked `missing`; only the owner's forget command deletes.
-- Stages: `exif → thumb → embed_img → faces → ocr(gated) → docs → places → embed_txt → index_fts`. `docs` and `places` are empty slots until phases 04 and 05. Each is a `jobs` row keyed `(content_hash, stage, model_id)` with status `pending`, `running`, `done`, `failed`. Rows stuck in `running` over 10 min reset. Permanent failure after 3 attempts. Errors store type and stage only.
+- Stages: `exif → thumb → embed_img → faces → places`. `places` is an empty slot until phase 05. Each is a `jobs` row keyed `(content_hash, stage, model_id)` with status `pending`, `running`, `done`, `failed`. Rows stuck in `running` over 10 min reset. Permanent failure after 3 attempts. Errors store type and stage only.
 - Worker loop: one worker goes stage by stage over all pending photos, loads a model once, takes batches of 32, writes one Writer transaction per batch, then unloads. Async I/O for files; blocking model calls in worker threads.
 - Logs: JSON, `content_hash` and stage only, never paths or file names. `pp index` shows progress per stage.
 - Sync from phone: Syncthing-Fork one-way send-only, or `adb pull` in development.
@@ -195,30 +194,27 @@ All rules: ADR 0010.
 
 ## 11. Security model
 - DB encrypted; key in OS keyring. Key loss: one-time recovery code and `pp backup` (ADR 0005). Rules: ADR 0001.
-- Raw ID numbers are never stored. Masked text plus keyed HMAC only. A DB-wide regex sweep test must find zero unmasked Verhoeff-valid 12-digit strings.
-- Sensitive tier: document OCR text and document thumbnails. PIN reveal (stdlib `scrypt`), audit log for reveals, forgets, and failed PIN tries.
-- Egress (any future channel, any cloud LLM) gets masked text only. The MVP has no egress channel (ADR 0015).
-- Untrusted content (OCR text, filenames, chat text) is data, never instructions.
+- Egress (any future channel, any cloud LLM) is off. The MVP has no egress channel (ADR 0015).
+- Untrusted content (filenames, chat text) is data, never instructions.
 - Photo serving by ID only. Path-traversal fuzz test on `/thumb` returns only 404.
-- Test documents are fake, watermarked SPECIMEN, with invalid checksums.
 
 ## 12. Observability
 `query_log` (per-stage timings, parse, chosen intent, corrections). No OpenTelemetry or Phoenix in the MVP (ADR 0014). Structured JSON logging. Provenance coverage and precision are tracked metrics.
 
 ## 13. Test strategy
-- Unit and property tests (Hypothesis) for time, segmentation, fact closure, masking.
+- Unit and property tests (Hypothesis) for time, segmentation, fact closure.
 - Snapshot tests (syrupy) for 100 canonical query plans.
 - Deletion tests: tombstone sweep and canary.
 - Integration tests for jobs, crash and restart, idempotency.
-- Golden tests for Hindi OCR strings, dateparser table, cross-platform answers (phase 11).
+- Golden tests for dateparser table, cross-platform answers (phase 11).
 - Unit tests use no network, GPU, or Docker, and finish in under 10 s.
-- Interface tests: every route through the FastAPI test client; path-traversal fuzz on `/thumb` and `/full`; token, Host header, and CSRF tests; no raw ID number in any response, log, or `audit_log` row (ADR 0015).
+- Interface tests: every route through the FastAPI test client; path-traversal fuzz on `/thumb` and `/full`; token, Host header, and CSRF tests (ADR 0015).
 
 ## 14. Eval method
-Full rules: ADR 0016. Layers are tested apart. A seeded **synthetic gallery generator** (`eval/generator/`) builds a persona timeline and injects L0 observations (noisy EXIF, GPS, face vectors, OCR text, fake documents) with `ground_truth.jsonl`; no images and no models. Perception models are tested on their own sets (the owner's private labelled faces, specimen cards). A small end-to-end run (500–1k photos) uses real synthetic images. QA is template-generated in eight categories: who-with, when-last, document fetch, aggregate count, temporal order, knowledge update, abstention, `about_entity`. Split by persona or month, never at random. A private real set (100–300 questions, hashed photo ids) stays git-ignored; only aggregates are committed. The generator grows with each phase.
-Arms: A0 metadata SQL · A1 image vectors · A2 + OCR/FTS · A3 + faces · A4 + episodes · A5 full memory. B1/B2 LLM baselines are phase 10. Hypotheses are written before any run: OCR drives documents, faces drive who-with, episodes plus SQL drive aggregates. At least 100 questions per category; report arm differences with a 95% bootstrap interval. Scale runs (10k, 50k, 100k) use injected observations and random unit vectors.
+Full rules: ADR 0016. Layers are tested apart. A seeded **synthetic gallery generator** (`eval/generator/`) builds a persona timeline and injects L0 observations (noisy EXIF, GPS, face vectors) with `ground_truth.jsonl`; no images and no models. Perception models are tested on their own sets (the owner's private labelled faces). A small end-to-end run (500–1k photos) uses real synthetic images. QA is template-generated in seven categories: who-with, when-last, aggregate count, temporal order, knowledge update, abstention, `about_entity`. Split by persona or month, never at random. A private real set (100–300 questions, hashed photo ids) stays git-ignored; only aggregates are committed. The generator grows with each phase.
+Arms: A0 metadata SQL · A1 image vectors · A2 + OCR/FTS (archived, ADR 0025) · A3 + faces · A4 + episodes · A5 full memory. B1/B2 LLM baselines are phase 10. Hypotheses are written before any run: faces drive who-with, episodes plus SQL drive aggregates. At least 100 questions per category; report arm differences with a 95% bootstrap interval. Scale runs (10k, 50k, 100k) use injected observations and random unit vectors.
 CI tiers: (1) every push, < 2 min: lint, types, unit + property; (2) every PR, < 10 min: 500-photo smoke eval on injected observations, with gates; (3) full eval, local; (4) private set, local only. Metric code is our own. Results: versioned JSON (git sha, seed, model hashes, metrics) plus `run.jsonl` per arm. Reports go to `docs/eval-reports/`.
-Metrics per layer: faces (BCubed, merge rate), episodes (Boundary F1, Boundary Similarity), places, docs (per-type F1), retrieval (recall@k, MRR, nDCG), QA (exact/Jaccard, abstention), memory quality (junk rate, provenance), systems (p50/p95, photos/s, bytes per photo).
+Metrics per layer: faces (BCubed, merge rate), episodes (Boundary F1, Boundary Similarity), places, retrieval (recall@k, MRR, nDCG), QA (exact/Jaccard, abstention), memory quality (junk rate, provenance), systems (p50/p95, photos/s, bytes per photo).
 
 ## 15. Latency budget
 Structured intents p95 < 500 ms warm including one query embedding. Vector KNN p95 < 150 ms on 100k rows. The query embedding runs on CPU. First-index time for 10k photos: overnight (measure in spike S2).
@@ -230,11 +226,11 @@ sql/schema/NNNN_*.sql   sql/queries/*.sql      # shared verbatim with a future A
 src/pixelpal/
   config.py  cli.py
   db/ connection.py migrate.py writer.py scrub.py
-  perception/ types.py exif_time.py thumbs.py embedder.py faces.py ocr.py id_docs.py masking.py places.py
+  perception/ types.py exif_time.py thumbs.py embedder.py faces.py places.py
   ingest/ scanner.py hashing.py jobs.py workers.py
-  memory/ service.py provenance.py faces_assign.py people.py places_fuse.py episodes.py documents.py predicates.py facts.py consolidate.py corrections.py forget.py working.py
+  memory/ service.py provenance.py faces_assign.py people.py places_fuse.py episodes.py predicates.py facts.py consolidate.py corrections.py forget.py working.py
   query/ pipeline.py normalize.py temporal.py festivals.py intents.py slots.py plans.py execute.py fuse.py templates.py clarify.py
-  security/ keys.py pin.py redact.py audit.py
+  security/ keys.py redact.py audit.py
   api/ app.py routes/ templates/ static/
   launcher/ app.py     obs/ query_log.py
 tools/ build_poi.py build_geonames.py build_festivals.py
@@ -244,16 +240,16 @@ tests/ unit/ property/ snapshots/ integration/ deletion/ fixtures/
 CLI `pp`: `init scan index consolidate ask serve launcher backup explain eval doctor`.
 
 ## 17. Android path (phase 11)
-Reuse SQL files and schema, not Python. Kotlin + Compose. LiteRT-LM embedder, ML Kit OCR (no Tamil or Telugu), SQLCipher for Android with sqlite-vec (custom build, unproven) or requery SQLite + loadable sqlite-vec, WorkManager for jobs, MediaStore `getGeneration()` for scanning. Portability test: same synthetic DB and same 100 queries give identical answers in Python and Kotlin. Cross-runtime embedding cosine ≥ 0.99 on a 500-image probe (*start value*).
+Reuse SQL files and schema, not Python. Kotlin + Compose. LiteRT-LM embedder, SQLCipher for Android with sqlite-vec (custom build, unproven) or requery SQLite + loadable sqlite-vec, WorkManager for jobs, MediaStore `getGeneration()` for scanning. Portability test: same synthetic DB and same 100 queries give identical answers in Python and Kotlin. Cross-runtime embedding cosine ≥ 0.99 on a 500-image probe (*start value*).
 
 ## 18. Risks
 1. SQLCipher with sqlite-vec on Windows **[unverified]**: decides the single-file design.
 2. SFace threshold **[unverified]**: a wrong value raises the merge rate.
-3. OCR on photographed Indian ID cards has no benchmark.
+3. Archived (ADR 0025).
 4. EmbeddingGemma 2 throughput and license link **[unverified]**.
-5. Licenses unconfirmed: PaddleOCR, python-stdnum, GeoNames, SQLCipher wheels. (DigiFace is no longer used; ADR 0016.)
+5. Licenses unconfirmed: GeoNames, SQLCipher wheels. (DigiFace is no longer used; ADR 0016.)
 6. Key loss means data loss. Mitigation: recovery code shown once, `pp backup` with 3 snapshots (ADR 0005). The owner must save the code.
 7. dateparser on "last weekend", "on Monday", bare months **[unverified]**.
 8. Plan size: about 20 weeks at 15–20 h/week.
-9. Aadhaar legal rule: UIDAI says masked Aadhaar numbers must not be stored outside an Aadhaar Data Vault. Whether it applies to a private gallery is not verified. Decide in the phase 04 grill (may change ADR 0001).
+9. Archived (ADR 0025).
 10. Floating launcher libraries and hotkey behaviour on Windows **[unverified]**: spike S6 (ADR 0015).

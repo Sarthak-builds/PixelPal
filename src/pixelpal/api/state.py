@@ -25,7 +25,6 @@ class AppState:
     embedder_factory: Callable[[], Embedder]
     clock: Callable[[], datetime]
     registry: LaunchSessions = field(default_factory=LaunchSessions)
-    reveals: dict[str, datetime] = field(default_factory=dict)  # session id -> expiry (UTC)
 
     @property
     def sessions(self) -> dict[str, str]:
@@ -40,10 +39,6 @@ class AppState:
 
     def open_session(self, token: str) -> str | None:
         return self.registry.open_session(token)
-
-    def is_revealed(self, sid: str) -> bool:
-        until = self.reveals.get(sid)
-        return until is not None and self.clock() < until
 
     async def run(self, fn: Callable[[sqlcipher3.Connection], T]) -> T:
         """Run a job on the one writer thread and wait for it without blocking the loop."""

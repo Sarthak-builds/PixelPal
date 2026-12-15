@@ -8,15 +8,15 @@ from fastapi.staticfiles import StaticFiles
 from pixelpal.api.guard import install_guard
 from pixelpal.api.routes import (
     data,
-    documents,
     forget,
     graph,
     guide,
     jobs,
     people,
+    people_detail,
     people_faces,
     photos,
-    reveal,
+    photos_page,
     review,
     search,
     why,
@@ -35,14 +35,14 @@ def create_app(state: AppState) -> FastAPI:
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
     for module in (
         photos,
+        photos_page,
         search,
         people,
         people_faces,
+        people_detail,
         review,
         why,
         jobs,
-        documents,
-        reveal,
         forget,
     ):
         app.include_router(module.router)

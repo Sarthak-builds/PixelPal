@@ -2,12 +2,7 @@ import re
 from collections.abc import Iterator
 
 import pytest
-from eval.generator.q_abstention import (
-    ABSENT_DOC_TYPES,
-    UNKNOWN_PERSONS,
-    UNKNOWN_POIS,
-    make_questions,
-)
+from eval.generator.q_abstention import UNKNOWN_PERSONS, UNKNOWN_POIS, make_questions
 from eval.generator.questions import (
     MIN_PER_CATEGORY,
     Question,
@@ -73,13 +68,6 @@ def test_unknown_names_do_not_appear_in_the_world_when_checked_against_name_list
     known_pois = {poi_name(f"poi_{i}") for i in range(8)}
     assert known_people.isdisjoint(UNKNOWN_PERSONS)
     assert known_pois.isdisjoint(UNKNOWN_POIS)
-
-
-def test_absent_doc_types_are_not_in_the_world_when_all_photos_checked(
-    worlds: list[World],
-) -> None:
-    held = {p.doc_type for world in worlds for p in world.photos}
-    assert held.isdisjoint(ABSENT_DOC_TYPES)
 
 
 def test_months_are_outside_the_world_range_when_text_uses_a_month(

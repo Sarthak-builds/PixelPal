@@ -1,14 +1,11 @@
 {
-  "query": "where is my passport",
-  "text": "where is my passport",
+  "query": "a red car on the road",
+  "text": "a red car on the road",
   "time": null,
   "people": [],
   "places": [],
-  "document_types": [
-    "passport"
-  ],
   "ambiguous": [],
-  "leftover": "where is my",
-  "intent": "find_document",
-  "intent_source": "rule"
+  "leftover": "a red car on the road",
+  "intent": "find_photos",
+  "intent_source": "fallback"
 }

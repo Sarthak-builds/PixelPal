@@ -11,7 +11,6 @@ import pytest
 from conftest import FakeKeyStore, make_jpeg
 from PIL import Image
 
-from pixelpal.config import Settings
 from pixelpal.db.connection import open_encrypted
 from pixelpal.db.init import init_database
 from pixelpal.db.sql import SQL_DIR
@@ -157,7 +156,7 @@ def test_thumb_stage_stores_a_jpeg_without_gps_when_job_runs(
     report = asyncio.run(
         run_stage(
             writer,
-            ThumbStage(now=lambda: NOW, blur_radius=Settings().thumb_blur_radius),
+            ThumbStage(now=lambda: NOW),
             lambda: NOW,
         )
     )
@@ -184,7 +183,7 @@ def test_source_folder_is_unchanged_when_scan_and_index_run(tmp_path: Path, writ
     asyncio.run(
         run_stage(
             writer,
-            ThumbStage(now=lambda: NOW, blur_radius=Settings().thumb_blur_radius),
+            ThumbStage(now=lambda: NOW),
             lambda: NOW,
         )
     )

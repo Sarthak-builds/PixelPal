@@ -15,12 +15,9 @@ from pixelpal.api.render import templates
 from pixelpal.api.setup_common import advance, get_context, guard_step, setup_page
 from pixelpal.db.connection import open_encrypted
 from pixelpal.jobs_common import (
-    STAGE_DOCS,
     STAGE_EMBED_IMG,
-    STAGE_EMBED_TXT,
     STAGE_EXIF,
     STAGE_FACES,
-    STAGE_OCR,
     STAGE_PLACES,
     STAGE_THUMB,
 )
@@ -42,11 +39,8 @@ STAGE_TITLES: dict[str, str] = {
     STAGE_EXIF: "Reading dates and GPS",
     STAGE_THUMB: "Making thumbnails",
     STAGE_FACES: "Finding faces",
-    STAGE_OCR: "Reading text in photos",
-    STAGE_DOCS: "Finding documents",
     STAGE_PLACES: "Matching places",
     STAGE_EMBED_IMG: "Understanding photos",
-    STAGE_EMBED_TXT: "Understanding text",
 }
 # Every photo gets one EXIF job, so its counts stand for the photo counts.
 PHOTO_STAGE = STAGE_EXIF

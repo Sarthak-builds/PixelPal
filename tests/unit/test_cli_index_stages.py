@@ -11,7 +11,6 @@ from pixelpal.cli import make_app
 from pixelpal.db.connection import open_encrypted
 from pixelpal.perception.embedder import Embedder, FakeEmbedder
 from pixelpal.perception.faces import DetectedFace, FaceEngine, FakeFaceEngine
-from pixelpal.perception.ocr import FakeOcrEngine, OcrEngine
 
 LONG_AGO = 1_577_836_800  # 1 January 2020: any file this old is stable
 IMAGE = make_jpeg(taken="2026:11:14 18:30:05", offset="+05:30")
@@ -34,7 +33,6 @@ def prepare(
     with_photo: bool = True,
     image_embedder: Callable[[], Embedder] = FakeEmbedder,
     face_engine: Callable[[], FaceEngine] = lambda: FakeFaceEngine({IMAGE: [FACE]}),
-    ocr_engine: Callable[[], OcrEngine] = lambda: FakeOcrEngine({IMAGE: ["goa", "beach", "chai"]}),
     text_embedder: Callable[[], Embedder] = FakeEmbedder,
 ) -> tuple[CliRunner, object]:
     folder = tmp_path / "photos"
@@ -49,7 +47,6 @@ def prepare(
         text_embedder_factory=text_embedder,
         image_embedder_factory=image_embedder,
         face_engine_factory=face_engine,
-        ocr_engine_factory=ocr_engine,
         hmac_store_factory=lambda: FakeKeyStore(),
     )
     runner = CliRunner()
@@ -67,7 +64,7 @@ def count(tmp_path: Path, key_store: FakeKeyStore, table: str) -> int:
         conn.close()
 
 
-def test_index_stores_both_vectors_and_text_when_all_parts_are_given(
+def test_index_stores_both_vectors_when_all_parts_are_given(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key_store: FakeKeyStore
 ) -> None:
     runner, app = prepare(tmp_path, monkeypatch, key_store)
@@ -75,8 +72,8 @@ def test_index_stores_both_vectors_and_text_when_all_parts_are_given(
     result = runner.invoke(app, ["index"])  # type: ignore[arg-type]
 
     assert result.exit_code == 0
-    assert "7 done" in result.output  # exif, thumb, embed_img, faces, ocr, docs, embed_txt
-    for table in ("vec_img_eg2_768", "faces", "vec_face_sface", "photo_text", "vec_txt_eg2_768"):
+    assert "4 done" in result.output  # exif, thumb, embed_img, faces
+    for table in ("vec_img_eg2_768", "faces", "vec_face_sface"):
         assert count(tmp_path, key_store, table) == 1
 
 
@@ -90,7 +87,6 @@ def test_index_builds_no_model_when_there_are_no_jobs(
         with_photo=False,
         image_embedder=forbidden,  # type: ignore[arg-type]
         face_engine=forbidden,  # type: ignore[arg-type]
-        ocr_engine=forbidden,  # type: ignore[arg-type]
         text_embedder=forbidden,  # type: ignore[arg-type]
     )
 
@@ -101,7 +97,7 @@ def test_index_builds_no_model_when_there_are_no_jobs(
 
 @pytest.mark.parametrize(
     ("broken", "extra"),
-    [("image_embedder", "embed"), ("face_engine", "faces"), ("ocr_engine", "ocr")],
+    [("image_embedder", "embed"), ("face_engine", "faces")],
 )
 def test_index_names_missing_extra_when_part_is_not_installed(
     tmp_path: Path,

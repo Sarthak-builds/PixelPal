@@ -1,7 +1,7 @@
 """The memory service. Search only for now: reads, never writes (CLAUDE.md section 8).
 
 Returns photo ids (`content_hash`) with provenance: which retriever found each photo, at which
-rank. It never returns paths or OCR text.
+rank. It never returns paths.
 """
 
 import sqlcipher3

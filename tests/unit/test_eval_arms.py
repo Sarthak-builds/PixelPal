@@ -47,18 +47,13 @@ def test_a0_uses_metadata_sql_only(world: World) -> None:
 def test_a1_uses_image_vectors_only() -> None:
     arm = ARMS["A1"]
 
-    assert arm.rrf_weights == (0.0, 1.0, 0.0)
     assert arm.populate == Populate()
     assert not arm.person_place_filters
     assert not arm.episode_intents
 
 
-def test_a2_adds_ocr_and_fts() -> None:
-    arm = ARMS["A2"]
-
-    assert arm.rrf_weights == (1.0, 1.0, 1.0)
-    assert arm.populate == Populate(ocr=True)
-    assert not arm.person_place_filters
+def test_a2_is_removed_with_ocr() -> None:
+    assert "A2" not in ARMS
 
 
 def test_a3_adds_person_filters(world: World) -> None:
@@ -67,7 +62,7 @@ def test_a3_adds_person_filters(world: World) -> None:
 
     answer = run_question(conn, arm, f"who was with {person_name(ASHA)}", now=NOW)
 
-    assert arm.populate == Populate(faces=True, places=True, ocr=True)
+    assert arm.populate == Populate(faces=True, places=True)
     assert answer.photo_ids
     assert set(answer.photo_ids) <= _photos_with(world, ASHA)
 
@@ -91,7 +86,7 @@ def test_a5_runs_full_pipeline(world: World) -> None:
 
     answer = run_question(conn, arm, f"who was with {person_name(ASHA)}", now=NOW)
 
-    assert arm.populate == Populate(True, True, True, True, True)
+    assert arm.populate == Populate(faces=True, places=True, episodes=True, facts=True)
     assert arm.episode_intents
     assert not answer.abstained
 

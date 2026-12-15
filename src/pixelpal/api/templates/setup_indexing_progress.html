@@ -22,7 +22,7 @@
     {% endfor %}
   </ul>
   {% if board.ready and board.pending > 0 %}
-  <p class="muted">Some steps are waiting for data that is not there yet. For example, place names need a places file, and a photo with no text cannot be checked as a document. This is normal. You can continue.</p>
+  <p class="muted">Some steps are waiting for data that is not there yet. For example, place names need a places file. This is normal. You can continue.</p>
   {% endif %}
   {% if board.estimate %}
   <p class="muted">Time left: {{ board.estimate }}</p>

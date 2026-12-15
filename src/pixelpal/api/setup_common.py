@@ -13,7 +13,6 @@ TITLES = {
     Step.WELCOME: "Welcome",
     Step.FOLDERS: "Photo folders",
     Step.LOCATION: "Where to keep data",
-    Step.PIN: "PIN",
     Step.RECOVERY: "Recovery code",
     Step.MODELS: "Models",
     Step.INDEXING: "Processing",

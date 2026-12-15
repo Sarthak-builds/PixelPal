@@ -1,14 +1,11 @@
 {
-  "query": "find my license",
-  "text": "find my license",
+  "query": "a birthday party with balloons",
+  "text": "a birthday party with balloons",
   "time": null,
   "people": [],
   "places": [],
-  "document_types": [
-    "driving_licence"
-  ],
   "ambiguous": [],
-  "leftover": "find my",
-  "intent": "find_document",
-  "intent_source": "rule"
+  "leftover": "a birthday party with balloons",
+  "intent": "find_photos",
+  "intent_source": "fallback"
 }

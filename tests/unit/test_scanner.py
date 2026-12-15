@@ -67,9 +67,9 @@ def test_scan_creates_jobs_once_when_run_twice(
     first = scan_folders([source], writer, NOW)
     second = scan_folders([source], writer, NOW)
 
-    assert first.jobs_created == 14  # seven stages per photo
+    assert first.jobs_created == 10  # five stages per photo
     assert second.jobs_created == 0
-    assert (count_rows(db, "photos"), count_rows(db, "files"), count_rows(db, "jobs")) == (2, 2, 14)
+    assert (count_rows(db, "photos"), count_rows(db, "files"), count_rows(db, "jobs")) == (2, 2, 10)
 
 
 def test_path_updates_and_no_job_is_added_when_file_is_renamed(
@@ -85,7 +85,7 @@ def test_path_updates_and_no_job_is_added_when_file_is_renamed(
     assert report.moved == 1
     assert report.jobs_created == 0  # same photo: no new job
     assert query(db, "select path, status from files") == [(str(new), "present")]
-    assert (count_rows(db, "photos"), count_rows(db, "jobs")) == (1, 7)
+    assert (count_rows(db, "photos"), count_rows(db, "jobs")) == (1, 5)
 
 
 def test_missing_file_marked_missing_when_removed(
@@ -104,7 +104,7 @@ def test_missing_file_marked_missing_when_removed(
         ("missing", 1),
         ("present", 1),
     ]
-    assert (count_rows(db, "photos"), count_rows(db, "jobs")) == (2, 14)  # nothing is deleted
+    assert (count_rows(db, "photos"), count_rows(db, "jobs")) == (2, 10)  # nothing is deleted
 
 
 def test_other_folders_left_alone_when_a_copy_appears_elsewhere(
@@ -148,8 +148,8 @@ def test_file_is_skipped_until_stable_when_mtime_is_recent(
     first = scan_folders([source], writer, NOW)
     later = scan_folders([source], writer, NOW + timedelta(seconds=10))
 
-    assert (first.waiting, first.jobs_created) == (1, 7)  # only the old file is taken
-    assert (later.waiting, later.jobs_created) == (0, 7)  # 10 s later the file is stable
+    assert (first.waiting, first.jobs_created) == (1, 5)  # only the old file is taken
+    assert (later.waiting, later.jobs_created) == (0, 5)  # 10 s later the file is stable
     assert count_rows(db, "photos") == 2  # and it joined as the second photo
 
 
@@ -210,7 +210,7 @@ def test_scan_skips_file_and_counts_it_when_file_cannot_be_read(
     report = scan_folders([source], writer, NOW, hash_file=hasher_failing_on("locked.jpg"))
 
     assert report.unreadable == 1
-    assert (report.new_photos, report.jobs_created) == (1, 7)  # the readable file was still taken
+    assert (report.new_photos, report.jobs_created) == (1, 5)  # the readable file was still taken
 
 
 def test_known_file_stays_present_when_it_cannot_be_read_now(
@@ -237,9 +237,9 @@ def test_edit_counted_and_old_photo_kept_when_file_content_changes(
 
     report = scan_folders([source], writer, NOW)
 
-    assert (report.edited, report.new_photos, report.jobs_created) == (1, 1, 7)
+    assert (report.edited, report.new_photos, report.jobs_created) == (1, 1, 5)
     # ADR 0010: an edited file is a new photo; the old photo stays until the owner forgets it.
-    assert (count_rows(db, "photos"), count_rows(db, "files"), count_rows(db, "jobs")) == (2, 1, 14)
+    assert (count_rows(db, "photos"), count_rows(db, "files"), count_rows(db, "jobs")) == (2, 1, 10)
 
 
 def test_scan_skips_photo_when_tombstone_exists(

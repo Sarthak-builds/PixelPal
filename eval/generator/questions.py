@@ -14,7 +14,6 @@ from eval.generator.world import World, generate_world
 CATEGORIES = (
     "who_with",
     "when_last",
-    "document_fetch",
     "count",
     "temporal_order",
     "knowledge_update",

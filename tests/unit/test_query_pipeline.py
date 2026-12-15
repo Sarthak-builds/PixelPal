@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 import sqlcipher3
-from tests.unit.test_facts_documents import add_self
+from tests.unit.facts_helpers import add_self
 from tests.unit.test_facts_episodes import add_episode, add_person, add_place
 from tests.unit.test_fts import connect_memory
 

@@ -8,7 +8,6 @@ from zoneinfo import ZoneInfo
 
 Intent = Literal[
     "who_with",
-    "find_document",
     "last_seen_person",
     "count_events",
     "where_was_i",
@@ -18,7 +17,7 @@ Intent = Literal[
     "out_of_scope",
 ]
 INTENTS: tuple[str, ...] = get_args(Intent)  # one list of names: the Literal above
-SlotKind = Literal["person", "place", "document_type"]
+SlotKind = Literal["person", "place"]
 
 
 @dataclass(frozen=True)
@@ -32,7 +31,7 @@ class TimeRange:
 @dataclass(frozen=True)
 class Slot:
     kind: SlotKind
-    id: int | str  # person id, place id, or document type name
+    id: int | str  # person id or place id
     text: str  # the words of the query that matched
     score: float  # fuzzy score, 0 to 100
 
@@ -41,9 +40,8 @@ class Slot:
 class Slots:
     people: tuple[Slot, ...] = ()
     places: tuple[Slot, ...] = ()
-    document_types: tuple[Slot, ...] = ()
     time: TimeRange | None = None
-    leftover: str = ""  # words no slot took; they go to vector and FTS retrieval
+    leftover: str = ""  # words no slot took; they go to the image vector search
     ambiguous: tuple[Slot, ...] = field(default=())  # two candidates within 5 points
 
 

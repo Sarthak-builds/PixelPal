@@ -24,13 +24,13 @@
 <ol class="steps">
   {{ step("init", "Set up", "uv run pp init", "Makes the encrypted database file and puts its key in the Windows keyring.", "Your photo memory stays in one locked file on this computer. No key, no read.", "One database file. Run uv run pp doctor to check disk space and the key.") }}
   {{ step("scan", "Scan", "uv run pp scan", "Walks your photo folders and records each file by its content hash.", "The hash lets PixelPal know a photo again after you move or rename it. Your originals are never changed.", "A list of photos, each with a pending job per stage.") }}
-  {{ step("index", "Index", "uv run pp index", "Runs eight steps on each photo: Metadata Extraction, Preview Generation, Visual Indexing, Face Grouping, Text Recognition, Document Detection, Place Resolution, and Text Indexing.", "These are the facts a question can use. One stage fails alone and does not stop the others from being queued.", "Searchable photos. Progress shows on the Jobs page.") }}
+  {{ step("index", "Index", "uv run pp index", "Runs these steps on each photo: Metadata Extraction, Preview Generation, Visual Indexing, Face Grouping, and Place Resolution.", "These are the facts a question can use. One stage fails alone and does not stop the others from being queued.", "Searchable photos. Progress shows on the Jobs page.") }}
   {{ step("consolidate", "Consolidate", "uv run pp consolidate", "Joins the stage results into people, episodes, places, and facts. Each fact keeps a link to its photos.", "Single photos become a memory: who was there, when, and where. The link back to photos makes every answer checkable.", "People, episodes, places, and facts. Open People or Explore to see them.") }}
   {{ step("ask", "Ask", 'uv run pp ask "who was with me in Goa?"', "Turns your question into a plan, finds matching facts and photos, and writes a short answer.", "You get an answer and the photos behind it. Why shows the full path from answer to photo ids.", "An answer card with photos and a Sources line. Search does the same in this window.") }}
   {{ step("correct", "Correct", "uv run pp review", "Shows open questions, such as an unnamed person or a doubtful place, one at a time.", "The system can be wrong. Your answer is stored as a correction and wins over automatic results from then on.", "Fewer open items. Re-run consolidate to refresh the facts.") }}
 </ol>
 <aside class="processing" aria-label="Processing animation">
-  <div class="proc-photo" aria-hidden="true"><i class="scanline"></i><i class="face f1"></i><i class="face f2"></i><i class="ocr o1"></i><i class="ocr o2"></i></div>
+  <div class="proc-photo" aria-hidden="true"><i class="scanline"></i><i class="face f1"></i><i class="face f2"></i></div>
   <p class="proc-title">What happens to each photo</p>
   <ol class="proc-list">
     {% for s in pipeline %}

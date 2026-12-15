@@ -65,8 +65,8 @@ def test_initialise_refuses_when_database_already_exists(tmp_path: Path) -> None
 
 def test_read_step_returns_stored_step_when_file_has_it(tmp_path: Path) -> None:
     path = tmp_path / "config.toml"
-    write_config(path, {}, {"step": "pin"})
-    assert read_step(path) is Step.PIN
+    write_config(path, {}, {"step": "recovery"})
+    assert read_step(path) is Step.RECOVERY
 
 
 def test_read_step_returns_none_when_file_is_missing_or_step_unknown(tmp_path: Path) -> None:

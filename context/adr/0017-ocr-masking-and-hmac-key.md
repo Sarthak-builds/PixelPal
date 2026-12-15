@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by 0025
 ---
 # OCR text: masked before storage, keyed HMAC in a second keyring entry
 

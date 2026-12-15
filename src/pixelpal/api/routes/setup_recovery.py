@@ -18,7 +18,7 @@ from pixelpal.setup.state import ORDER, Step
 
 router = APIRouter()
 ANSWER_FIELDS = ("g1", "g2", "g3")
-NO_KEY_MESSAGE = "No key found: go back to the PIN step"
+NO_KEY_MESSAGE = "No key found: go back to the data location step"
 MISMATCH_MESSAGE = "These groups do not match. Check your paper copy."
 
 

@@ -14,7 +14,6 @@ from pixelpal.api.routes import (
     setup_indexing,
     setup_location,
     setup_models,
-    setup_pin,
     setup_recovery,
     setup_welcome,
 )
@@ -26,7 +25,6 @@ PAGES = (
     setup_welcome,
     setup_folders,
     setup_location,
-    setup_pin,
     setup_recovery,
     setup_models,
     setup_indexing,

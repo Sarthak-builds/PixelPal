@@ -91,7 +91,7 @@ def test_missing_key_gives_conflict_message_when_page_loads(wizard: Wizard) -> N
     wizard.ctx.store.set_step(Step.RECOVERY)
     r = wizard.client.get("/setup/recovery")
     assert r.status_code == 409
-    assert "No key found: go back to the PIN step" in r.text
+    assert "No key found: go back to the data location step" in r.text
 
 
 def test_challenge_holds_no_code_text_when_page_loads(wizard: Wizard) -> None:

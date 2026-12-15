@@ -9,7 +9,9 @@ import keyring
 
 KEYRING_SERVICE = "pixelpal"
 KEYRING_USER = "db-key"
-KEYRING_HMAC_USER = "id-hmac-key"  # second entry: the key that tags masked ID numbers
+KEYRING_HMAC_USER = (
+    "id-hmac-key"  # second entry: the key that tags forgotten items (tombstones) and audit rows
+)
 
 _CODE_LETTERS = re.compile(r"[A-Z2-7]{52}")
 
@@ -46,10 +48,10 @@ def generate_key() -> str:
 
 
 def get_or_create_hmac_key(store: KeyStore) -> bytes:
-    """The key for masked-ID tags (ADR 0001). Use `KeyringStore(user=KEYRING_HMAC_USER)`.
+    """The key for forget tombstone and audit tags (ADR 0001).
 
-    Made on first use. It is a different key from the database key, so a leaked tag does not
-    help to open the database.
+    Use `KeyringStore(user=KEYRING_HMAC_USER)`. Made on first use. It is a different key
+    from the database key, so a leaked tag does not help to open the database.
     """
     key_hex = store.get_key()
     if key_hex is None:

@@ -1,48 +1,56 @@
 {% extends "base.html" %}
 {% block title %}People - PixelPal{% endblock %}
+{% macro tile(p) %}
+{% set faces = (samples.get(p.id, []))[:3] %}
+<li class="person-tile{% if not p.display_name %} needs-name{% endif %}">
+  <a class="stack" href="/people/{{ p.id }}" aria-label="Open {{ p.display_name or ('person ' ~ p.id) }}">
+    {% for content_hash, face_index in faces %}
+    <img src="/face/{{ content_hash }}/{{ face_index }}" alt="" width="72" height="72" loading="lazy">
+    {% else %}
+    <span class="no-face" aria-hidden="true"></span>
+    {% endfor %}
+  </a>
+  <p class="person-name">{% if p.display_name %}{{ p.display_name }}{% else %}Who is this?{% endif %}{% if p.is_self %} <span class="chip">You</span>{% endif %}</p>
+  <p class="person-meta muted">{{ p.faces }} faces in {{ photo_counts.get(p.id, 0) }} photos</p>
+</li>
+{% endmacro %}
 {% block content %}
-<h1>People and places</h1>
+<h1>People</h1>
+<p class="lede muted">PixelPal groups the faces it finds. Open a person to name them, fix wrong faces, or see their photos.</p>
 
 {# A 422 is an answer, not a failure: show its error fragment instead of dropping it. #}
 <div id="people-result" aria-live="polite"></div>
 <div id="face-editor"></div>
 
-<section class="card" aria-labelledby="people-h">
-  <h2 id="people-h">People</h2>
-  {% if persons %}
-  <table>
-    <thead><tr><th>Id</th><th>Name</th><th>Faces</th><th>You</th><th>Aliases</th><th>Corrections</th></tr></thead>
-    <tbody>
-      {% for p in persons %}{% include "people_person.html" %}{% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p class="empty">No people yet.</p>
-  {% endif %}
+{% if unnamed %}
+<section aria-labelledby="unnamed-h">
+  <h2 id="unnamed-h">Who are these {{ unnamed|length }} people?</h2>
+  <ul class="facewall">{% for p in unnamed %}{{ tile(p) }}{% endfor %}</ul>
 </section>
+{% endif %}
 
-<section class="card" aria-labelledby="merge-h">
-  <h2 id="merge-h">Merge two people</h2>
-  <p class="muted">The first send only shows a preview. Tick confirm to merge.</p>
-  <form hx-post="/people/merge" hx-target="#people-result">
-    <label>Source id <input type="text" name="source" inputmode="numeric" required></label>
-    <label>Target id <input type="text" name="target" inputmode="numeric" required></label>
-    <label><input type="checkbox" name="confirm" value="yes"> Confirm merge</label>
-    <button type="submit">Merge</button>
-  </form>
+{% if named %}
+<section aria-labelledby="named-h">
+  <h2 id="named-h">People you named</h2>
+  <ul class="facewall">{% for p in named %}{{ tile(p) }}{% endfor %}</ul>
 </section>
+{% endif %}
+
+{% if not named and not unnamed %}
+<p class="empty">No people yet. Faces appear here after your photos are processed.</p>
+{% endif %}
 
 <section class="card" aria-labelledby="places-h">
   <h2 id="places-h">Places</h2>
   {% if places %}
   <table>
-    <thead><tr><th>Id</th><th>Name</th><th>Kind</th><th>Episodes</th><th>Photos</th><th>Rename</th></tr></thead>
+    <thead><tr><th>Id</th><th>Name</th><th>Kind</th><th>Events</th><th>Photos</th><th>Rename</th></tr></thead>
     <tbody>
       {% for pl in places %}{% include "people_place.html" %}{% endfor %}
     </tbody>
   </table>
   {% else %}
-  <p class="empty">No places yet.</p>
+  <p class="empty">No places yet. Places need photos with a location.</p>
   {% endif %}
 </section>
 {% endblock %}

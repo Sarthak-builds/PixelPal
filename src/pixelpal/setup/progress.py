@@ -10,12 +10,9 @@ import sqlcipher3
 
 from pixelpal.db.sql import load_sql
 from pixelpal.jobs_common import (
-    STAGE_DOCS,
     STAGE_EMBED_IMG,
-    STAGE_EMBED_TXT,
     STAGE_EXIF,
     STAGE_FACES,
-    STAGE_OCR,
     STAGE_PLACES,
     STAGE_THUMB,
 )
@@ -25,11 +22,8 @@ PIPELINE_STAGES: tuple[str, ...] = (
     STAGE_EXIF,
     STAGE_THUMB,
     STAGE_FACES,
-    STAGE_OCR,
-    STAGE_DOCS,
     STAGE_PLACES,
     STAGE_EMBED_IMG,
-    STAGE_EMBED_TXT,
 )
 
 # Spec 12 grill answer: no estimate until a stage has finished this many photos.

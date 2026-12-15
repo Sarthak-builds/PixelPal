@@ -1,4 +1,4 @@
-"""Run indexing in a separate process, only while it runs (spec 12, ADR 0024).
+"""Run indexing in a separate process, only while it runs (spec 12).
 
 Pause is kill, resume is restart. This is safe because the job table keeps the state:
 an interrupted job stays `running` in the table until `pixelpal.ingest.jobs.reset_stale`

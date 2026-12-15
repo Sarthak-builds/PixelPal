@@ -12,7 +12,6 @@ from fastapi.responses import HTMLResponse
 from pixelpal.api.render import page
 from pixelpal.api.routes.data import read_counts
 from pixelpal.api.state import get_state
-from pixelpal.memory.sensitive import is_sensitive
 from pixelpal.perception.embedder import Embedder
 from pixelpal.query.pipeline import PipelineDeps, ask
 from pixelpal.query.types import Answer
@@ -60,14 +59,14 @@ def _sources(rows: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
 def _card_view(
     conn: sqlcipher3.Connection, deps: PipelineDeps, text: str, now: datetime, year: int | None
 ) -> dict[str, Any]:
-    """Run the pipeline and the sensitive check in one job, so the card reads one snapshot."""
+    """Run the pipeline in one job, so the card reads one snapshot."""
     outcome = ask(conn, deps, text, now=now, year=year)
     answer: Answer = outcome.answer
     limit = deps.settings.page_size
     shown = answer.photo_ids[:limit]
     return {
         "answer": answer,
-        "photos": [(photo, is_sensitive(conn, photo)) for photo in shown],
+        "photos": shown,
         "sources": _sources(outcome.plan.rows, limit),
     }
 

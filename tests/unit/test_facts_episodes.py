@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 import sqlcipher3
-from tests.unit.test_facts_documents import add_self
+from tests.unit.facts_helpers import add_self
 from tests.unit.test_fts import connect_memory
 
 from pixelpal.db.migrate import migrate

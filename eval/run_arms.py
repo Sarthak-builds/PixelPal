@@ -1,6 +1,7 @@
-"""Run arms A0 to A5 on synthetic worlds, score each question, and test the hypotheses.
+"""Run arms A0, A1, A3 to A5 on synthetic worlds, score each question, and test the hypotheses.
 
-Method: ADR 0016. Hypotheses: docs/eval-reports/09-hypotheses.md (H1 to H6, fixed before any run).
+Method: ADR 0016. Hypotheses: docs/eval-reports/09-hypotheses.md (H2 to H6; H1 was removed by
+ADR 0024).
 Verdicts use the TEST split only. Dev scores are kept in the run records, never in a verdict.
 Data is synthetic: no photo id, name, or path reaches the report or the run records.
 
@@ -35,8 +36,7 @@ ABSOLUTE_THRESHOLD = 0.9
 SYNTHETIC_TIER = 0  # tier 0 is the synthetic world; real-data tiers are not run here
 # (hypothesis, arm that must be better, arm it is compared with, category)
 PAIRED_HYPOTHESES = (
-    ("H1", "A2", "A1", "document_fetch"),
-    ("H2", "A3", "A2", "who_with"),
+    ("H2", "A3", "A2", "who_with"),  # A2 was removed (ADR 0024): H2 is not measured until redefined
     ("H3", "A5", "A1", "count"),
     ("H4", "A5", "A1", "when_last"),
 )
@@ -322,7 +322,7 @@ def _arm_table(result: EvalResult) -> str:
 def _hypothesis_table(result: EvalResult) -> str:
     headers = ["hypothesis", "arms", "category", "mean difference", "95% interval", "holds"]
     rows: list[list[object]] = []
-    for name in (f"H{n}" for n in range(1, 7)):
+    for name in (f"H{n}" for n in range(2, 7)):
         verdict = result.verdicts[name]
         rows.append(
             [
@@ -372,7 +372,8 @@ def format_report(result: EvalResult) -> str:
         _parse_table(result),
         "## Caveats",
         "- Synthetic data only. No result here is a real-gallery result.",
-        "- FakeEmbedder: the vector arms A1 and A2 are near chance, so H1 and H2 test little.",
+        "- FakeEmbedder: the vector arm A1 is near chance.",
+        "- A2 was removed (ADR 0024), so H2 (A3 over A2) is not measured.",
         "- A low parse rate means the pipeline did not read the question.",
         "  It is not an answer score.",
         "- Test sets are small. Wide intervals are expected.",
@@ -381,8 +382,7 @@ def format_report(result: EvalResult) -> str:
         markdown_table(
             ["tier", "measure", "value"],
             [
-                ["real gallery", "quality of H1 to H6", "not measured"],
-                ["real-model OCR", "document recall", "not measured"],
+                ["real gallery", "quality of H2 to H6", "not measured"],
                 ["real-model faces", "who-with Jaccard", "not measured"],
             ],
         ),

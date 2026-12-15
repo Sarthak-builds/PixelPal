@@ -15,7 +15,7 @@ import sqlcipher3
 import sqlite_vec
 
 from eval.generator.questions import person_name, poi_name
-from eval.generator.world import World, WorldPhoto
+from eval.generator.world import World
 from pixelpal.db.migrate import migrate
 from pixelpal.db.sql import SQL_DIR
 from pixelpal.memory.episodes import SegmenterConfig
@@ -34,24 +34,27 @@ NAME_SEARCH_LIMIT: Final = 100  # ids p_00..p_99 and poi_0..poi_99 are searched 
 class Populate:
     faces: bool = False
     places: bool = False
-    ocr: bool = False
     episodes: bool = False
     facts: bool = False
 
 
 def build_world_db(world: World, *, populate: Populate) -> sqlcipher3.Connection:
-    if populate.facts and not populate.episodes:
-        raise ValueError("facts need episodes")
     conn = sqlcipher3.connect(":memory:")
     conn.enable_load_extension(True)
     sqlite_vec.load(conn)
     conn.enable_load_extension(False)
     migrate(conn, SQL_DIR / "schema")
+    load_world(conn, world, populate)
+    return conn
+
+
+def load_world(conn: sqlcipher3.Connection, world: World, populate: Populate) -> None:
+    """Write the layers that `populate` asks for into a migrated DB (also used by the fixtures)."""
+    if populate.facts and not populate.episodes:
+        raise ValueError("facts need episodes")
     _insert_photos(conn, world, populate)
     if populate.faces:
         _insert_persons(conn, world)
-    if populate.ocr:
-        _insert_ocr(conn, world)
     if populate.places:
         _insert_places(conn, world)
     if populate.episodes:
@@ -60,7 +63,6 @@ def build_world_db(world: World, *, populate: Populate) -> sqlcipher3.Connection
     if populate.facts:
         _insert_self(conn, world)
         derive_episode_facts(conn, now=NOW)
-    return conn
 
 
 def person_index(world: World, persona: str) -> int:
@@ -137,43 +139,6 @@ def _insert_self(conn: sqlcipher3.Connection, world: World) -> None:
         "insert into persons (id, origin, visible, is_self, recorded_at)"
         " values (?, 'user', 1, 1, ?)",
         (len(world.personas) + 1, NOW_TEXT),
-    )
-
-
-def _insert_ocr(conn: sqlcipher3.Connection, world: World) -> None:
-    for photo in world.photos:
-        if photo.ocr_text is None:
-            continue
-        conn.execute(
-            "insert into photo_text (content_hash, text_masked, language, engine, model_id,"
-            " recorded_at) values (?, ?, 'en', 'world', 'synthetic', ?)",
-            (photo.content_id, photo.ocr_text, NOW_TEXT),
-        )
-        if photo.doc_type is not None:
-            _insert_document(conn, photo)
-
-
-def _insert_document(conn: sqlcipher3.Connection, photo: WorldPhoto) -> None:
-    """Masked number and a fake keyed-looking hash only; the world never holds a full number."""
-    masked = photo.doc_masked_number or ""
-    number_hmac = f"synthetic:{masked}"
-    conn.execute(
-        "insert into doc_detections (content_hash, doc_type, confidence, masked_number,"
-        " number_hmac, signals, recorded_at) values (?, ?, 0.9, ?, ?, '[]', ?)",
-        (photo.content_id, photo.doc_type, masked, number_hmac, NOW_TEXT),
-    )
-    conn.execute(
-        "insert or ignore into documents (doc_type, number_hmac, masked_number, recorded_at)"
-        " values (?, ?, ?, ?)",
-        (photo.doc_type, number_hmac, masked, NOW_TEXT),
-    )
-    doc_id = conn.execute(
-        "select id from documents where doc_type = ? and number_hmac = ?",
-        (photo.doc_type, number_hmac),
-    ).fetchone()[0]
-    conn.execute(
-        "insert or ignore into document_photos (document_id, content_hash) values (?, ?)",
-        (doc_id, photo.content_id),
     )
 
 

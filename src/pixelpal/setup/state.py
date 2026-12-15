@@ -20,7 +20,6 @@ class Step(StrEnum):
     WELCOME = "welcome"
     FOLDERS = "folders"
     LOCATION = "location"
-    PIN = "pin"
     RECOVERY = "recovery"
     MODELS = "models"
     INDEXING = "indexing"
@@ -78,6 +77,16 @@ def is_complete(situation: Situation, step: Step | None) -> bool:
 def next_step(step: Step) -> Step:
     index = ORDER.index(step)
     return ORDER[min(index + 1, len(ORDER) - 1)]
+
+
+def ensure_database(settings: Settings, store: KeyStore, *, replace_old_key: bool = False) -> None:
+    """Create the encrypted database when it does not exist yet. A retry after a crash is a no-op.
+
+    Never replaces a key silently: see `initialise`.
+    """
+    if detect(settings, store) is Situation.INITIALISED:
+        return
+    initialise(settings, store, replace_old_key=replace_old_key)
 
 
 def initialise(settings: Settings, store: KeyStore, *, replace_old_key: bool = False) -> str:

@@ -1,14 +1,11 @@
 {
-  "query": "find my adhaar",
-  "text": "find my adhaar",
+  "query": "mountains covered in snow",
+  "text": "mountains covered in snow",
   "time": null,
   "people": [],
   "places": [],
-  "document_types": [
-    "aadhaar"
-  ],
   "ambiguous": [],
-  "leftover": "find my",
-  "intent": "find_document",
-  "intent_source": "rule"
+  "leftover": "mountains covered in snow",
+  "intent": "find_photos",
+  "intent_source": "fallback"
 }

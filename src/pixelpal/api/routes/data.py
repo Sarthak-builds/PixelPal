@@ -14,7 +14,6 @@ COUNT_LABELS = (
     ("people", "People"),
     ("places", "Places"),
     ("episodes", "Trips and events"),
-    ("documents", "Documents"),
     ("facts", "Facts"),
 )
 
