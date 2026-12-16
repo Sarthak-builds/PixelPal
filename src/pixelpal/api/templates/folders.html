@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Folders · PixelPal{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1>Folders</h1>
+  <p class="muted">The folders PixelPal reads. It does not change them. After you add a folder, press Scan now.</p>
+</header>
+
+<section class="card">
+  <div id="folder-list">
+    {% include "folders_list.html" %}
+  </div>
+  <div class="actions">
+    <button type="button" hx-post="/folders/add" hx-target="#folder-list" hx-swap="innerHTML">Add a folder</button>
+    <button type="button" class="primary" hx-post="/folders/scan" hx-target="#folder-list" hx-swap="innerHTML">Scan now</button>
+  </div>
+</section>
+{% endblock %}

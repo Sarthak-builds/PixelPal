@@ -6,7 +6,6 @@ on this page only.
 
 import asyncio
 import html
-import os
 from pathlib import Path
 
 from fastapi import APIRouter, Request
@@ -15,35 +14,23 @@ from fastapi.responses import HTMLResponse, Response
 from pixelpal.api.forms import form_fields
 from pixelpal.api.render import templates
 from pixelpal.api.setup_common import advance, get_context, guard_step, setup_page
+from pixelpal.setup.folders import (
+    BAD_INDEX,
+    CANCELLED,
+    CLOUD_NOTE,
+    DUPLICATE,
+    NESTED,
+    folder_key,
+    is_duplicate,
+    is_nested,
+    parse_index,
+)
 from pixelpal.setup.state import Step
 from pixelpal.setup.suggestions import Suggestion, is_cloud_synced
 
 router = APIRouter()
 
-CANCELLED = "No folder chosen"
-DUPLICATE = "That folder is already in the list."
-NESTED = "That folder is inside a folder in the list, or contains one. Choose another."
 NEED_ONE = "Choose at least one folder"
-BAD_INDEX = "That folder is not in the list."
-CLOUD_NOTE = (
-    "Added. This folder is synced with OneDrive. Photos kept only online are downloaded "
-    "when PixelPal reads them."
-)
-
-
-def _key(path: Path) -> Path:
-    """Comparison form: absolute and case-folded on Windows, so one folder has one key."""
-    return Path(os.path.normcase(str(path.resolve())))
-
-
-def _is_duplicate(new: Path, existing: list[Path]) -> bool:
-    return any(_key(new) == _key(old) for old in existing)
-
-
-def _is_nested(new: Path, existing: list[Path]) -> bool:
-    """True when `new` is inside an existing folder, or an existing folder is inside `new`."""
-    new_key = _key(new)
-    return any(_key(old) in new_key.parents or new_key in _key(old).parents for old in existing)
 
 
 def _message(text: str, css: str = "") -> str:
@@ -64,8 +51,8 @@ def _folder_strings(request: Request) -> list[str]:
 
 def _offered(request: Request) -> list[Suggestion]:
     """Suggestions not chosen yet. The index the page sends points into THIS list."""
-    chosen = [_key(folder) for folder in _folders(request)]
-    return [item for item in get_context(request).suggest() if _key(item.path) not in chosen]
+    chosen = [folder_key(folder) for folder in _folders(request)]
+    return [item for item in get_context(request).suggest() if folder_key(item.path) not in chosen]
 
 
 def _list_fragment(request: Request, message: str = "", css: str = "") -> HTMLResponse:
@@ -114,10 +101,7 @@ async def add_suggested(request: Request) -> Response:
         return redirect
     fields = await form_fields(request)
     offered = await asyncio.to_thread(_offered, request)
-    try:
-        index = int(fields.get("index", ""))
-    except ValueError:
-        index = -1
+    index = parse_index(fields.get("index"))
     if not 0 <= index < len(offered):
         return _list_fragment(request, BAD_INDEX, "error")
     return await _add_folder(request, offered[index].path)
@@ -125,9 +109,9 @@ async def add_suggested(request: Request) -> Response:
 
 async def _add_folder(request: Request, chosen: Path) -> Response:
     existing = await asyncio.to_thread(_folders, request)
-    if _is_duplicate(chosen, existing):
+    if is_duplicate(chosen, existing):
         return _list_fragment(request, DUPLICATE, "warn")
-    if _is_nested(chosen, existing):
+    if is_nested(chosen, existing):
         return _list_fragment(request, NESTED, "warn")
     await asyncio.to_thread(_save, request, [*existing, chosen])
     if is_cloud_synced(chosen):
@@ -142,10 +126,7 @@ async def remove(request: Request) -> Response:
         return redirect
     fields = await form_fields(request)
     existing = await asyncio.to_thread(_folders, request)
-    try:
-        index = int(fields.get("index", ""))
-    except ValueError:
-        index = -1
+    index = parse_index(fields.get("index"))
     if not 0 <= index < len(existing):
         return _list_fragment(request, BAD_INDEX, "error")
     kept = [folder for position, folder in enumerate(existing) if position != index]

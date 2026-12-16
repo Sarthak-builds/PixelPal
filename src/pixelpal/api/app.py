@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pixelpal.api.guard import install_guard
 from pixelpal.api.routes import (
     data,
+    folders,
     forget,
     graph,
     guide,
@@ -46,6 +47,6 @@ def create_app(state: AppState) -> FastAPI:
         forget,
     ):
         app.include_router(module.router)
-    for module in (graph, guide, data):
+    for module in (graph, guide, data, folders):
         app.include_router(module.router)
     return app

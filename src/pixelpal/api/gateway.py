@@ -71,7 +71,9 @@ def make_main_builder(
             clock=ctx.clock,
             registry=ctx.registry,
         )
-        return create_app(state)
+        app = create_app(state)
+        app.state.setup = ctx  # the folders page needs the picker, the config file and the worker
+        return app
 
     return build
 
