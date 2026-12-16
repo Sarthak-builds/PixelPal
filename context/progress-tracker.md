@@ -1,10 +1,10 @@
 # Progress Tracker
 
-updated: 2026-12-14
-phase: 14 People core (built on branch; not committed). Phase 12 wizard committed on phase/12-onboarding (6009b0a).
+updated: 2026-12-16
+phase: 12, 14, 15 merged (PRs #25, #26, #27). Next: owner test of the new UI, camera photos for events and places.
 spec: context/feature-specs/14-people-core.md
-task: Owner decision 2026-12-14: PixelPal narrows to the people core (faces, people, places, events). Documents, OCR, ID masking, PIN, reveal, blurred photos and search by words are removed (ADR 0025; archive tag `archive/documents-and-text-v1` keeps them). EmbeddingGemma stays. Done: wizard without PIN step, People wall, person page, Photos page, face editor, migration 0030 (applied to the owner's real database after a backup), 1192 unit tests pass, `pp eval --tier 2` 5 of 5 gates. Open: commit and push (owner yes needed), uv.lock changed offline (check with network), owner test of the new UI, camera photos for events/places, landing-site waitlist (needs owner decisions: contact address, storage, deploy).
-branch: phase/14-people-core (worktree D:\pixelpal-cache\wt-phase12); landing site waitlist on phase/15-waitlist (worktree D:\pixelpal-cache\wt-site, not committed)
+task: Owner decision 2026-12-14: PixelPal narrows to the people core (faces, people, places, events). Documents, OCR, ID masking, PIN, reveal, blurred photos and search by words are removed (ADR 0025; archive tag `archive/documents-and-text-v1` keeps them). EmbeddingGemma stays. Done: wizard without PIN step, People wall, person page, Photos page, face editor, migration 0030 (applied to the owner's real database after a backup), 1192 unit tests pass, `pp eval --tier 2` 5 of 5 gates. Landing site is live at https://pixelpal-site.vercel.app (Vercel, waitlist stored in Upstash Redis). Open: uv.lock was changed offline (check with network), owner test of the new UI, camera photos for events and places, contact address for removal requests on the privacy text, archive branch and tag are pushed (`archive/documents-and-text`).
+branch: chore/tracker-phase-12-15 (this update); phases 12, 14, 15 are merged into main
 status: phases 00 to 08 merged; phase 09 built, PR #22 open. Owner runs open: real faces (S3), real models, real cards, real UI and launcher, tier 3 and 50k/100k scale on the real machine. Owner decisions open: which follow-up first (abstention gap H5; a query answerer for before/after and state facts; temporal_order split; phase 08 UI gaps); `GET /card` writes the query log (make it a POST?).
 
 ## Next
@@ -45,10 +45,10 @@ status: phases 00 to 08 merged; phase 09 built, PR #22 open. Owner runs open: re
 | 09 | Evaluation release | done (PR #22); report `docs/eval-reports/09-evaluation.md` |
 | 10 | Optional LLM layer | not started |
 | 11 | Android spike | paused (scaffold and S7d parity feature built on `phase/11-mobile-spike`; blocked by network and by the wizard work) |
-| 12 | Onboarding wizard | built on `phase/12-onboarding` (committed, no PR yet) |
+| 12 | Onboarding wizard | done (PR #25) |
 | 13 | UI refresh | done (PR #24) |
-| 14 | People core | built on `phase/14-people-core` (not committed) |
-| 15 | Landing waitlist | built on `phase/15-waitlist` (not committed) |
+| 14 | People core | done (PR #26) |
+| 15 | Landing waitlist | done (PR #27); live on Vercel |
 
 ## Session log (newest first, max 10)
 - 2026-12-14: people core (phase 14). Archive tag first, then hard removal by five Haiku agents in parallel (memory, stages, query, web text, eval). Real-gallery findings that drove it: Aadhaar checksum alone gave 34 false cards (fixed first with docs-v2, then removed with the feature); PIN, blurred photos and OCR were not the goal. New: People wall (face stacks, unnamed first), person page with photos, Photos grid, face editor (move, new person, not this person), example faces on Review. Wizard: DB created at the data-location step; Done page no longer 404 (FINISHED step). Embedder loads from local files only (an outside connection to the model hub was found and removed). Migrations now apply on open (`db/session.py`). Mistakes: a name clash (`groups`) between a template variable and the sidebar; `.gitignore` rule `data/` hid `site/src/data/content.ts` (fixed on phase/15-waitlist).
