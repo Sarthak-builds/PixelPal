@@ -42,7 +42,7 @@ def test_regex_rule_wins_over_centroid() -> None:
 
     result = classify("how many photos of asha at the wedding", BagOfWordsEmbedder(), config)
 
-    assert result.intent == "count_events"
+    assert result.intent == "count_photos"
     assert result.source == "rule"
 
 
@@ -166,3 +166,29 @@ def test_prototypes_are_not_embedded_when_a_rule_matches() -> None:
     classify("how many times", embedder, config, IntentModels(embedder))
 
     assert embedder.calls == 0
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "how many photos do i have",
+        "how many photos with asha",
+        "how many pictures in 2025",
+        "kitne photos hain",
+        "count of photos in december",
+    ],
+)
+def test_count_photos_rule_wins_when_text_counts_photos(text: str) -> None:
+    result = classify(text, BagOfWordsEmbedder(), IntentConfig(min_score=0.55, min_margin=0.05))
+
+    assert (result.intent, result.source) == ("count_photos", "rule")
+
+
+def test_count_events_rule_stays_when_text_counts_times() -> None:
+    result = classify(
+        "how many times did i meet ravi",
+        BagOfWordsEmbedder(),
+        IntentConfig(min_score=0.55, min_margin=0.05),
+    )
+
+    assert (result.intent, result.source) == ("count_events", "rule")

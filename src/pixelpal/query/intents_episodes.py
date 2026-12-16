@@ -54,6 +54,14 @@ def run_count_events(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
     )
 
 
+def run_count_photos(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
+    """Count photos. A place filter has no photo-level link yet, so it gives no answer."""
+    if slots.places:
+        return PlanResult()
+    cursor = conn.execute(load_sql("queries/count_photos.sql"), _params(slots))
+    return PlanResult(rows=[{"count": cursor.fetchone()[0]}])
+
+
 def run_where_was_i(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
     params = _params(slots)
     return PlanResult(
@@ -81,6 +89,7 @@ RUNNERS: dict[str, Runner] = {
     "who_with": run_who_with,
     "last_seen_person": run_last_seen_person,
     "count_events": run_count_events,
+    "count_photos": run_count_photos,
     "where_was_i": run_where_was_i,
     "timeline": run_timeline,
 }

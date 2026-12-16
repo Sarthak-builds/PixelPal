@@ -40,23 +40,22 @@
     "when did i last see my wife"
   ],
   "count_events": [
-    "how many photos from goa",
     "count the trips this year",
     "how many times did i visit the beach",
-    "how many photos with asha",
     "count of episodes in december",
-    "how many pictures did i take in 2025",
     "how many weddings did i attend",
-    "kitne photos hain",
     "kitne episodes is saal",
-    "count all the photos from diwali",
     "how many trips to the hills",
-    "how many photos in total",
-    "total number of pictures from the party",
-    "count the photos with my family",
     "how many days did i spend in goa",
     "how many events this month",
-    "kitni baar gaya"
+    "kitni baar gaya",
+    "how many times did i meet ravi",
+    "how many outings last week",
+    "how many events last month",
+    "how many trips did i take in 2025",
+    "kitni baar gaya goa",
+    "count my events in november",
+    "how many times was i with asha"
   ],
   "where_was_i": [
     "where was i on my birthday",
@@ -137,5 +136,23 @@
     "show me the mountain photos",
     "photos from my birthday",
     "show pictures of the food"
+  ],
+  "count_photos": [
+    "how many photos do i have",
+    "how many pictures do i have",
+    "kitne photos hain",
+    "kitni tasveerein hain",
+    "how many pics from goa",
+    "how many pictures with asha",
+    "count all my pictures from diwali",
+    "how many images did i take in 2025",
+    "total number of pictures from the party",
+    "count the images with my family",
+    "how many pics of ravi",
+    "count of pictures in december",
+    "how many images from the wedding",
+    "how many pictures this month",
+    "kitne pics hain mere paas",
+    "total photos count last year"
   ]
 }
