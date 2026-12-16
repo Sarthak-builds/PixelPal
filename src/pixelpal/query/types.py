@@ -10,6 +10,7 @@ Intent = Literal[
     "who_with",
     "last_seen_person",
     "count_events",
+    "count_photos",
     "where_was_i",
     "find_photos",
     "timeline",

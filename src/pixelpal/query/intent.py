@@ -29,6 +29,13 @@ _RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (re.compile(r"\bwhen did i last (see|meet|visit)\b|\blast seen\b"), "last_seen_person"),
     (re.compile(r"\bwhere (was|were) i\b|\bwhere did i go\b"), "where_was_i"),
+    (
+        re.compile(
+            r"\b(how many|count|total|kitne|kitni)\b.*\b(photos?|pictures?|pics?)\b"
+            r"|\bphotos? do i have\b"
+        ),
+        "count_photos",
+    ),
     (re.compile(r"\bhow many\b|\bcount\b|\bkitne\b|\bkitni\b"), "count_events"),
     (re.compile(r"\btimeline\b|\bwhat happened\b|\bwhat did i do\b"), "timeline"),
     (re.compile(r"\btell me about\b|\babout\b|\bke baare mein\b|\bbatao\b"), "about_entity"),

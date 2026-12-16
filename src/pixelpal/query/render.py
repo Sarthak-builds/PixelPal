@@ -71,6 +71,9 @@ _HEAD = {
 def _body(intent: str, rows: list[Row]) -> str:
     if intent == "count_events":
         return f"I found {rows[0]['count']} events."
+    if intent == "count_photos":
+        count = rows[0]["count"]
+        return f"I found {count} photo." if count == 1 else f"I found {count} photos."
     if intent == "find_photos":
         return f"I found {len(rows)} photos."
     lines = [f"- {_LINE[intent](r)}" for r in rows]
