@@ -1,5 +1,5 @@
 # 12 — Onboarding wizard (version 1)
-- status: in build 2026-12-14 (grill answers Q1 to Q15 settled; public release is a later decision)
+- status: done 2026-12-16 (PR #25; public release is a later decision)
 - branch: phase/12-onboarding
 - arch: ADR 0015 (UI, auth), ADR 0005 (keys, recovery code), ADR 0022 (design); worker process: no ADR written yet
 

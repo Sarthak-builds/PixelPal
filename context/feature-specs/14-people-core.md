@@ -1,5 +1,5 @@
 # 14 — People core (remove documents, text, PIN, embeddings)
-- status: in build 2026-12-14 (owner approved the plan: archive first, then hard removal)
+- status: done 2026-12-16 (PR #26)
 - branch: phase/14-people-core (from phase/12-onboarding, which holds the wizard and the new UI)
 - adr: 0025 (people core); supersedes 0017 and parts of 0014, 0015 for the main line
 
