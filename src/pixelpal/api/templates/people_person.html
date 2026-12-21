@@ -1,6 +1,6 @@
 <tr data-person-id="{{ p.id }}" data-faces="{{ p.faces }}">
   <td class="mono">{{ p.id }}</td>
-  <td>{{ p.display_name or ("Person " ~ p.id) }}</td>
+  <td><a href="/people/{{ p.id }}">{{ p.display_name or ("Person " ~ p.id) }}</a></td>
   <td>{{ p.faces }}</td>
   <td>{% if p.is_self %}<span class="chip">You</span>{% endif %}</td>
   <td>{{ p.aliases }}</td>

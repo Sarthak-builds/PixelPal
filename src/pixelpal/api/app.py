@@ -9,6 +9,7 @@ from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from pixelpal.api.routes import (
+    corrections,
     data,
     documents,
     forget,
@@ -82,7 +83,18 @@ def create_app(state: AppState) -> FastAPI:
         return response
 
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
-    for module in (photos, search, people, review, why, jobs, documents, reveal, forget):
+    for module in (
+        photos,
+        search,
+        people,
+        corrections,
+        review,
+        why,
+        jobs,
+        documents,
+        reveal,
+        forget,
+    ):
         app.include_router(module.router)
     for module in (graph, guide, data):
         app.include_router(module.router)

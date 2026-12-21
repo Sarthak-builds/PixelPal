@@ -42,6 +42,54 @@ def list_people(conn: sqlcipher3.Connection, *, include_hidden: bool) -> list[Pe
     return [PersonRow(r[0], r[1], bool(r[2]), bool(r[3]), r[4], r[5]) for r in rows.fetchall()]
 
 
+PICKER_LIMIT = 60
+
+
+def parse_id(text: str) -> int:
+    """A positive whole number typed by the owner. ASCII digits only."""
+    if not (text.isascii() and text.isdecimal()) or int(text) < 1:
+        raise InputError(f"'{text}' is not a valid id.")
+    return int(text)
+
+
+def person_view(
+    conn: sqlcipher3.Connection, person_id: int
+) -> tuple[PersonRow, list[PersonRow], list[FaceId]]:
+    """One live person, the other live people (move targets) and the person's faces."""
+    require_live_person(conn, person_id)
+    people = list_people(conn, include_hidden=True)
+    person = next((p for p in people if p.id == person_id), None)
+    if person is None:
+        raise InputError(f"person {person_id} does not exist.")
+    return person, [p for p in people if p.id != person_id], person_faces(conn, person_id)
+
+
+def person_faces(conn: sqlcipher3.Connection, person_id: int) -> list[FaceId]:
+    """Faces of one live person for the picker, capped so the page stays small."""
+    rows = conn.execute(load_sql("internal/select_person_faces.sql"), (person_id, PICKER_LIMIT))
+    return [(str(r[0]), int(r[1])) for r in rows.fetchall()]
+
+
+def require_faces_of_person(
+    conn: sqlcipher3.Connection, person_id: int, faces: Sequence[str]
+) -> list[str]:
+    """Every face must exist and be assigned to this person. Returns them without repeats.
+
+    At least one face is needed, and no more than the picker shows.
+    """
+    unique = list(dict.fromkeys(faces))
+    if not unique:
+        raise InputError("pick at least one face.")
+    if len(unique) > PICKER_LIMIT:
+        raise InputError(f"pick at most {PICKER_LIMIT} faces at once.")
+    for text in unique:
+        key = resolve_face(conn, text)
+        row = conn.execute(load_sql("internal/select_face_assignment.sql"), key).fetchone()
+        if row is None or row[0] != person_id:
+            raise InputError(f"face '{text}' does not belong to person {person_id}.")
+    return unique
+
+
 def require_live_person(conn: sqlcipher3.Connection, person_id: int) -> None:
     row = conn.execute(load_sql("internal/select_person_merge.sql"), (person_id,)).fetchone()
     if row is None:

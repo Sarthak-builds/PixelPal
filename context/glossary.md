@@ -104,6 +104,10 @@ A new person who has fewer than three faces. It becomes visible at three faces.
 A user action stored as a replayable row. It survives every re-run.
 _Avoid_: edit, override
 
+**Undo**:
+A new correction row that says the opposite of an earlier one (rename back, drop an alias, unassign a face, lift a block, clear a place). It deletes nothing. Merge and split have no undo in v1.
+_Avoid_: delete a correction
+
 **Review queue**:
 Low-confidence items shown to the user as yes/no cards.
 

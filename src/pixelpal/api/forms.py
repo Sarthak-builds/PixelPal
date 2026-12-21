@@ -14,3 +14,11 @@ async def form_fields(request: Request) -> dict[str, str]:
         return {}
     parsed = parse_qs(body.decode("utf-8", errors="replace"))
     return {key: values[0] for key, values in parsed.items() if values}
+
+
+async def form_lists(request: Request) -> dict[str, list[str]]:
+    """All values of each field (checkbox groups). Same limits as `form_fields`."""
+    body = await request.body()
+    if len(body) > MAX_BODY_BYTES:
+        return {}
+    return parse_qs(body.decode("utf-8", errors="replace"))

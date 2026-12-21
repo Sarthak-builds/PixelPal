@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ person.display_name or ("Person " ~ person.id) }} - PixelPal{% endblock %}
+{% block content %}
+<h1>{{ person.display_name or ("Person " ~ person.id) }}</h1>
+<p class="muted"><a href="/people">All people</a> · {{ person.faces }} faces</p>
+
+<div id="person-result" aria-live="polite"></div>
+
+<section class="card" aria-labelledby="faces-h">
+  <h2 id="faces-h">Faces</h2>
+  {% if faces %}
+  <ul class="grid">
+      {% for content_hash, index in faces %}
+      <li>
+        <label>
+          <input type="checkbox" name="faces" form="split-form" value="{{ content_hash }}:{{ index }}">
+          <img src="/thumb/{{ content_hash }}" alt="Photo {{ content_hash[:12] }}, face {{ index }}" loading="lazy" width="120" height="120">
+          <span class="mono">{{ content_hash[:12] }}:{{ index }}</span>
+        </label>
+        <form hx-post="/faces/{{ content_hash }}/{{ index }}/not" hx-target="#person-result">
+          <input type="hidden" name="person_id" value="{{ person.id }}">
+          <button type="submit">Not this person</button>
+        </form>
+        {% if others %}
+        <form hx-post="/faces/{{ content_hash }}/{{ index }}/assign" hx-target="#person-result">
+          <label>Move to
+            <select name="person_id">
+              {% for o in others %}<option value="{{ o.id }}">{{ o.display_name or ("Person " ~ o.id) }}</option>{% endfor %}
+            </select>
+          </label>
+          <button type="submit">Move</button>
+        </form>
+        {% endif %}
+        <form hx-post="/photos/{{ content_hash }}/place" hx-target="#person-result">
+          <label>Place <input type="text" name="name" required></label>
+          <button type="submit">Set place</button>
+        </form>
+      </li>
+      {% endfor %}
+  </ul>
+  <form id="split-form" hx-post="/people/{{ person.id }}/split" hx-target="#person-result">
+    <button type="submit">Split ticked faces into a new person</button>
+  </form>
+  {% else %}
+  <p class="empty">No faces yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

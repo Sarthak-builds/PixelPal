@@ -105,7 +105,7 @@ No quality metric. Route and security tests only. UI timings are `not measured` 
 ## Built notes and drift (2026-12-14)
 - Why route is `/why/{kind}/{id}`; kinds `answer`, `episode`, `fact`.
 - Jobs page: no "last error text" (the `jobs` table has no such column). It shows failed count and max attempts.
-- People page: rename, alias, confirm-self, merge (with preview and confirm), place rename. Not built: split, assign, not-this-person, set-place (need face and photo pickers) and undo (no backend undo). Follow-up ticket.
+- People page: rename, alias, confirm-self, merge (with preview and confirm), place rename. Phase 13 added: undo (`memory/undo.py`; inverse rows for rename, add_alias, assign_face, not_this_person, set_place; merge and split are refused), split, assign, not-this-person and set-place on the page `/people/{id}` (photo thumbnails as pickers; no face-crop route).
 - Auth sits in `api/app.py`; PIN check in `api/pin.py`; `pp forget` and the UI share `memory/forget_target.py`. A person forget is not swept (no id string): the page says "Sweep not run".
 - Added: `/documents`, `/reveal/end`, `pp launcher`, security headers (CSP, nosniff), `scripts/gen_tokens.py`.
 - `POST /card` runs the pipeline, which writes the query log. It was a GET; it became a POST in phase 13, so the CSRF header guards it.

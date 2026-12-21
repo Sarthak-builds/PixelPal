@@ -40,6 +40,7 @@ main { width: 100%; max-width: var(--page-max); padding: var(--space-32) var(--s
 .card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-window); box-shadow: var(--shadow-card); padding: var(--space-16); margin-bottom: var(--space-16); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--grid-cell-min), 1fr)); gap: var(--grid-gap); }
 .grid .cell { position: relative; aspect-ratio: 1; background: var(--color-bg-subtle); border-radius: var(--radius-control); overflow: hidden; }
+ul.grid { list-style: none; margin: 0; padding: 0; }
 .grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .chip { display: inline-block; border: 1px solid var(--color-border-strong); border-radius: var(--radius-chip); padding: 0 var(--space-8); font-size: var(--text-12); color: var(--color-text); }
 .chip.sensitive { border-color: var(--color-sensitive); color: var(--color-sensitive); }
