@@ -1,11 +1,11 @@
 # Progress Tracker
 
-updated: 2026-12-14
-phase: 09 Evaluation release (built; PR #22 open)
-spec: context/feature-specs/09-evaluation-release.md
+updated: 2026-12-21
+phase: 13 UI refresh (PR #24 open); phases 00 to 09 merged
+spec: none (owner-request work; see session log)
 task: phase 08 is merged (PR #21). Phase 09 tickets 9.1 to 9.12 are built and committed on `phase/09-evaluation-release` (spec and hypotheses first in `69b5850`, work in `b1df232`). PR #22 is open; CI jobs `tier1` and `tier2` are running (the first `tier2` run on GitHub). Next: the owner reviews and merges PR #22. After that: your real-gallery runs, then follow-ups (abstention gap, before/after and state-fact answers, phase 08 UI gaps).
-branch: phase/09-evaluation-release
-status: phases 00 to 08 merged; phase 09 built, PR #22 open. Owner runs open: real faces (S3), real models, real cards, real UI and launcher, tier 3 and 50k/100k scale on the real machine. Owner decisions open: which follow-up first (abstention gap H5; a query answerer for before/after and state facts; temporal_order split; phase 08 UI gaps); `GET /card` writes the query log (make it a POST?).
+branch: phase/13-ui-refresh
+status: phases 00 to 08 merged; phase 09 built, PR #22 open. Owner runs open: real faces (S3), real models, real cards, real UI and launcher, tier 3 and 50k/100k scale on the real machine. Owner decisions open: which follow-up first (abstention gap H5; a query answerer for before/after and state facts; temporal_order split; phase 08 UI gaps). `GET /card` is now `POST /card` (done 2026-12-21).
 
 ## Next
 1. **Owner:** (a) on your machine: `uv sync --extra faces --extra embed --extra ocr`, then the integration tests, S3, the local merge-rate check on your labelled faces, and a local test on real ID cards (phase 04; real-card results are `not measured`); (b) decisions open: recall fix for face fragmentation (second merge-proposal pass in `pp consolidate`; synthetic recall is 0.38 to 0.45), `other`-type photos blurred but not revealable, passport and licence patterns mask all OCR text; (c) free space on C: and move the page file to D: (user variables point temp, uv cache, venv and `PP_DB_PATH` to D:); delete `C:\Workspace\PixelPal\.venv` (a hook blocks the agent). Phase 02 items spaced-run masking and stale text vector are done (ticket 4.1).
@@ -47,6 +47,7 @@ status: phases 00 to 08 merged; phase 09 built, PR #22 open. Owner runs open: re
 | 11 | Android spike | not started |
 
 ## Session log (newest first, max 10)
+- 2026-12-21: `GET /card` became `POST /card` (CSRF header now applies; form read with `form_fields`, no new dependency). 107 api tests pass, ruff and mypy clean. Left open: undo and four correction routes (split, assign, not-this-person, set-place) need a backend undo and photo pickers; phase 09 follow-ups; phase 10 needs a grill and ADR. Real-browser check of the UI is still owner work.
 - 2026-12-14: UI refresh part 2 (owner request, PR #24 on `phase/13-ui-refresh`). Landing site `site/` is now Vite + React + Tailwind + shadcn-style components (ADR 0024; npm deps listed there). Two pages: landing (`index.html`, hash routes: home, how it works with FAQ, data, privacy, about) and a separate download page (`download/`). App: collapsible sidebar, `/data` (live counts, new SQL `select_memory_counts.sql`), `/faq`, `/privacy`, `/about`, step names with purpose lines (`api/stages.py`) on Jobs and Guide, processing animation panel. Build: `cd site && npm run build`. Open: real-browser check; the Windows installer link; privacy text is not legal advice.
 - 2026-12-14: UI refresh (owner request, PR #24). Landing page `site/` (static; Windows from source, Android and Mac coming soon). App: sidebar, System/Light/Dark toggle, `/guide`, inverted pill buttons. design.md and ADR 0022 amended. Tests: 98 api and token tests pass. Open: real-browser check of the app, Windows installer link. Mistake: the shared venv imports `pixelpal` from another worktree; run tests with `PYTHONPATH=src`.
 - 2026-12-14: phase 09 built by Haiku sub-agents (9.1 to 9.12) on `phase/09-evaluation-release`, PR #22 (tier-2 CI job included). 1159 unit tests pass, coverage 94.5%. Synthetic result: H1, H3, H4 hold; H2, H5, H6 fail (reasons in the report); temporal_order test split has 4 questions. Review fixes: overview junk link, doc tests. Mistakes: `pp eval` first made mypy follow `eval/` and `tests/` (15 errors; fixed with a Protocol and a lazy import); first-N sampling left a category with no test questions (now spread); about_entity answers were unreadable by the arm adapter (fixed).
