@@ -42,4 +42,5 @@ is kept because it explains why `text_seen` is dropped.
 ## Finding for the design
 On the fake cards the model copied the card text into the caption, including the fake number
 ("No. 3714068150" in `objects`). A real card would put a raw ID number into a caption. Rule for the
-phase 10 spec: mask ID-like numbers in every caption field before storage, with the same masker as OCR.
+phase 10 spec: SUPERSEDED by the scope note above. The masker no longer exists, so the fix is to drop
+`text_seen` and never ask the model to read text. A caption must not hold digits copied from an image.
