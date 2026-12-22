@@ -33,6 +33,12 @@ The last row failed: the process ended with a host `MemoryError` (system RAM, no
   needs the owner's real photos on the owner's machine.
 - Hallucination rate: **not measured**.
 
+## Scope note (2026-12-23, after ADR 0025)
+`main` removed OCR, documents and the ID masker (ADR 0025), after this spike was run on the older
+tree. The `text_seen` field and the masker rule below are therefore **out of scope**. Phase 10
+captions keep only scene, objects and activity, and the model is not asked to read text. The finding
+is kept because it explains why `text_seen` is dropped.
+
 ## Finding for the design
 On the fake cards the model copied the card text into the caption, including the fake number
 ("No. 3714068150" in `objects`). A real card would put a raw ID number into a caption. Rule for the
