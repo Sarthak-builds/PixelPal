@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_blocks.html" import photo_cell %}
-{% block title %}{{ person.display_name or ("Person " ~ person.id) }} - PixelPal{% endblock %}
+{% block title %}{{ person.display_name or ("Person " ~ person.id) }} · PixelPal{% endblock %}
 {% block content %}
 <p class="crumb"><a href="/people">People</a></p>
 <header class="person-head">
