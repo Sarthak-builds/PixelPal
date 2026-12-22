@@ -54,11 +54,19 @@ def _saved(row: CorrectionRow, key: str) -> Any:
 
 
 def _inv_rename(row: CorrectionRow) -> Inverse:
-    return "rename", {"person_id": row.body["person_id"], "display_name": _saved(row, "previous")}
+    """Back to the earlier name, or to "unnamed" through its own op (never a NULL by accident)."""
+    previous = _saved(row, "previous")
+    if previous is None:
+        return "clear_name", {"person_id": row.body["person_id"]}
+    return "rename", {"person_id": row.body["person_id"], "display_name": previous}
 
 
 def _inv_add_alias(row: CorrectionRow) -> Inverse:
-    return "remove_alias", {"person_id": row.body["person_id"], "alias": row.body["alias"]}
+    """Remove the alias, unless it was there before this row: then the undo keeps it."""
+    args = {"person_id": row.body["person_id"], "alias": row.body["alias"]}
+    if _saved(row, "already"):
+        args["keep"] = True
+    return "remove_alias", args
 
 
 def _inv_assign_face(row: CorrectionRow) -> Inverse:
@@ -87,7 +95,8 @@ def _inv_set_place(row: CorrectionRow) -> Inverse:
 
 def _check_face_kept(conn: sqlcipher3.Connection, row: CorrectionRow) -> None:
     """A split can move the face after the assignment; undo would then touch the wrong person."""
-    assert row.face is not None
+    if row.face is None:
+        raise UndoError(f"correction {row.id} has no face to check.")
     held = conn.execute(load_sql("internal/select_face_assignment.sql"), row.face).fetchone()
     now_person = None if held is None else final_person(conn, int(held[0]))
     if now_person != final_person(conn, int(row.body["person_id"])):
@@ -109,7 +118,7 @@ _FACE_FAMILY = ("assign_face", "unassign_face", "not_this_person", "allow_person
 
 # The one table of undoable ops. Others have no exact inverse in v1.
 _UNDOABLE: dict[str, _Undoable] = {
-    "rename": _Undoable(("rename",), _inv_rename, by_person=True),
+    "rename": _Undoable(("rename", "clear_name"), _inv_rename, by_person=True),
     "add_alias": _Undoable(
         ("add_alias", "remove_alias"), _inv_add_alias, by_person=True, by_alias=True
     ),
@@ -117,8 +126,12 @@ _UNDOABLE: dict[str, _Undoable] = {
     "not_this_person": _Undoable(_FACE_FAMILY, _inv_not_this_person),
     "set_place": _Undoable(("set_place", "clear_place"), _inv_set_place),
 }
-# Ops that only an undo writes. A row of these is never offered an undo.
-_INVERSE_OPS = frozenset({"remove_alias", "unassign_face", "allow_person", "clear_place"})
+# Ops that only an undo writes (they are in a family but are not undoable): never offered an undo.
+_INVERSE_OPS = frozenset(op for rule in _UNDOABLE.values() for op in rule.family) - _UNDOABLE.keys()
+
+# What the owner is told after an undo, when the generic text would be wrong.
+_NOTES = {"not_this_person": "The face stays unassigned until the next index run."}
+_GENERIC_NOTE = "Faces and places update at the next index run."
 
 
 def is_undoable(op: str) -> bool:
@@ -146,6 +159,17 @@ def _find_rule(row: CorrectionRow) -> _Undoable:
     return rule
 
 
+class _NewerQuery(NamedTuple):
+    """The named parameters of `count_newer_corrections.sql`."""
+
+    id: int
+    ops: str
+    hash: str | None
+    face: int | None
+    person: int | None
+    alias: str | None
+
+
 def _check_fresh(conn: sqlcipher3.Connection, row: CorrectionRow, rule: _Undoable) -> None:
     """Refuse a stale undo: a later row on the same target would be silently overwritten.
 
@@ -155,33 +179,47 @@ def _check_fresh(conn: sqlcipher3.Connection, row: CorrectionRow, rule: _Undoabl
     person = row.body.get("person_id")
     if person is not None and not person_is_live(conn, int(person)):
         raise UndoError(f"person {person} was merged or is gone, so this cannot be undone.")
-    params = {
-        "id": row.id,
-        "ops": json.dumps(rule.family),
-        "hash": row.content_hash,
-        "face": row.face_index,
-        "person": person if rule.by_person else None,
-        "alias": row.body.get("alias") if rule.by_alias else None,
-    }
-    if conn.execute(load_sql("internal/count_newer_corrections.sql"), params).fetchone()[0]:
+    params = _NewerQuery(
+        id=row.id,
+        ops=json.dumps(rule.family),
+        hash=row.content_hash,
+        face=row.face_index,
+        person=person if rule.by_person else None,
+        alias=row.body.get("alias") if rule.by_alias else None,
+    )
+    newer = conn.execute(load_sql("internal/count_newer_corrections.sql"), params._asdict())
+    if newer.fetchone()[0]:
         raise UndoError("a newer correction exists on this item. Undo that one first.")
     if rule.extra_check is not None:
         rule.extra_check(conn, row)
 
 
-def undo_conn(conn: sqlcipher3.Connection, correction_id: int, *, now: str) -> int:
-    """Append the inverse of one correction and run it. Returns the new correction id."""
+class UndoResult(NamedTuple):
+    """The new correction id and the sentence to show the owner."""
+
+    correction_id: int
+    note: str
+
+
+def undo_with_note_conn(conn: sqlcipher3.Connection, correction_id: int, *, now: str) -> UndoResult:
+    """Append the inverse of one correction and run it."""
     row = _load_row(conn, correction_id)
     rule = _find_rule(row)
     _check_fresh(conn, row, rule)
     op, args = rule.inverse(row)
     # `undo_of` marks the new row as an inverse, so it is never undone itself.
-    return apply_correction_conn(conn, op, now=now, undo_of=row.id, **args)
+    new_id = apply_correction_conn(conn, op, now=now, undo_of=row.id, **args)
+    return UndoResult(new_id, _NOTES.get(row.op, _GENERIC_NOTE))
 
 
-def undo_correction(
+def undo_conn(conn: sqlcipher3.Connection, correction_id: int, *, now: str) -> int:
+    """Append the inverse of one correction and run it. Returns the new correction id."""
+    return undo_with_note_conn(conn, correction_id, now=now).correction_id
+
+
+def undo_with_note(
     writer: Writer, correction_id: int, *, now: Callable[[], datetime] = lambda: datetime.now(UTC)
-) -> int:
+) -> UndoResult:
     """The public entry: one writer job, so one transaction."""
     stamp = utc_text(now())
-    return writer.submit(lambda conn: undo_conn(conn, correction_id, now=stamp)).result()
+    return writer.submit(lambda conn: undo_with_note_conn(conn, correction_id, now=stamp)).result()

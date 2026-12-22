@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 import sqlcipher3
-from tests.unit.facts_helpers import add_self
+from tests.unit.facts_helpers import DAY0, add_episode, add_self
 from tests.unit.test_fts import connect_memory
 
 from pixelpal.db.migrate import migrate
@@ -13,7 +13,6 @@ from pixelpal.memory.facts_episodes import derive_episode_facts
 
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
 STAMP = "2026-12-13T12:00:00Z"
-DAY0 = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -35,39 +34,6 @@ def add_place(conn: sqlcipher3.Connection, place_id: int) -> None:
         " values (?, 'poi', ?, 'Cafe', 'deterministic', ?)",
         (place_id, f"poi{place_id}", STAMP),
     )
-
-
-def add_episode(
-    conn: sqlcipher3.Connection,
-    episode_id: int,
-    day: int,
-    *,
-    people: tuple[int, ...] = (),
-    place: int | None = None,
-) -> str:
-    """One episode on `day` days after DAY0, with one photo, the given people and place."""
-    start = DAY0 + timedelta(days=day)
-    end = start + timedelta(hours=1)
-    taken = start.strftime("%Y-%m-%dT%H:%M:%SZ")
-    photo = f"photo{episode_id}"
-    conn.execute(
-        "insert into photos (content_hash, taken_at_utc, recorded_at) values (?, ?, ?)",
-        (photo, taken, STAMP),
-    )
-    conn.execute(
-        "insert into episodes (id, start_utc, end_utc, photo_count, created_at_utc)"
-        " values (?, ?, ?, 1, ?)",
-        (episode_id, taken, end.strftime("%Y-%m-%dT%H:%M:%SZ"), STAMP),
-    )
-    conn.execute("insert into episode_photos values (?, ?, 0)", (episode_id, photo))
-    for person in people:
-        conn.execute("insert into episode_people values (?, ?, 1)", (episode_id, person))
-    if place is not None:
-        conn.execute(
-            "insert into photo_places (content_hash, score, place_id) values (?, 0.9, ?)",
-            (photo, place),
-        )
-    return photo
 
 
 def triples(conn: sqlcipher3.Connection) -> list[tuple[str, str, str]]:
