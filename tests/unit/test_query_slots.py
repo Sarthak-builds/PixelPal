@@ -152,3 +152,19 @@ def test_merged_person_not_in_gazetteer(conn: sqlcipher3.Connection) -> None:
     assert "old ravi" not in gazetteer.people
     assert "oldie" not in gazetteer.people
     assert 2 not in gazetteer.people.values()
+
+
+def test_unresolved_holds_unknown_words_when_name_not_in_memory(
+    conn: sqlcipher3.Connection,
+) -> None:
+    slots = extract_slots(
+        "how many times did i go to moon base in september 2030", build_gazetteer(conn)
+    )
+
+    assert slots.unresolved == "moon base"
+
+
+def test_unresolved_empty_when_only_question_and_time_words(conn: sqlcipher3.Connection) -> None:
+    slots = extract_slots("how many times did i go out in march 2026", build_gazetteer(conn))
+
+    assert slots.unresolved == ""

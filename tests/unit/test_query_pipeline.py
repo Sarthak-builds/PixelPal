@@ -88,7 +88,8 @@ def test_new_flag_ignores_the_last_session(conn: sqlcipher3.Connection) -> None:
 def test_year_option_is_a_hard_time_filter(conn: sqlcipher3.Connection) -> None:
     outcome = ask(conn, deps(), "how many times was I at Cafe", now=NOW, year=2025)
 
-    assert "0 events" in outcome.answer.text or "nothing" in outcome.answer.text
+    # The seeded photos are all from 2026, so 2025 has no coverage (not a true zero).
+    assert "no photos from that period" in outcome.answer.text
     assert any(c.kind == "time" and "2025-01-01" in c.label for c in outcome.answer.chips)
 
 

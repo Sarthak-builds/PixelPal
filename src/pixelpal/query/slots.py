@@ -42,6 +42,92 @@ _CUTOFF_SHORT = 90.0
 _CUTOFF_LONG = 85.0
 _SHORT_NAME = 4
 _TOKEN = re.compile(r"\w+")
+# Words of a count question that name no one: question, verb, preposition and time words.
+# What is left in the leftover after them is a name the gazetteer did not know.
+_NON_NAME_WORDS = frozenset(
+    [
+        "how",
+        "many",
+        "times",
+        "time",
+        "baar",
+        "events",
+        "event",
+        "outings",
+        "outing",
+        "days",
+        "day",
+        "did",
+        "do",
+        "does",
+        "was",
+        "were",
+        "am",
+        "is",
+        "i",
+        "me",
+        "my",
+        "we",
+        "go",
+        "went",
+        "going",
+        "visit",
+        "visited",
+        "meet",
+        "met",
+        "see",
+        "saw",
+        "seen",
+        "out",
+        "to",
+        "at",
+        "in",
+        "on",
+        "with",
+        "and",
+        "of",
+        "the",
+        "a",
+        "an",
+        "from",
+        "since",
+        "before",
+        "after",
+        "during",
+        "total",
+        "number",
+        "last",
+        "this",
+        "next",
+        "week",
+        "weekend",
+        "month",
+        "year",
+        "yesterday",
+        "today",
+        "tomorrow",
+        "ago",
+        "january",
+        "february",
+        "march",
+        "april",
+        "may",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "december",
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+    ]
+)
 
 
 @dataclass(frozen=True)
@@ -167,6 +253,12 @@ def _place(
         places.append(top)
 
 
+def _unresolved(leftover: str) -> str:
+    """Leftover words that are not question, time or filler words: a name that did not match."""
+    words = [w for w in leftover.split() if w not in _NON_NAME_WORDS and not w.isdigit()]
+    return " ".join(words)
+
+
 def extract_slots(text: str, gazetteer: Gazetteer) -> Slots:
     tokens = _TOKEN.findall(text.lower())
     entries = _entries(gazetteer)
@@ -191,4 +283,5 @@ def extract_slots(text: str, gazetteer: Gazetteer) -> Slots:
         places=tuple(places),
         ambiguous=tuple(ambiguous),
         leftover=leftover,
+        unresolved=_unresolved(leftover),
     )
