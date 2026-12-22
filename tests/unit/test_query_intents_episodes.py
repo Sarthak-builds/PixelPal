@@ -315,3 +315,26 @@ def test_count_events_true_zero_when_photos_exist_but_no_episode_matches(
 
     assert result.rows == [{"count": 0}]
     assert result.decline is None
+
+
+def test_count_events_declines_when_place_resolves_but_second_name_does_not_and_count_is_zero(
+    conn: sqlcipher3.Connection,
+) -> None:
+    add_place(conn, 7)
+    add_episode(conn, 1, 0)
+
+    result = RUNNERS["count_events"](
+        conn, Slots(places=place_slot(7).places, unresolved="zed", time=days(0, 5))
+    )
+
+    assert result.rows == []
+    assert result.decline == "unknown_entity"
+
+
+def test_count_photos_declines_unknown_entity_when_name_unresolved_and_count_zero(
+    conn: sqlcipher3.Connection,
+) -> None:
+    result = RUNNERS["count_photos"](conn, Slots(unresolved="moon base"))
+
+    assert result.rows == []
+    assert result.decline == "unknown_entity"
