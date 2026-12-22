@@ -18,7 +18,7 @@ from pixelpal.api.state import AppState, get_state
 from pixelpal.memory.people import InputError, PersonRow, correct, list_people
 from pixelpal.memory.people_views import FaceRef, person_face_samples, person_photo_counts
 from pixelpal.memory.place_views import PlaceSummary, list_places
-from pixelpal.memory.undo import is_undoable, undo_correction
+from pixelpal.memory.undo import is_undoable, undo_with_note
 
 router = APIRouter()
 
@@ -137,10 +137,10 @@ async def rename_place(request: Request, place_id: int = Path(ge=1)) -> HTMLResp
 
 @router.post("/corrections/{correction_id}/undo", response_class=HTMLResponse)
 async def undo(request: Request, correction_id: int = Path(ge=1)) -> HTMLResponse:
+    """Undo one correction by a new inverse row; the text says what is not restored at once."""
     state = get_state(request)
     try:
-        await asyncio.to_thread(undo_correction, state.writer, correction_id)
+        result = await asyncio.to_thread(undo_with_note, state.writer, correction_id)
     except InputError as error:
         return _fragment(request, str(error), "error", 422)
-    # Faces and places are re-derived by the next index run, not at once.
-    return _fragment(request, "Undone. Faces and places update at the next index run.", "ok", 200)
+    return _fragment(request, f"Undone. {result.note}", "ok", 200)

@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import typer
 from conftest import FakeKeyStore
-from tests.unit.test_facts_episodes import add_episode
+from tests.unit.facts_helpers import add_episode
 from typer.testing import CliRunner
 
 from pixelpal.cli import make_app

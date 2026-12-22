@@ -298,3 +298,73 @@ def test_rename_keeps_own_name_as_previous_when_person_was_merged(
 
     row = conn.execute("select payload from corrections where id = ?", (renamed,)).fetchone()
     assert json.loads(row[0])["previous"] is None
+
+
+def test_undo_restores_unnamed_when_first_rename_of_unnamed_person(
+    conn: sqlcipher3.Connection,
+) -> None:
+    a, _ = cluster_two_people(conn)
+    ann = person_of(conn, a[0])
+    assert name_of(conn, ann) is None
+    renamed = apply_correction_conn(conn, "rename", now=NOW, person_id=ann, display_name="Anna")
+
+    undone = undo_conn(conn, renamed, now=NOW)
+
+    assert name_of(conn, ann) is None
+    row = conn.execute("select op from corrections where id = ?", (undone,)).fetchone()
+    assert row[0] == "clear_name"
+
+
+def test_undo_to_unnamed_survives_replay_when_corrections_rerun(
+    conn: sqlcipher3.Connection,
+) -> None:
+    a, _ = cluster_two_people(conn)
+    ann = person_of(conn, a[0])
+    renamed = apply_correction_conn(conn, "rename", now=NOW, person_id=ann, display_name="Anna")
+    undo_conn(conn, renamed, now=NOW)
+    conn.execute("update persons set display_name = 'stale' where id = ?", (ann,))
+
+    replay_conn(conn, now=NOW)
+
+    assert name_of(conn, ann) is None
+
+
+def test_undo_refused_when_clear_name_row_is_undone(conn: sqlcipher3.Connection) -> None:
+    a, _ = cluster_two_people(conn)
+    ann = person_of(conn, a[0])
+    renamed = apply_correction_conn(conn, "rename", now=NOW, person_id=ann, display_name="Anna")
+    undone = undo_conn(conn, renamed, now=NOW)
+
+    with pytest.raises(UndoError, match="itself an undo"):
+        undo_conn(conn, undone, now=NOW)
+
+
+def alias_count(conn: sqlcipher3.Connection, person: int) -> int:
+    sql = "select count(*) from person_aliases where person_id = ? and alias = 'Annie'"
+    return int(conn.execute(sql, (person,)).fetchone()[0])
+
+
+def test_undo_keeps_alias_when_older_row_already_added_it(conn: sqlcipher3.Connection) -> None:
+    a, _ = cluster_two_people(conn)
+    ann = person_of(conn, a[0])
+    apply_correction_conn(conn, "add_alias", now=NOW, person_id=ann, alias="Annie")
+    again = apply_correction_conn(conn, "add_alias", now=NOW, person_id=ann, alias="Annie")
+
+    undo_conn(conn, again, now=NOW)
+
+    assert alias_count(conn, ann) == 1
+
+
+def test_undo_keeps_alias_after_replay_when_older_row_already_added_it(
+    conn: sqlcipher3.Connection,
+) -> None:
+    a, _ = cluster_two_people(conn)
+    ann = person_of(conn, a[0])
+    apply_correction_conn(conn, "add_alias", now=NOW, person_id=ann, alias="Annie")
+    again = apply_correction_conn(conn, "add_alias", now=NOW, person_id=ann, alias="Annie")
+    undo_conn(conn, again, now=NOW)
+    conn.execute("delete from person_aliases")
+
+    replay_conn(conn, now=NOW)
+
+    assert alias_count(conn, ann) == 1

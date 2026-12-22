@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from test_api_people import query, seed_person
 
 from pixelpal.api.state import AppState
+from pixelpal.memory.corrections import apply_correction_conn
 
 
 def undo_url(body: str) -> str:
@@ -76,3 +77,21 @@ def test_undo_gives_422_when_correction_is_unknown(client: TestClient) -> None:
     r = client.post("/corrections/999/undo")
 
     assert r.status_code == 422 and "does not exist" in r.text
+
+
+def test_undo_says_face_stays_unassigned_when_op_is_not_this_person(
+    client: TestClient, state: AppState
+) -> None:
+    person = seed_person(state, "Asha")
+    done = client.post(f"/people/{person}/rename", data={"display_name": "Anu"})
+    assert done.status_code == 200
+    blocked = state.writer.submit(
+        lambda c: apply_correction_conn(
+            c, "not_this_person", now="2026-01-01T00:00:00Z", face=("h1", 0), person_id=person
+        )
+    ).result()
+
+    r = client.post(f"/corrections/{blocked}/undo")
+
+    assert r.status_code == 200
+    assert "stays unassigned until the next index run" in r.text
