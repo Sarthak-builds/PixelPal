@@ -45,62 +45,10 @@ _TOKEN = re.compile(r"\w+")
 # A name follows one of these cue words (English only; Hinglish "ke saath" and "mein" put the
 # name BEFORE the cue and are not handled).
 _NAME_CUES = frozenset(["to", "at", "with", "meet", "met", "visit", "visited", "near", "in"])
-# Words that never start or continue a name: month, weekday, filler, pronoun, time word.
+# Capitalised words that are still not names: months, weekdays and the pronoun "I".
 _NOT_NAME = frozenset(
     [
-        "the",
-        "a",
-        "an",
-        "my",
-        "our",
-        "your",
-        "his",
-        "her",
-        "their",
-        "me",
-        "us",
-        "you",
-        "him",
-        "them",
-        "it",
         "i",
-        "we",
-        "and",
-        "or",
-        "of",
-        "on",
-        "in",
-        "at",
-        "to",
-        "with",
-        "for",
-        "from",
-        "since",
-        "before",
-        "after",
-        "during",
-        "last",
-        "this",
-        "next",
-        "ago",
-        "today",
-        "tomorrow",
-        "yesterday",
-        "week",
-        "weekend",
-        "month",
-        "year",
-        "day",
-        "days",
-        "time",
-        "times",
-        "friends",
-        "friend",
-        "family",
-        "everyone",
-        "someone",
-        "anyone",
-        "people",
         "january",
         "february",
         "march",
@@ -122,6 +70,7 @@ _NOT_NAME = frozenset(
         "sunday",
     ]
 )
+_QUOTED = re.compile(r'["\u201c]([^"\u201d]+)["\u201d]')
 
 
 @dataclass(frozen=True)
@@ -247,19 +196,32 @@ def _place(
         places.append(top)
 
 
-def _unresolved(tokens: list[str], covered: list[bool]) -> str:
+def _written_names(raw: str) -> frozenset[str]:
+    """Lowercase words written as part of a name: Capitalised (not the first word) or quoted."""
+    words = _TOKEN.findall(raw)
+    names = {word.lower() for word in words[1:] if word[0].isupper()}
+    for quoted in _QUOTED.findall(raw):
+        names.update(word.lower() for word in _TOKEN.findall(quoted))
+    return frozenset(names)
+
+
+def _unresolved(tokens: list[str], covered: list[bool], raw: str) -> str:
     """Names the gazetteer did not know: the run of words right after a name cue.
 
-    A run starts at a word that follows a cue, is not matched by a slot, and is not a month,
-    weekday, number or filler. It goes on while the next words pass the same test. Limits:
-    English cues only; a name after no cue (or a cue-less Hinglish name) is not found, so a
-    count question about it ends as a true zero, not as a decline.
+    A word counts as a name only when the ORIGINAL text shows it Capitalised (not as the first
+    word of the question) or inside double quotes, and it is not a month, weekday or "I". So
+    "at night", "in total" or "with flash" never give a name. A run starts at such a word right
+    after a cue and goes on while the next words pass the same test.
+    Limits (accepted: a missed decline is less harmful than a false one): a name typed in
+    lowercase is not found, so a count question about it ends as a true zero; English cues
+    only, so Hinglish ("ke saath", "mein" after the name) is out of scope.
     """
+    written = _written_names(raw)
     names: list[str] = []
     run: list[str] = []
     for index, token in enumerate(tokens):
-        is_word = not covered[index] and token not in _NOT_NAME and not token.isdigit()
-        if is_word and (run or (index > 0 and tokens[index - 1] in _NAME_CUES)):
+        is_name = not covered[index] and token in written and token not in _NOT_NAME
+        if is_name and (run or (index > 0 and tokens[index - 1] in _NAME_CUES)):
             run.append(token)
             continue
         if run:
@@ -270,7 +232,7 @@ def _unresolved(tokens: list[str], covered: list[bool]) -> str:
     return " ".join(names)
 
 
-def extract_slots(text: str, gazetteer: Gazetteer) -> Slots:
+def extract_slots(text: str, gazetteer: Gazetteer, raw: str = "") -> Slots:
     tokens = _TOKEN.findall(text.lower())
     entries = _entries(gazetteer)
     people: list[Slot] = []
@@ -294,5 +256,5 @@ def extract_slots(text: str, gazetteer: Gazetteer) -> Slots:
         places=tuple(places),
         ambiguous=tuple(ambiguous),
         leftover=leftover,
-        unresolved=_unresolved(tokens, covered),
+        unresolved=_unresolved(tokens, covered, raw),
     )

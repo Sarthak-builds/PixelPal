@@ -338,3 +338,28 @@ def test_count_photos_declines_unknown_entity_when_name_unresolved_and_count_zer
 
     assert result.rows == []
     assert result.decline == "unknown_entity"
+
+
+def test_count_events_declines_unknown_entity_when_name_unresolved_and_count_above_zero(
+    conn: sqlcipher3.Connection,
+) -> None:
+    add_person(conn, 2)
+    add_episode(conn, 1, 0, people=(2,))
+
+    result = RUNNERS["count_events"](
+        conn, Slots(people=person_slot(2).people, unresolved="atlantis")
+    )
+
+    assert result.rows == []
+    assert result.decline == "unknown_entity"
+
+
+def test_count_photos_declines_unknown_entity_when_name_unresolved_and_count_above_zero(
+    conn: sqlcipher3.Connection,
+) -> None:
+    add_episode(conn, 1, 0)
+
+    result = RUNNERS["count_photos"](conn, Slots(unresolved="atlantis"))
+
+    assert result.rows == []
+    assert result.decline == "unknown_entity"

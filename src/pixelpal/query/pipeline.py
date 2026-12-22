@@ -93,7 +93,7 @@ def _time_stage(deps: PipelineDeps, year: int | None) -> Stage:
 
 def _slots_stage(conn: sqlcipher3.Connection) -> Stage:
     def stage(state: QueryState) -> dict[str, object]:
-        slots = extract_slots(state["text"], build_gazetteer(conn))
+        slots = extract_slots(state["text"], build_gazetteer(conn), state["raw"])
         return {"slots": replace(slots, time=state.get("time"))}
 
     return stage

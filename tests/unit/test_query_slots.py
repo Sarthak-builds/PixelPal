@@ -154,52 +154,85 @@ def test_merged_person_not_in_gazetteer(conn: sqlcipher3.Connection) -> None:
     assert 2 not in gazetteer.people.values()
 
 
-def test_unresolved_holds_unknown_words_when_name_not_in_memory(
+def _unresolved(conn: sqlcipher3.Connection, raw: str) -> str:
+    """Run the slot step on the lowercased text and the raw text, as the pipeline does."""
+    return extract_slots(raw.lower(), build_gazetteer(conn), raw=raw).unresolved
+
+
+def test_unresolved_holds_capitalised_name_when_name_not_in_memory(
     conn: sqlcipher3.Connection,
 ) -> None:
-    slots = extract_slots(
-        "how many times did i go to moon base in september 2030", build_gazetteer(conn)
-    )
+    raw = "How many times did I go to Moon Base in September 2030"
 
-    assert slots.unresolved == "moon base"
+    assert _unresolved(conn, raw) == "moon base"
+
+
+def test_unresolved_holds_quoted_name_when_name_not_in_memory(
+    conn: sqlcipher3.Connection,
+) -> None:
+    raw = 'how many times did i go to "moon base" in 2030'
+
+    assert _unresolved(conn, raw) == "moon base"
 
 
 def test_unresolved_empty_when_only_question_and_time_words(conn: sqlcipher3.Connection) -> None:
-    slots = extract_slots("how many times did i go out in march 2026", build_gazetteer(conn))
-
-    assert slots.unresolved == ""
+    assert _unresolved(conn, "How many times did I go out in March 2026") == ""
 
 
 @pytest.mark.parametrize(
     "question",
     [
-        "how many birthdays did i have in 2025",
-        "how many trips did i take in 2025",
-        "how many times didn't i go to the beach in 2025",
-        "how many times did i go out with friends in march 2026",
+        "How many birthdays did I have in 2025",
+        "How many times didn't I go to the beach in 2025",
+        "How many times did I go out with friends in March 2026",
+        "How many photos at night",
+        "How many photos at home",
+        "How many times did I go at work",
+        "How many photos in total",
+        "How many photos in all",
+        "How many times did I go out in summer",
+        "How many times did I meet up",
+        "How many times did I go out to eat",
+        "How many photos with flash",
+        "At night how many photos",
+        "In summer how many photos",
+        "How many photos in September 2030",
     ],
 )
-def test_unresolved_empty_when_unknown_word_is_not_in_a_name_position(
+def test_unresolved_empty_when_word_after_cue_is_not_capitalised(
     conn: sqlcipher3.Connection, question: str
 ) -> None:
-    assert extract_slots(question, build_gazetteer(conn)).unresolved == ""
+    assert _unresolved(conn, question) == ""
+
+
+def test_unresolved_empty_when_unknown_name_is_typed_lowercase(
+    conn: sqlcipher3.Connection,
+) -> None:
+    """Accepted trade-off: a lowercase unknown name is missed, so a count gives a true zero.
+    A missed decline is less harmful than a false one."""
+    assert _unresolved(conn, "how many times did i go to moon base in 2030") == ""
+
+
+def test_unresolved_ignores_first_word_when_question_starts_with_a_cue(
+    conn: sqlcipher3.Connection,
+) -> None:
+    assert _unresolved(conn, "Near the beach how many photos") == ""
 
 
 def test_unresolved_holds_whole_name_when_name_has_many_words(
     conn: sqlcipher3.Connection,
 ) -> None:
-    slots = extract_slots(
-        "how many times did i visit red fort delhi in 2025", build_gazetteer(conn)
-    )
+    raw = "How many times did I visit Red Fort Delhi in 2025"
 
-    assert slots.unresolved == "red fort delhi"
+    assert _unresolved(conn, raw) == "red fort delhi"
 
 
 def test_unresolved_holds_only_unknown_name_when_other_name_resolves(
     conn: sqlcipher3.Connection,
 ) -> None:
     add_place(conn, 10, "Goa", "Panaji")
-    slots = extract_slots("how many times did i go to goa with zed", build_gazetteer(conn))
+    raw = "How many times did I go to Goa with Zed"
+    slots = extract_slots(raw.lower(), build_gazetteer(conn), raw=raw)
 
     assert [p.id for p in slots.places] == [10]
     assert slots.unresolved == "zed"
