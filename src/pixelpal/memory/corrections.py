@@ -266,6 +266,14 @@ def _payload(args: dict[str, Any]) -> Payload:
     return {k: v for k, v in args.items() if k != "face"}
 
 
+def _place_by_id(conn: sqlcipher3.Connection, place_id: int) -> Payload:
+    """The stored place with this id, as place fields (undo restores an earlier choice)."""
+    row = conn.execute(load_sql("internal/select_place_by_id.sql"), (place_id,)).fetchone()
+    if row is None:
+        raise ValueError(f"place {place_id} does not exist")
+    return dict(zip(("place_id", "kind", "poi_key", "name", "category"), row, strict=True))
+
+
 def _place_for_set(conn: sqlcipher3.Connection, photo: str, text: str, now: str) -> Payload:
     """Pick the place the owner named: a candidate POI of the photo, an old place, or a new area.
 
@@ -290,13 +298,28 @@ def _place_for_set(conn: sqlcipher3.Connection, photo: str, text: str, now: str)
     }
 
 
+def _set_place_payload(conn: sqlcipher3.Connection, photo: str, args: Payload, now: str) -> Payload:
+    """The place fields of a set_place row, plus the owner's earlier place and the undo mark.
+
+    `args` holds `name` (the owner's text) or `place_id` (an undo that restores a place).
+    """
+    if "place_id" in args:
+        place = _place_by_id(conn, int(args["place_id"]))
+    else:
+        place = _place_for_set(conn, photo, str(args["name"]), now)
+    row = conn.execute(load_sql("internal/select_user_photo_place.sql"), (photo,)).fetchone()
+    place["previous_place_id"] = None if row is None else int(row[0])
+    return place | {k: args[k] for k in ("undo_of",) if k in args}
+
+
 def current_name(conn: sqlcipher3.Connection, person_id: int) -> str | None:
-    """The display name of the live person, or None. Stored in a rename row for its undo."""
-    person = final_person(conn, person_id)
-    if person is None:
-        return None
+    """The own display name of a person, or None. Stored in a rename row for its undo.
+
+    No merge tombstone is followed: a merged person keeps its own name, and the target's name
+    must not be saved as "previous".
+    """
     row = conn.execute(
-        load_sql("internal/select_person_display_name.sql"), {"id": person}
+        load_sql("internal/select_person_display_name.sql"), {"id": person_id}
     ).fetchone()
     return None if row is None else row[0]
 
@@ -311,11 +334,14 @@ def apply_correction_conn(conn: sqlcipher3.Connection, op: str, *, now: str, **a
     if op in _PHOTO_OPS:
         photo = str(payload.pop("content_hash"))
         if op == "set_place":
-            payload = _place_for_set(conn, photo, str(payload["name"]), now)
+            payload = _set_place_payload(conn, photo, payload, now)
     if op == "retract_fact":
         check_retract(conn, payload)
     if op == "rename":  # the row must hold the old name, or undo could not restore it
         payload["previous"] = current_name(conn, int(payload["person_id"]))
+    if op == "assign_face" and face is not None:  # undo restores the owner's earlier choice
+        row = conn.execute(load_sql("internal/select_user_face_assignment.sql"), face).fetchone()
+        payload["previous_person_id"] = None if row is None else int(row[0])
     if op == "split_person":  # the id is made before the row, so the row can name it
         new_id = conn.execute(load_sql("internal/insert_user_person.sql"), (now,)).lastrowid
         payload["new_person_id"] = new_id

@@ -127,7 +127,7 @@ def test_correction_points_to_content_hash_and_face_index(conn: sqlcipher3.Conne
 
     row = conn.execute("select op, content_hash, face_index, payload from corrections").fetchone()
     assert (row[0], row[1], row[2]) == ("assign_face", "a1", 0)
-    assert json.loads(row[3]) == {"person_id": bob}
+    assert json.loads(row[3]) == {"person_id": bob, "previous_person_id": None}
 
 
 def test_corrections_cannot_be_updated_or_deleted(conn: sqlcipher3.Connection) -> None:

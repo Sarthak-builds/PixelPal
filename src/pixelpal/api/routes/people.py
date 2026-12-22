@@ -18,7 +18,7 @@ from pixelpal.api.state import AppState, get_state
 from pixelpal.memory.people import InputError, PersonRow, correct, list_people
 from pixelpal.memory.people_views import FaceRef, person_face_samples, person_photo_counts
 from pixelpal.memory.place_views import PlaceSummary, list_places
-from pixelpal.memory.undo import UNDOABLE_OPS, undo_correction
+from pixelpal.memory.undo import is_undoable, undo_correction
 
 router = APIRouter()
 
@@ -59,7 +59,7 @@ async def _apply(request: Request, op: str, args: Mapping[str, Any], done: str) 
         )
     except InputError as error:
         return _fragment(request, str(error), "error", 422)
-    return _fragment(request, done, "ok", 200, correction_id if op in UNDOABLE_OPS else None)
+    return _fragment(request, done, "ok", 200, correction_id if is_undoable(op) else None)
 
 
 def _merge_preview(conn: sqlcipher3.Connection, source: int, target: int) -> str:
