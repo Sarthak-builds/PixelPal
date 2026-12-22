@@ -90,10 +90,25 @@ def test_count_events_counts_overlap_when_episode_crosses_range_start(
     assert RUNNERS["count_events"](conn, Slots(time=inside)).rows == [{"count": 1}]
 
 
-def test_count_events_zero_when_no_match(conn: sqlcipher3.Connection) -> None:
+def test_count_events_declines_when_no_match_and_no_place_or_person(
+    conn: sqlcipher3.Connection,
+) -> None:
+    # Nothing was resolved to count, so an unknown place must not read as a real zero.
     add_episode(conn, 1, 0)
 
-    assert RUNNERS["count_events"](conn, Slots(time=days(20, 30))).rows == [{"count": 0}]
+    result = RUNNERS["count_events"](conn, Slots(time=days(20, 30)))
+
+    assert result.rows == []
+    assert result.episode_ids == ()
+
+
+def test_count_events_zero_when_known_place_has_no_match(conn: sqlcipher3.Connection) -> None:
+    add_place(conn, 7)
+    add_episode(conn, 1, 0, place=7)
+
+    slots = Slots(places=(Slot("place", 7, "x", 100.0),), time=days(20, 30))
+
+    assert RUNNERS["count_events"](conn, slots).rows == [{"count": 0}]
 
 
 def test_who_with_lists_companions_when_person_slot(conn: sqlcipher3.Connection) -> None:

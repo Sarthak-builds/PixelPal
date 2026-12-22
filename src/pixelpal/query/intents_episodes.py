@@ -49,9 +49,12 @@ def run_who_with(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
 
 def run_count_events(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
     params = _params(slots)
-    return PlanResult(
-        rows=_rows(conn, "count_events", params), episode_ids=_episode_ids(conn, params)
-    )
+    rows = _rows(conn, "count_events", params)
+    if rows and rows[0]["count"] == 0 and not (slots.places or slots.people):
+        # Nothing was resolved to count, so zero is "no answer", not "0 events". A resolved
+        # place or person with zero matches stays a true zero.
+        return PlanResult(rows=[], episode_ids=())
+    return PlanResult(rows=rows, episode_ids=_episode_ids(conn, params))
 
 
 def run_where_was_i(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
