@@ -47,12 +47,11 @@ def run_who_with(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
     return PlanResult(rows=_rows(conn, "who_with", params), episode_ids=_episode_ids(conn, params))
 
 
-def _photos_in_range(conn: sqlcipher3.Connection, params: dict[str, Any]) -> int:
-    cursor = conn.execute(
-        load_sql("internal/count_photos_between.sql"),
-        {"start": params["start"], "end": params["end"]},
-    )
-    return int(cursor.fetchone()[0])
+def _photos_in_range(conn: sqlcipher3.Connection, start: object, end: object) -> int:
+    row = conn.execute(
+        load_sql("internal/count_photos_between.sql"), {"start": start, "end": end}
+    ).fetchone()
+    return int(row[0]) if row else 0
 
 
 def run_count_events(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
@@ -60,11 +59,12 @@ def run_count_events(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
     or a true zero (photos exist, no event matches)."""
     params = _params(slots)
     rows = _rows(conn, "count_events", params)
-    if rows[0]["count"] > 0:
+    if rows and rows[0]["count"] > 0:
         return PlanResult(rows=rows, episode_ids=_episode_ids(conn, params))
-    if slots.unresolved and not (slots.places or slots.people):
+    # A zero with any unknown name is no answer, even when another name resolved.
+    if slots.unresolved:
         return PlanResult(decline="unknown_entity")
-    if slots.time is not None and _photos_in_range(conn, params) == 0:
+    if slots.time is not None and _photos_in_range(conn, params["start"], params["end"]) == 0:
         return PlanResult(decline="no_coverage")
     return PlanResult(rows=rows)
 
@@ -73,8 +73,11 @@ def run_count_photos(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
     """Count photos. A place filter has no photo-level link yet, so it gives no answer."""
     if slots.places:
         return PlanResult()
-    cursor = conn.execute(load_sql("queries/count_photos.sql"), _params(slots))
-    return PlanResult(rows=[{"count": cursor.fetchone()[0]}])
+    row = conn.execute(load_sql("queries/count_photos.sql"), _params(slots)).fetchone()
+    count = int(row[0]) if row else 0
+    if count == 0 and slots.unresolved:
+        return PlanResult(decline="unknown_entity")
+    return PlanResult(rows=[{"count": count}])
 
 
 def run_where_was_i(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:

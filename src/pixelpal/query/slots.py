@@ -42,71 +42,65 @@ _CUTOFF_SHORT = 90.0
 _CUTOFF_LONG = 85.0
 _SHORT_NAME = 4
 _TOKEN = re.compile(r"\w+")
-# Words of a count question that name no one: question, verb, preposition and time words.
-# What is left in the leftover after them is a name the gazetteer did not know.
-_NON_NAME_WORDS = frozenset(
+# A name follows one of these cue words (English only; Hinglish "ke saath" and "mein" put the
+# name BEFORE the cue and are not handled).
+_NAME_CUES = frozenset(["to", "at", "with", "meet", "met", "visit", "visited", "near", "in"])
+# Words that never start or continue a name: month, weekday, filler, pronoun, time word.
+_NOT_NAME = frozenset(
     [
-        "how",
-        "many",
-        "times",
-        "time",
-        "baar",
-        "events",
-        "event",
-        "outings",
-        "outing",
-        "days",
-        "day",
-        "did",
-        "do",
-        "does",
-        "was",
-        "were",
-        "am",
-        "is",
-        "i",
-        "me",
-        "my",
-        "we",
-        "go",
-        "went",
-        "going",
-        "visit",
-        "visited",
-        "meet",
-        "met",
-        "see",
-        "saw",
-        "seen",
-        "out",
-        "to",
-        "at",
-        "in",
-        "on",
-        "with",
-        "and",
-        "of",
         "the",
         "a",
         "an",
+        "my",
+        "our",
+        "your",
+        "his",
+        "her",
+        "their",
+        "me",
+        "us",
+        "you",
+        "him",
+        "them",
+        "it",
+        "i",
+        "we",
+        "and",
+        "or",
+        "of",
+        "on",
+        "in",
+        "at",
+        "to",
+        "with",
+        "for",
         "from",
         "since",
         "before",
         "after",
         "during",
-        "total",
-        "number",
         "last",
         "this",
         "next",
+        "ago",
+        "today",
+        "tomorrow",
+        "yesterday",
         "week",
         "weekend",
         "month",
         "year",
-        "yesterday",
-        "today",
-        "tomorrow",
-        "ago",
+        "day",
+        "days",
+        "time",
+        "times",
+        "friends",
+        "friend",
+        "family",
+        "everyone",
+        "someone",
+        "anyone",
+        "people",
         "january",
         "february",
         "march",
@@ -253,10 +247,27 @@ def _place(
         places.append(top)
 
 
-def _unresolved(leftover: str) -> str:
-    """Leftover words that are not question, time or filler words: a name that did not match."""
-    words = [w for w in leftover.split() if w not in _NON_NAME_WORDS and not w.isdigit()]
-    return " ".join(words)
+def _unresolved(tokens: list[str], covered: list[bool]) -> str:
+    """Names the gazetteer did not know: the run of words right after a name cue.
+
+    A run starts at a word that follows a cue, is not matched by a slot, and is not a month,
+    weekday, number or filler. It goes on while the next words pass the same test. Limits:
+    English cues only; a name after no cue (or a cue-less Hinglish name) is not found, so a
+    count question about it ends as a true zero, not as a decline.
+    """
+    names: list[str] = []
+    run: list[str] = []
+    for index, token in enumerate(tokens):
+        is_word = not covered[index] and token not in _NOT_NAME and not token.isdigit()
+        if is_word and (run or (index > 0 and tokens[index - 1] in _NAME_CUES)):
+            run.append(token)
+            continue
+        if run:
+            names.append(" ".join(run))
+            run = []
+    if run:
+        names.append(" ".join(run))
+    return " ".join(names)
 
 
 def extract_slots(text: str, gazetteer: Gazetteer) -> Slots:
@@ -283,5 +294,5 @@ def extract_slots(text: str, gazetteer: Gazetteer) -> Slots:
         places=tuple(places),
         ambiguous=tuple(ambiguous),
         leftover=leftover,
-        unresolved=_unresolved(leftover),
+        unresolved=_unresolved(tokens, covered),
     )

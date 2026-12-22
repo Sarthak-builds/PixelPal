@@ -168,3 +168,38 @@ def test_unresolved_empty_when_only_question_and_time_words(conn: sqlcipher3.Con
     slots = extract_slots("how many times did i go out in march 2026", build_gazetteer(conn))
 
     assert slots.unresolved == ""
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "how many birthdays did i have in 2025",
+        "how many trips did i take in 2025",
+        "how many times didn't i go to the beach in 2025",
+        "how many times did i go out with friends in march 2026",
+    ],
+)
+def test_unresolved_empty_when_unknown_word_is_not_in_a_name_position(
+    conn: sqlcipher3.Connection, question: str
+) -> None:
+    assert extract_slots(question, build_gazetteer(conn)).unresolved == ""
+
+
+def test_unresolved_holds_whole_name_when_name_has_many_words(
+    conn: sqlcipher3.Connection,
+) -> None:
+    slots = extract_slots(
+        "how many times did i visit red fort delhi in 2025", build_gazetteer(conn)
+    )
+
+    assert slots.unresolved == "red fort delhi"
+
+
+def test_unresolved_holds_only_unknown_name_when_other_name_resolves(
+    conn: sqlcipher3.Connection,
+) -> None:
+    add_place(conn, 10, "Goa", "Panaji")
+    slots = extract_slots("how many times did i go to goa with zed", build_gazetteer(conn))
+
+    assert [p.id for p in slots.places] == [10]
+    assert slots.unresolved == "zed"
