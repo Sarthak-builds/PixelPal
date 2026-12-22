@@ -105,6 +105,7 @@ def test_count_events_declines_when_no_match_and_no_place_or_person(
 def test_count_events_zero_when_known_place_has_no_match(conn: sqlcipher3.Connection) -> None:
     add_place(conn, 7)
     add_episode(conn, 1, 0, place=7)
+    add_episode(conn, 2, 25)  # a photo in the range, so the zero is real
 
     slots = Slots(places=(Slot("place", 7, "x", 100.0),), time=days(20, 30))
 
@@ -270,3 +271,47 @@ def test_episode_place_is_most_photos_when_mixed(conn: sqlcipher3.Connection) ->
         )
 
     assert RUNNERS["where_was_i"](conn, Slots()).rows[0]["place_id"] == 6
+
+
+def test_count_events_declines_unknown_entity_when_name_not_resolved(
+    conn: sqlcipher3.Connection,
+) -> None:
+    add_episode(conn, 1, 0)
+
+    result = RUNNERS["count_events"](conn, Slots(unresolved="moon base", time=days(20, 30)))
+
+    assert result.rows == []
+    assert result.decline == "unknown_entity"
+
+
+def test_count_events_declines_no_coverage_when_no_photos_in_range(
+    conn: sqlcipher3.Connection,
+) -> None:
+    add_place(conn, 7)
+    add_episode(conn, 1, 0, place=7)
+
+    result = RUNNERS["count_events"](conn, Slots(places=place_slot(7).places, time=days(20, 30)))
+
+    assert result.rows == []
+    assert result.decline == "no_coverage"
+
+
+def test_count_events_declines_no_coverage_when_no_entity_and_no_photos_in_range(
+    conn: sqlcipher3.Connection,
+) -> None:
+    add_episode(conn, 1, 0)
+
+    assert RUNNERS["count_events"](conn, Slots(time=days(20, 30))).decline == "no_coverage"
+
+
+def test_count_events_true_zero_when_photos_exist_but_no_episode_matches(
+    conn: sqlcipher3.Connection,
+) -> None:
+    add_place(conn, 7)
+    add_episode(conn, 1, 0, place=7)
+    add_episode(conn, 2, 25)  # a photo in the range, at no place
+
+    result = RUNNERS["count_events"](conn, Slots(places=place_slot(7).places, time=days(20, 30)))
+
+    assert result.rows == [{"count": 0}]
+    assert result.decline is None

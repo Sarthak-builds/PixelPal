@@ -210,6 +210,10 @@ def _m_year(match: re.Match[str], now: datetime) -> TimeRange:
     return _year_range(now, now.year + offset)
 
 
+def _m_bare_year(match: re.Match[str], now: datetime) -> TimeRange:
+    return _year_range(now, int(match.group(1)))
+
+
 def _m_christmas(_match: re.Match[str], now: datetime) -> TimeRange:
     return _christmas_range(now)
 
@@ -240,6 +244,7 @@ _MATCHERS: tuple[_Matcher, ...] = (
     (re.compile(r"\b(last|this)\s+month\b"), _m_month_offset),
     (re.compile(r"\b(last|this)\s+year\b"), _m_year),
     (re.compile(r"\b(this|last)\s+(morning|afternoon|evening|night)\b"), _m_time_of_day),
+    (re.compile(r"\b(?:in|during|of)\s+((?:19|20)\d{2})\b"), _m_bare_year),
     (re.compile(r"\btonight\b"), _m_tonight),
     (re.compile(r"\byesterday\b"), _m_yesterday),
     (re.compile(r"\btoday\b"), _m_today),

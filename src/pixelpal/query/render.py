@@ -12,6 +12,8 @@ from pixelpal.query.types import Answer, Chip, PlanResult, Slot, Slots
 Row = dict[str, Any]
 UNKNOWN_PLACE = "an unknown place"
 NOTHING = "I found nothing for that."
+UNKNOWN_ENTITY = "I do not know that place or person."
+NO_COVERAGE = "I have no photos from that period."
 OUT_OF_SCOPE = "I can't answer that yet."
 
 
@@ -80,6 +82,9 @@ def _body(intent: str, rows: list[Row]) -> str:
     return "\n".join([_HEAD[intent], *lines])
 
 
+_DECLINE = {"unknown_entity": UNKNOWN_ENTITY, "no_coverage": NO_COVERAGE}
+
+
 def _chips(slots: Slots) -> list[Chip]:
     chips = [Chip(s.kind, s.text, s.id) for s in (*slots.people, *slots.places)]
     if slots.time is not None:
@@ -98,7 +103,7 @@ def render(
 ) -> Answer:
     if intent == "out_of_scope":
         return Answer(OUT_OF_SCOPE, provenance_id=provenance_id)
-    text = _body(intent, plan.rows) if plan.rows else NOTHING
+    text = _body(intent, plan.rows) if plan.rows else _DECLINE.get(plan.decline or "", NOTHING)
     chips = _chips(slots)
     if slots.ambiguous:
         question, extra = _ambiguous(slots.ambiguous)

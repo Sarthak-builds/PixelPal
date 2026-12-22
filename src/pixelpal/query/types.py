@@ -19,6 +19,7 @@ Intent = Literal[
 ]
 INTENTS: tuple[str, ...] = get_args(Intent)  # one list of names: the Literal above
 SlotKind = Literal["person", "place"]
+DeclineReason = Literal["unknown_entity", "no_coverage"]
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,7 @@ class Slots:
     time: TimeRange | None = None
     leftover: str = ""  # words no slot took; they go to the image vector search
     ambiguous: tuple[Slot, ...] = field(default=())  # two candidates within 5 points
+    unresolved: str = ""  # leftover words that look like a name, so a name no slot matched
 
 
 @dataclass(frozen=True)
@@ -77,6 +79,7 @@ class PlanResult:
     episode_ids: tuple[int, ...] = ()
     fact_ids: tuple[int, ...] = ()
     photo_ids: tuple[str, ...] = ()
+    decline: DeclineReason | None = None  # why there are no rows; None means a plain "nothing"
 
 
 class QueryState(TypedDict, total=False):

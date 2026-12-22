@@ -47,14 +47,26 @@ def run_who_with(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
     return PlanResult(rows=_rows(conn, "who_with", params), episode_ids=_episode_ids(conn, params))
 
 
+def _photos_in_range(conn: sqlcipher3.Connection, params: dict[str, Any]) -> int:
+    cursor = conn.execute(
+        load_sql("internal/count_photos_between.sql"),
+        {"start": params["start"], "end": params["end"]},
+    )
+    return int(cursor.fetchone()[0])
+
+
 def run_count_events(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
+    """A zero is one of three results: unknown name (decline), no photos in range (decline),
+    or a true zero (photos exist, no event matches)."""
     params = _params(slots)
     rows = _rows(conn, "count_events", params)
-    if rows and rows[0]["count"] == 0 and not (slots.places or slots.people):
-        # Nothing was resolved to count, so zero is "no answer", not "0 events". A resolved
-        # place or person with zero matches stays a true zero.
-        return PlanResult(rows=[], episode_ids=())
-    return PlanResult(rows=rows, episode_ids=_episode_ids(conn, params))
+    if rows[0]["count"] > 0:
+        return PlanResult(rows=rows, episode_ids=_episode_ids(conn, params))
+    if slots.unresolved and not (slots.places or slots.people):
+        return PlanResult(decline="unknown_entity")
+    if slots.time is not None and _photos_in_range(conn, params) == 0:
+        return PlanResult(decline="no_coverage")
+    return PlanResult(rows=rows)
 
 
 def run_count_photos(conn: sqlcipher3.Connection, slots: Slots) -> PlanResult:
