@@ -18,6 +18,7 @@ from pixelpal.api.state import AppState, get_state
 from pixelpal.memory.people import InputError, PersonRow, correct, list_people
 from pixelpal.memory.people_views import FaceRef, person_face_samples, person_photo_counts
 from pixelpal.memory.place_views import PlaceSummary, list_places
+from pixelpal.memory.undo import UNDOABLE_OPS, undo_correction
 
 router = APIRouter()
 
@@ -39,22 +40,26 @@ def _as_id(text: str) -> int:
     return int(text)
 
 
-def _fragment(request: Request, text: str, kind: str, status: int) -> HTMLResponse:
-    """A result line for HTMX. `kind` is `ok` or `error` (CSS classes in app.css)."""
-    return templates.TemplateResponse(
-        request, "people_result.html", {"text": text, "kind": kind}, status_code=status
-    )
+def _fragment(
+    request: Request, text: str, kind: str, status: int, undo_id: int | None = None
+) -> HTMLResponse:
+    """A result line for HTMX. `kind` is `ok` or `error` (CSS classes in app.css).
+
+    `undo_id` is a correction id; the line then shows an Undo button for it.
+    """
+    context = {"text": text, "kind": kind, "undo_id": undo_id}
+    return templates.TemplateResponse(request, "people_result.html", context, status_code=status)
 
 
 async def _apply(request: Request, op: str, args: Mapping[str, Any], done: str) -> HTMLResponse:
     state: AppState = get_state(request)
     try:
-        await asyncio.to_thread(
+        correction_id = await asyncio.to_thread(
             correct, state.writer, op, relations=state.settings.state_relations, **args
         )
     except InputError as error:
         return _fragment(request, str(error), "error", 422)
-    return _fragment(request, done, "ok", 200)
+    return _fragment(request, done, "ok", 200, correction_id if op in UNDOABLE_OPS else None)
 
 
 def _merge_preview(conn: sqlcipher3.Connection, source: int, target: int) -> str:
@@ -128,3 +133,14 @@ async def rename_place(request: Request, place_id: int = Path(ge=1)) -> HTMLResp
     fields = await form_fields(request)
     args = {"place_id": place_id, "name": fields.get("name", "")}
     return await _apply(request, "rename_place", args, "Place name saved.")
+
+
+@router.post("/corrections/{correction_id}/undo", response_class=HTMLResponse)
+async def undo(request: Request, correction_id: int = Path(ge=1)) -> HTMLResponse:
+    state = get_state(request)
+    try:
+        await asyncio.to_thread(undo_correction, state.writer, correction_id)
+    except InputError as error:
+        return _fragment(request, str(error), "error", 422)
+    # Faces and places are re-derived by the next index run, not at once.
+    return _fragment(request, "Undone. Faces and places update at the next index run.", "ok", 200)
