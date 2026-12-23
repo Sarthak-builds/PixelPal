@@ -62,12 +62,12 @@ def test_read_run_returns_same_record(tmp_path: Path) -> None:
     "text",
     [
         f"hash {HEX_HASH} in report",
-        "windows path C:\\Users\\me\\photos in report",
-        "posix path /Users/me/photos in report",
+        "windows path C:\\Users\\me\\files in report",
+        "posix path /Users/me/files in report",
         "phone 123456789012 in report",
     ],
 )
-def test_report_has_no_photo_id_or_path(text: str) -> None:
+def test_report_has_no_content_hash_or_path(text: str) -> None:
     with pytest.raises(ValueError):
         assert_clean_report(text)
 

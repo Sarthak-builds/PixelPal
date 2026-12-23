@@ -41,15 +41,12 @@ def writer(db: tuple[Path, str]) -> Iterator[Writer]:
 def seed_job(
     writer: Writer, content_hash: str, status: str, changed_at: datetime, attempts: int = 0
 ) -> None:
-    """A photo with one `exif` job in the given state, last changed at `changed_at`."""
+    """One `parse` job in the given state, last changed at `changed_at`."""
 
     def add(conn: sqlcipher3.Connection) -> None:
         conn.execute(
-            "insert into photos (content_hash, recorded_at) values (?, ?)", (content_hash, "x")
-        )
-        conn.execute(
             "insert into jobs (content_hash, stage, model_id, status, attempts, updated_at_utc) "
-            "values (?, 'exif', 'exif-v1', ?, ?, ?)",
+            "values (?, 'parse', 'parse-v1', ?, ?, ?)",
             (content_hash, status, attempts, utc_text(changed_at)),
         )
 
@@ -105,7 +102,7 @@ def test_claim_marks_job_running_and_counts_attempt_when_job_is_pending(
     seed_job(writer, "a", "pending", NOW - timedelta(hours=1))
     seed_job(writer, "b", "pending", NOW - timedelta(hours=1))
 
-    jobs = writer.submit(lambda conn: claim(conn, "exif", "exif-v1", 1, NOW)).result()
+    jobs = writer.submit(lambda conn: claim(conn, "parse", "parse-v1", 1, NOW)).result()
 
     assert [(job.content_hash, job.attempts) for job in jobs] == [("a", 1)]
     assert (job_status(db, "a"), job_status(db, "b")) == ("running", "pending")
@@ -115,12 +112,12 @@ def test_claim_returns_nothing_when_no_job_is_pending(writer: Writer) -> None:
     seed_job(writer, "a", "done", NOW - timedelta(hours=1))
     seed_job(writer, "b", "failed", NOW - timedelta(hours=1))
 
-    assert writer.submit(lambda conn: claim(conn, "exif", "exif-v1", 32, NOW)).result() == []
+    assert writer.submit(lambda conn: claim(conn, "parse", "parse-v1", 32, NOW)).result() == []
 
 
 def test_finish_marks_job_done_when_it_was_claimed(db: tuple[Path, str], writer: Writer) -> None:
     seed_job(writer, "a", "pending", NOW - timedelta(hours=1))
-    (job,) = writer.submit(lambda conn: claim(conn, "exif", "exif-v1", 1, NOW)).result()
+    (job,) = writer.submit(lambda conn: claim(conn, "parse", "parse-v1", 1, NOW)).result()
 
     writer.submit(lambda conn: finish(conn, job, NOW)).result()
 
@@ -131,7 +128,7 @@ def test_failed_job_returns_to_pending_when_attempts_are_left(
     db: tuple[Path, str], writer: Writer
 ) -> None:
     seed_job(writer, "a", "pending", NOW - timedelta(hours=1))
-    (job,) = writer.submit(lambda conn: claim(conn, "exif", "exif-v1", 1, NOW)).result()
+    (job,) = writer.submit(lambda conn: claim(conn, "parse", "parse-v1", 1, NOW)).result()
 
     outcome = writer.submit(lambda conn: fail(conn, job, NOW)).result()
 
@@ -143,13 +140,13 @@ def test_job_stays_failed_when_the_third_attempt_fails(
     db: tuple[Path, str], writer: Writer
 ) -> None:
     seed_job(writer, "a", "pending", NOW - timedelta(hours=1), attempts=2)  # two tries are used
-    (job,) = writer.submit(lambda conn: claim(conn, "exif", "exif-v1", 1, NOW)).result()
+    (job,) = writer.submit(lambda conn: claim(conn, "parse", "parse-v1", 1, NOW)).result()
 
     outcome = writer.submit(lambda conn: fail(conn, job, NOW)).result()
 
     assert (outcome, job_status(db, "a")) == ("failed", "failed")
     assert (
-        writer.submit(lambda conn: claim(conn, "exif", "exif-v1", 32, NOW)).result() == []
+        writer.submit(lambda conn: claim(conn, "parse", "parse-v1", 32, NOW)).result() == []
     )  # never again
 
 
@@ -157,7 +154,7 @@ def test_released_job_keeps_its_attempt_count_when_no_file_is_present(
     db: tuple[Path, str], writer: Writer
 ) -> None:
     seed_job(writer, "a", "pending", NOW - timedelta(hours=1))
-    (job,) = writer.submit(lambda conn: claim(conn, "exif", "exif-v1", 1, NOW)).result()
+    (job,) = writer.submit(lambda conn: claim(conn, "parse", "parse-v1", 1, NOW)).result()
 
     writer.submit(lambda conn: release(conn, job, NOW)).result()
 
@@ -168,4 +165,4 @@ def test_count_ready_counts_pending_jobs_for_a_plain_stage(writer: Writer) -> No
     seed_job(writer, "a" * 64, "pending", NOW)
     seed_job(writer, "b" * 64, "done", NOW)
 
-    assert writer.submit(lambda c: count_ready(c, "exif", "exif-v1")).result() == 1
+    assert writer.submit(lambda c: count_ready(c, "parse", "parse-v1")).result() == 1

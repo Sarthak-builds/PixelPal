@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 2. Project
 PixelPal is becoming a local, Windows-first, English-only memory for files (docx, pdf, xlsx, pptx, md, txt, code). It builds typed, versioned facts in one encrypted SQLite file and answers which-file, who, when, and which-version questions with sources. It is also an AI-engineering project for memory companies, and a learning project: the owner learns each concept while building it. ADR 0026 replaced the photo product (archive tag `archive/photo-people-core-v1`).
 Build order: phases 16→21 (release 1), then 22–23 (release 2); photos are phase 24 (see `context/project-overview.md`). Photo phases 00–15 are history.
-Status: code is built phase by phase (see the tracker). ADRs 0001–0032 record the final choices; photo-era code leaves in phase 16. A choice with no ADR is still **proposed**. Spikes S1 to S4 and S6 gate some ADRs.
+Status: code is built phase by phase (see the tracker). ADRs 0001–0032 record the final choices; photo-era code left in phase 16. A choice with no ADR is still **proposed**. Spikes S1 to S4 and S6 gate some ADRs.
 
 ## 3. Context map
 Session start: read `context/progress-tracker.md` and the active spec only. Read everything else only when the task needs it, and only the relevant section.
@@ -27,34 +27,26 @@ Session start: read `context/progress-tracker.md` and the active spec only. Read
 | `docs/learning/` | `/teach` workspace (mission, lessons, records) and owner's notes | a `/teach` session only |
 
 ## 4. Stack
-Python 3.12 with uv. SQLite with SQLCipher, sqlite-vec, FTS5. `gte-modernbert-base` int8 ONNX (ADR 0031), MarkItDown + `pypdfium2`, GLiNER. FastAPI + Jinja2 + HTMX. Local only, English only (ADR 0027). Details and fallbacks: `architecture.md` "File memory architecture". A package with no approval in the tracker is not installed.
+Python 3.12 with uv. SQLite with SQLCipher, sqlite-vec, FTS5. `gte-modernbert-base` int8 ONNX (ADR 0031), MarkItDown + `pypdfium2`, GLiNER (models and parsers arrive in phases 17 to 19; not installed yet). FastAPI + Jinja2 + HTMX. Local only, English only (ADR 0027). Details and fallbacks: `architecture.md` "File memory architecture". A package with no approval in the tracker is not installed.
 
 ## 5. Commands
-`pyproject.toml` exists. No Makefile exists. Built `pp` commands: `init`, `doctor`, `backup`, `recover`, `scan`, `index`, `consolidate`, `ask`, `people`, `review`, `correct`, `places`, `episodes`, `explain`, `forget`, `facts`, `serve`, `launcher`, `eval`. Photo commands (`people`, `places`, `episodes`, `review`, photo `ask`, `consolidate`) leave in phase 16; `pp files` arrives in phase 17. The lines below show the photo-era commands until then. **Update them when a command changes.**
+`pyproject.toml` exists. No Makefile exists. Built `pp` commands: `init`, `doctor`, `backup`, `recover`, `serve`, `launcher`, `eval`. `pp scan`, `index` and `files` arrive in phase 17. **Update this list when a command changes.**
 ```
 setup:            uv sync
 run stack:        (none; one process)
+create database:  uv run pp init             # new encrypted database and recovery code; applies migrations
 run API/UI:       uv run pp serve            # http://127.0.0.1:8000, opens the browser with a one-time token
 launcher:         uv run pp launcher         # needs `uv sync --extra launcher`; hotkey from PP_LAUNCHER_HOTKEY
-run worker:       uv run pp scan && uv run pp index   # index runs exif, thumb, embed_img, faces, places, then consolidate (people, episodes, places in one step; each fact step alone, stops at the first failure), then embeds changed fact texts into `vec_txt_fact`; places waits when PP_PLACES_REFERENCE_PATH has no file; stops when no job is pending
-ask:              uv run pp ask "<question>" [--year N] [--limit N] [--new]   # English or Hinglish; answer text, photo ids, chips, "Sources: pp explain answer <id>"
-people:           uv run pp people [--all]   # persons: id, name, face count, self, aliases (counts only)
-review:           uv run pp review [--limit N]   # answer open review items; no answer, no change
-correct:          uv run pp correct rename|add-alias|merge|split|assign|not-this-person|confirm-self|set-place|rename-place|confirm-fact|reject-fact|retract-fact|state ...
-places:           uv run pp places [--limit N]   # places: id, name, kind, episode count, photo count; then locality-only and no-place photo counts (no coordinates)
-episodes:         uv run pp episodes [--limit N]   # episodes, newest first: id, start_utc, end_utc, photo count, place or -, person count (no coordinates)
-facts:            uv run pp facts [--limit N]   # current facts: id, predicate, subject, object (ids), tier, support; no values
-explain:          uv run pp explain <kind> <id>   # provenance tree down to photo ids (no paths, no numbers)
-forget:           uv run pp forget photo|person <id> [--yes]   # hard delete, tombstone, audit; run pp consolidate after
+backup, recover:  uv run pp backup   |   uv run pp recover
+doctor:           uv run pp doctor
 run frontend:     served by the API (Jinja2 + HTMX)
 unit tests:       uv run pytest -m "not integration"
 one test:         uv run pytest tests/unit/test_x.py::test_name
 integration:      uv run pytest -m integration
 lint + types:     uv run ruff check . && uv run mypy src
 format:           uv run ruff format .
-data / eval:      uv run pp eval --tier 2   # synthetic smoke + 7 gates (eval/gates.toml), exit 1 on a failed gate; run from the repo checkout; arms: uv run python -m eval.run_arms
-migrations:       applied by uv run pp init (sql/schema/NNNN_*.sql, never edit applied files)
-doctor:           uv run pp doctor
+data / eval:      uv run pp eval --tier 2   # "no gates yet" until phase 17; run from the repo checkout
+migrations:       applied by pp init, serve and launcher (sql/schema/NNNN_*.sql, never edit applied files)
 ```
 
 ## 6. AI workflow rules
@@ -64,7 +56,7 @@ doctor:           uv run pp doctor
    - **AI:** explain the concept in ≤ 5 lines with a source reference before each red→green step.
    - **You-test:** explain, give the test list, then wait for my tests.
    - **You:** give hints and review only. Give no solution unless I ask.
-4. Learn while building. For each new concept: name it, give its source, and show the file where it lives. After each red→green cycle, ask me one short question that checks I understand the code. Explain the code, not only the result.
+4. Build first, learn later. Until v1 (release 1, phases 16→21) is complete, do not teach and do not ask check questions, and run every ticket in mode AI. This overrides the teaching part of rule 3. After v1, we go through the code, architecture and concepts step by step.
 5. Plan first for anything larger than one small edit. Wait for approval.
 6. TDD: one failing test, minimum code, refactor. Show the test fail first.
 7. Verify before "done": run tests and lint, show the output. Never say "done" without output.
@@ -113,12 +105,13 @@ doctor:           uv run pp doctor
 - Never execute LLM-generated code. An LLM never writes memory rows or SQL.
 - Never delete, skip, or weaken a test to make it pass.
 - No new dependency without my approval.
-- Never read, print, or commit `.env`, secrets, keys, or real gallery data.
+- Never read, print, or commit `.env`, secrets, keys, or the owner's real files and databases.
 - Never invent metrics. Write `not measured` until a real run gives the value.
 - No hard-coded model IDs or prices. Put them in config.
 - No feature "for later". No P2 work before its phase.
 - Never edit an applied migration. Add a new one.
 - Never store a raw ID number.
+- Never open, migrate or delete the photo-era database, key or backups.
 - Do not decide a framework alone. Frameworks are decided in a grill session and recorded as an ADR.
 
 ## 10. Security boundaries

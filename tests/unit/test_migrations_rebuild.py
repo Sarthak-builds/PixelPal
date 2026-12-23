@@ -21,6 +21,12 @@ def schema_up_to(target: Path, last: int) -> Path:
     return target
 
 
+def rebuilt(conn: sqlcipher3.Connection) -> Path:
+    """The schema up to 0021, in a folder beside the database."""
+    database = Path(conn.execute("pragma database_list").fetchone()[2])
+    return schema_up_to(database.parent / "rebuilt", 21)
+
+
 def sequence(conn: sqlcipher3.Connection, table: str) -> int:
     row = conn.execute("select seq from sqlite_sequence where name = ?", (table,)).fetchone()
     return int(row[0]) if row else 0
@@ -44,7 +50,7 @@ def test_corrections_keep_rows_and_ids_when_migration_0020_runs(
     old_conn.commit()
     before = old_conn.execute("select * from corrections order by id").fetchall()
 
-    migrate(old_conn, SCHEMA)
+    migrate(old_conn, rebuilt(old_conn))
 
     assert old_conn.execute("select * from corrections order by id").fetchall() == before
 
@@ -59,7 +65,7 @@ def test_corrections_next_id_is_new_when_migration_0020_runs(
     old_conn.commit()
     old_max = old_conn.execute("select max(id) from corrections").fetchone()[0]
 
-    migrate(old_conn, SCHEMA)
+    migrate(old_conn, rebuilt(old_conn))
     cursor = old_conn.execute(
         "insert into corrections (op, payload, created_at)"
         " values ('rename', '{}', '2026-01-02T00:00:00Z')"
@@ -80,7 +86,7 @@ def test_corrections_stay_append_only_when_migration_0020_ran(
         " values ('rename', '{}', '2026-01-01T00:00:00Z')"
     )
     old_conn.commit()
-    migrate(old_conn, SCHEMA)
+    migrate(old_conn, rebuilt(old_conn))
 
     with pytest.raises(sqlcipher3.Error, match="append-only"):
         old_conn.execute(statement)
@@ -103,7 +109,7 @@ def test_review_items_keep_rows_and_ids_when_migration_0021_runs(
     add_review_items(old_conn)
     before = old_conn.execute("select * from review_items order by id").fetchall()
 
-    migrate(old_conn, SCHEMA)
+    migrate(old_conn, rebuilt(old_conn))
 
     assert old_conn.execute("select * from review_items order by id").fetchall() == before
 
@@ -114,7 +120,7 @@ def test_review_items_next_id_is_new_when_migration_0021_runs(
     add_review_items(old_conn)
     old_seq = old_conn.execute("select max(id) from review_items").fetchone()[0]
 
-    migrate(old_conn, SCHEMA)
+    migrate(old_conn, rebuilt(old_conn))
     cursor = old_conn.execute(
         "insert into review_items (kind, dedupe_key, payload, created_at)"
         " values ('home', 'd', '{}', '2026-01-02T00:00:00Z')"
@@ -128,7 +134,7 @@ def test_review_items_keep_unique_kind_and_key_when_migration_0021_ran(
     old_conn: sqlcipher3.Connection,
 ) -> None:
     add_review_items(old_conn)
-    migrate(old_conn, SCHEMA)
+    migrate(old_conn, rebuilt(old_conn))
 
     with pytest.raises(sqlcipher3.IntegrityError):
         old_conn.execute(

@@ -1,0 +1,22 @@
+import pytest
+from eval.metrics.facts import fact_score
+
+
+def test_precision_is_share_of_derived_facts_that_are_true() -> None:
+    score = fact_score({"a", "b", "c", "d"}, {"a", "b", "c", "x"})
+
+    assert (score.derived, score.correct) == (4, 3)
+    assert score.precision == pytest.approx(0.75)
+    assert score.junk_rate == pytest.approx(0.25)
+    assert score.recall == pytest.approx(0.75)
+
+
+def test_precision_is_none_when_no_fact_was_derived() -> None:
+    score = fact_score(set(), {"a"})
+
+    assert score.precision is None and score.junk_rate is None
+    assert score.recall == 0.0
+
+
+def test_recall_is_none_when_nothing_is_true() -> None:
+    assert fact_score({"a"}, set()).recall is None

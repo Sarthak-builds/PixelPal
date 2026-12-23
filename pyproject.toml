@@ -1,19 +1,14 @@
 [project]
 name = "pixelpal"
 version = "0.0.0"
-description = "A local, Windows-first memory for a personal photo gallery."
+description = "A local, Windows-first memory for your files."
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "dateparser>=1.5.1",
     "fastapi>=0.168.0",
     "jinja2>=3.1.6",
     "keyring>=25.7.0",
     "numpy>=2.5.5",
-    "pillow>=13.0.0",
-    "pillow-heif>=1.9.0",
     "pydantic-settings",
-    "rapidfuzz>=3.14.7",
-    "scipy>=1.18.1",
     "sqlcipher3-wheels>=0.5.7",
     "sqlite-vec>=0.1.9",
     "typer>=0.29.3",
@@ -25,17 +20,6 @@ dependencies = [
 pp = "pixelpal.cli:app"
 
 [project.optional-dependencies]
-# Real embedder only (ADR 0009). Off by default so unit tests start fast: uv sync --extra embed
-embed = [
-    "sentence-transformers>=6.3.0",
-    "torch>=2.11.0",
-    "torchvision",
-]
-
-# Real face engine only (ADR 0009): YuNet + SFace through OpenCV. uv sync --extra faces
-faces = [
-    "opencv-python-headless>=4.10.0",
-]
 launcher = [
     "pywebview>=6.2.1",
 ]
@@ -60,16 +44,6 @@ pythonpath = ["."]
 addopts = "-ra"
 markers = ["integration: needs a model, a GPU, Docker, or a desktop"]
 
-[tool.uv.sources]
-# CUDA 12.8 build of torch (spike S2). The default PyPI build is CPU only on Windows.
-torch = { index = "pytorch-cu128" }
-torchvision = { index = "pytorch-cu128" }
-
-[[tool.uv.index]]
-name = "pytorch-cu128"
-url = "https://download.pytorch.org/whl/cu128"
-explicit = true
-
 [tool.coverage.run]
 source = ["src"]
 
@@ -93,10 +67,6 @@ plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
 module = "sqlite_vec"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = "scipy.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

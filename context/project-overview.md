@@ -33,7 +33,7 @@ Targets are proposed in the research and the grill. **Values are filled in only 
 | Version-chain precision (synthetic) | ≥ 0.9 | not measured |
 | Organiser undo restores every moved file | 100% | not measured |
 | Query latency p95, warm, model time included | < 500 ms | not measured |
-| Model download (embedder, int8) | ≤ 350 MB | about 150 MB, ADR 0031 (file size, not installed size) |
+| Model download (embedder, int8) | ≤ 350 MB | not measured |
 | Indexing speed per 1,000 files, CPU | set after first run | not measured |
 
 ## Core user flows

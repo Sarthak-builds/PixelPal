@@ -49,7 +49,7 @@ Delivers: one function `classify_path(path) -> include | skip(reason)`.
 ### 17.2 Migration 0032: file tables — AI
 **Blocked by:** 16.5.
 Tests: 1. test_migrate_creates_file_tables_when_0032_applies 2. test_file_id_is_unique_per_volume 3. test_file_version_links_to_file.
-Build: `sql/schema/0032_files.sql` (`roots`, `files`, `file_versions`, `file_texts` with `status` and `reason`).
+Build: `sql/schema/0032_files.sql` (`roots`, `files`, `file_versions`, `file_texts` with `status` and `reason`). Migration 0031 keeps a `files` table with photo-era columns: 0032 drops it first, and `select_present_file.sql` follows the new table.
 Delivers: tables for L0.
 
 ### 17.3 Scanner — AI

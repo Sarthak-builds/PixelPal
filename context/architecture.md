@@ -6,7 +6,7 @@ Reasons for choices go to `adr/`. Acceptance criteria go to `feature-specs/`. UI
 > **Archived (ADR 0025):** OCR, documents and ID masking, the PIN and reveal, the sensitive tier, and text embedding of photos. The code is in tag `archive/documents-and-text-v1`. See `docs/archive.md`.
 
 ## File memory architecture (ADR 0026 to 0032)
-From 2026-12-24 the target is a file memory. Sections 0 to 12 below describe the photo era until phase 16 removes it. Where they disagree with this block, this block wins.
+From 2026-12-24 the target is a file memory. Sections 0 to 12 below describe the photo era; phase 16 removed that code. Where they disagree with this block, this block wins.
 
 **Pipeline** (one job per stage, keyed by `(content_hash, stage, model_id)`):
 `scan → parse → redact → chunk → embed + FTS → extract facts → query / forget / organise`

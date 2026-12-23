@@ -19,11 +19,6 @@
   box-shadow: var(--shadow-overlay), inset 0 1px 0 color-mix(in srgb, var(--glass-edge) var(--glass-edge-alpha), transparent);
 }
 
-/* Wizard card: more air around content, same window radius as the launcher. */
-.glass-card {
-  padding: var(--space-24);
-}
-
 /* Chips sit on a glass layer; they stay small and do not cast a second shadow. */
 .glass-chip {
   border-radius: var(--radius-chip);

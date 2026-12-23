@@ -27,7 +27,7 @@ def test_request_rejected_when_host_is_not_loopback(state: AppState) -> None:
 
 
 def test_request_rejected_when_no_cookie(anon: TestClient) -> None:
-    assert anon.get("/thumb/" + "a" * 64).status_code == 401
+    assert anon.get("/").status_code == 401
 
 
 def test_post_rejected_when_csrf_header_missing(client: TestClient) -> None:
@@ -43,3 +43,10 @@ def test_security_headers_set_when_page_served(client: TestClient) -> None:
     headers = client.get("/").headers
     assert headers["x-content-type-options"] == "nosniff"
     assert "frame-ancestors 'none'" in headers["content-security-policy"]
+
+
+def test_api_serves_the_start_page_when_no_files_are_indexed(client: TestClient) -> None:
+    page = client.get("/")
+
+    assert page.status_code == 200
+    assert "No files are indexed yet." in page.text

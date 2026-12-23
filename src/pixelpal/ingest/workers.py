@@ -70,16 +70,14 @@ async def run_stage[R](
 
 def _claim_batch[R](
     conn: sqlcipher3.Connection, stage: Stage[R], limit: int, now: datetime, after: str
-) -> list[tuple[Job, Path | str | None]]:
-    """Each job comes with its input: a file path, or the stored text for a text stage."""
+) -> list[tuple[Job, Path | None]]:
+    """Each job comes with its input file, or None when no file is present."""
     jobs = claim(conn, stage.name, stage.model_id, limit, now, after)
-    wants_text = bool(getattr(stage, "needs_text", False))
-    text_sql = str(getattr(stage, "input_sql", "internal/select_place_input.sql"))
-    sql = text_sql if wants_text else "internal/select_present_file.sql"
-    found: list[tuple[Job, Path | str | None]] = []
+    sql = load_sql("internal/select_present_file.sql")
+    found: list[tuple[Job, Path | None]] = []
     for job in jobs:
-        row = conn.execute(load_sql(sql), (job.content_hash,)).fetchone()
-        found.append((job, None if row is None else row[0] if wants_text else Path(row[0])))
+        row = conn.execute(sql, (job.content_hash,)).fetchone()
+        found.append((job, None if row is None else Path(row[0])))
     return found
 
 
@@ -87,20 +85,17 @@ async def _process[R](
     writer: Writer,
     stage: Stage[R],
     job: Job,
-    path: Path | str | None,
+    path: Path | None,
     now: Callable[[], datetime],
     report: StageReport,
 ) -> None:
     if path is None:
-        # No input (no present file, or no stored text yet): the job waits, it did not fail.
+        # No input (no present file): the job waits, it did not fail.
         await _submit(writer, lambda conn: release(conn, job, now()))
         report.no_file += 1
         return
     try:
-        if isinstance(path, str):  # a text stage: the stored text is the input
-            source = SourceFile(Path(), path.encode("utf-8"), now())
-        else:
-            source = await asyncio.to_thread(_read_source, path)
+        source = await asyncio.to_thread(_read_source, path)
         result = await asyncio.to_thread(stage.compute, source)
     except Exception as error:  # noqa: BLE001 - a stage may raise anything: record the failed attempt
         # Only the hash, the stage and the error type are logged: never the path (ADR 0010).

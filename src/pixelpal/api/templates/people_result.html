@@ -1,2 +1,0 @@
-<p class="result-line {{ kind }}" role="{{ 'alert' if kind == 'error' else 'status' }}">{{ text }}
-{% if undo_id %}<button type="button" hx-post="/corrections/{{ undo_id }}/undo" hx-target="closest p" hx-swap="outerHTML">Undo</button>{% endif %}</p>

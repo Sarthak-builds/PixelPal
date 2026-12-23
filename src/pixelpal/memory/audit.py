@@ -1,7 +1,7 @@
 """The append-only audit log (ADR 0015; architecture.md section 9).
 
 A row holds time, route, a keyed HMAC of the request, a result count and a status. It never holds
-query text, photo content or names. Call these inside one writer job.
+query text, file content or names. Call these inside one writer job.
 """
 
 import hashlib

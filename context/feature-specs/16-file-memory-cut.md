@@ -1,5 +1,5 @@
 # 16 — Cut and replace (photo product to file memory)
-- status: not started (spec and ADRs written 2026-12-24)
+- status: built (16.1 to 16.7); committed; owner review open
 - branch: phase/16-file-memory-cut (from main at PR #33)
 - arch: architecture.md "File memory architecture"
 - adr: 0026 (replace), 0027 (local, English), 0028 (data model), 0029 (redaction), 0030 (organiser, MCP), 0031 (embedder), 0032 (packaging)
@@ -16,7 +16,9 @@ Remove the photo product from the main line and leave a clean, green base for th
 In: tag; delete photo modules, tests, SQL, templates, wizard steps, photo query intents, photo eval generator and gates; new default DB file and keyring entry; migration 0031; `pp` help text; README and CLAUDE.md sync (done with this spec).
 Out: any new file feature (phase 17). The landing site text (the owner writes the "moved" notice). Pushing the tag (needs the owner's yes).
 Remove list (module level, confirmed by grep in 16.1): `perception/` face and image-embedding code, `memory/{people*,faces_assign,episodes*,places*,home*,trips*}`, `query/{find_photos,intents_photos,intents_episodes}`, photo ingest stages, `api/` People, Photos, face editor and wizard photo pages, `setup/` photo steps, `reference_records.py`, `scripts/build_reference.py`, `faces`, `embed`, `ocr` extras.
-Keep list: `db/`, `security/`, `ingest/jobs.py` and `workers.py` (stage-agnostic parts), `memory/{facts,predicates,provenance,derivations,corrections,undo,forget*,audit,review,service}` (photo predicates removed), `query/{plan,normalize,slots,fuse,render,log,sessions,runner}` (photo intents removed), `api/` shell and token, `launcher/`, `cli.py`, `doctor.py`, `eval/` harness.
+Keep list: `db/`, `security/`, `ingest/jobs.py` and `workers.py` (stage-agnostic parts), `memory/{facts,predicates,derivations,audit}` (predicate registry empty until phase 19), `db/tombstones.py`, `query/fuse.py`, `api/` shell and token, `launcher/`, `cli.py`, `doctor.py`, `eval/` harness (`tiers`, `gates`, `runs`, general metrics).
+Removed after the spec was written (owner 2026-12-24 for the four commands; the rest follows because it acted only on photos or on Hinglish): `pp forget`, `explain`, `correct`, `facts` and `memory/{forget*,provenance,corrections,undo,review,service}` (phases 19 and 20 build them for files); `query/{plan,normalize,slots,render,log,sessions,runner}` (phase 18); `ingest/hashing.py` (phase 17); `setup/` and the `config.toml` source (wizard only); `eval/world_db`, `scoring`.
+The guard test skips applied migrations, their rebuild test, and `tests/unit/content_rows.py` (until 16.5).
 
 ## Acceptance criteria
 - Given the repo after the cut, when searched, then no module, SQL file, template or CLI command mentions faces, people, places, episodes, EXIF, camera or photos (except docs marked archived).
@@ -45,20 +47,20 @@ Delivers: `src/` holds no photo perception, people, places or episodes code.
 
 ### 16.3 Remove photo query, API, wizard and launcher results — AI
 **Blocked by:** 16.1.
-Tests: 1. test_api_starts_when_no_photo_routes_exist 2. test_cli_help_lists_no_photo_command.
+Tests: 1. test_api_serves_the_start_page_when_no_files_are_indexed 2. test_cli_help_lists_only_kept_commands.
 Build: delete photo intents and pages; keep the API shell, token, launcher shell and CLI shell.
 Delivers: `pp serve` starts with an empty home page; `pp --help` shows only kept commands.
 
 ### 16.4 New defaults: DB file and keyring entry — AI
 **Blocked by:** 16.2, 16.3.
-Tests: 1. test_init_creates_new_db_when_old_photo_db_exists 2. test_init_never_opens_old_db_path 3. test_keyring_entry_name_differs_from_photo_era.
-Build: `config.py` defaults (new DB file name, new keyring account), `pp init`, `pp doctor` text.
+Tests: 1. test_init_creates_new_db_when_old_database_exists 2. test_init_never_opens_old_db_path 3. test_keyring_entry_name_differs_from_earlier_product 4. test_backup_keeps_earlier_snapshots_when_pruning.
+Build: `config.py` default `memory.db`, keyring accounts `file-db-key` and `file-id-hmac-key`, backup names `memory-*.db` (so pruning never deletes an earlier snapshot).
 Delivers: a clean profile for the file memory.
 
 ### 16.5 Migration 0031 drops photo tables — AI
 **Blocked by:** 16.4.
 Tests: 1. test_migrate_drops_photo_tables_when_0031_applies 2. test_migrate_rejects_file_when_checksum_changed (existing) 3. test_forget_audit_survives_when_photo_tables_dropped.
-Build: `sql/schema/0031_drop_photo_tables.sql`. Do not edit 0001–0030.
+Build: `sql/schema/0031_drop_photo_tables.sql`. Do not edit 0001–0030. It must also rebuild `files` and `jobs` (their rows point at `photos`) and widen the `tombstones.kind` check (today `photo`, `faces`, `document`). Then delete `tests/unit/content_rows.py` and its guard exclusion.
 Delivers: a DB with only the kept tables.
 
 ### 16.6 Eval cut — AI
@@ -74,7 +76,7 @@ Build: README, CLAUDE.md (project, stack, commands, security wording), `docs/arc
 Delivers: docs match the code. Spec drift is resolved in the same branch (CLAUDE.md §6.11).
 
 ## Interfaces
-None new. `pp` commands that stay: `init`, `doctor`, `backup`, `recover`, `serve`, `launcher`, `eval`, `forget`, `explain`, `correct`, `facts`.
+None new. `pp` commands that stay: `init`, `doctor`, `backup`, `recover`, `serve`, `launcher`, `eval`.
 
 ## Security notes
 The old photo DB and its key are not opened, read or deleted. The tag push needs the owner's yes. No raw ID number is stored (ADR 0029 starts in phase 17).

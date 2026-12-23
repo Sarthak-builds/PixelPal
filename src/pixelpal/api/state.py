@@ -12,7 +12,6 @@ from fastapi import Request
 from pixelpal.api.guard import LaunchSessions
 from pixelpal.config import Settings
 from pixelpal.db.writer import Writer
-from pixelpal.perception.embedder import Embedder
 
 T = TypeVar("T")
 
@@ -21,8 +20,6 @@ T = TypeVar("T")
 class AppState:
     settings: Settings
     writer: Writer
-    hmac_key: bytes
-    embedder_factory: Callable[[], Embedder]
     clock: Callable[[], datetime]
     registry: LaunchSessions = field(default_factory=LaunchSessions)
 

@@ -10,11 +10,10 @@ from typing import Any
 import uvicorn
 
 from pixelpal.api.app import create_app
-from pixelpal.api.gateway import Gateway
 from pixelpal.api.state import AppState
 
 READY_WAIT_SECONDS = 10.0
-ASGIApp = Any  # any ASGI callable: the main app or the gateway
+ASGIApp = Any  # any ASGI callable
 
 
 class PortBusyError(RuntimeError):
@@ -64,14 +63,3 @@ def serve(state: AppState, opener: Callable[[str], object] = webbrowser.open) ->
         url=launch_url(state),
         opener=opener,
     )
-
-
-def serve_gateway(gateway: Gateway, opener: Callable[[str], object] = webbrowser.open) -> None:
-    """The first-run entry: the wizard until setup is complete, then the normal app."""
-    s = gateway.ctx.settings()
-    token = gateway.ctx.registry.new_launch_token()
-    url = f"http://{s.serve_host}:{s.serve_port}/auth?token={token}"
-    try:
-        serve_app(gateway, host=s.serve_host, port=s.serve_port, url=url, opener=opener)
-    finally:
-        gateway.close()

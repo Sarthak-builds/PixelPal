@@ -1,6 +1,6 @@
 """Run records, JSON and JSONL writers, and the markdown report guard shared by the evals.
 
-Reports are committed, so the guard refuses anything that looks like a photo hash,
+Reports are committed, so the guard refuses anything that looks like a content hash,
 a local path, or a 12-digit number (a raw ID number). Nothing private is printed.
 """
 
@@ -15,7 +15,7 @@ DEFAULT_OUT_DIR = Path("eval/results")
 RUN_QUESTION_FIELDS = ("category", "question_id", "score", "correct")
 
 _FORBIDDEN: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("photo hash", re.compile(r"\b[0-9a-fA-F]{64}\b")),
+    ("content hash", re.compile(r"\b[0-9a-fA-F]{64}\b")),
     ("windows path", re.compile(r"\b[A-Za-z]:[\\/]")),
     ("posix path", re.compile(r"(?:^|[\s`(\"'=])/[\w.-]+/")),
     ("12-digit number", re.compile(r"(?<!\d)\d{12}(?!\d)")),

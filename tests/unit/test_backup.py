@@ -27,7 +27,7 @@ def test_backup_keeps_three_snapshots_when_run_four_times(tmp_path: Path) -> Non
     for _ in range(4):
         backup_database(db, key)
 
-    assert len(list((tmp_path / "backups").glob("pixelpal-*.db"))) == 3
+    assert len(list((tmp_path / "backups").glob("memory-*.db"))) == 3
 
 
 def test_backup_opens_with_key_when_restored(tmp_path: Path) -> None:
@@ -57,7 +57,7 @@ def test_backup_keeps_neighbour_files_when_pruning(tmp_path: Path) -> None:
     folder.mkdir()
     neighbour = folder / "notes.txt"
     neighbour.write_text("mine")
-    lookalike = folder / "pixelpal-old.db"
+    lookalike = folder / "memory-old.db"
     lookalike.write_text("mine too")
 
     for _ in range(5):

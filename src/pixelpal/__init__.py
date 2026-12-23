@@ -1,1 +1,1 @@
-"""PixelPal: a local memory for a personal photo gallery."""
+"""PixelPal: a local memory for your files."""
