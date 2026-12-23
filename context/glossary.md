@@ -2,37 +2,81 @@
 
 Domain terms only. Use these words in code, tests, docs, and chat.
 
+Since ADR 0026 the product is a file memory. Terms in "File memory" are current. Terms marked _(photo era)_ describe the archived photo product (tag `archive/photo-people-core-v1`); they leave the code in phase 16 and stay here as history.
+
+## File memory
+
+**File**:
+A document or code file on disk, known by its Windows file id and content hash, not by its path. A rename keeps the same file.
+_Avoid_: document (too narrow), photo
+
+**Root**:
+A folder the owner approved for scanning. Nothing outside a root is read or changed.
+_Avoid_: source folder, library
+
+**File version**:
+One content hash of a file. An edit makes a new version and the old one stays.
+
+**Chunk**:
+A piece of redacted text from one file version, with its heading path and a parent chunk. The unit of search.
+_Avoid_: passage, snippet
+
+**Source span**:
+The exact place behind a fact or an answer: file id plus page, line, or heading.
+_Avoid_: citation, reference
+
+**Redaction**:
+Replacing a secret or ID number with `[REDACTED:<kind>]` before any text is stored (ADR 0029).
+_Avoid_: masking
+
+**Version chain**:
+Files linked by `version_of`, such as `resume_v2` and `resume_final`. The newest is the head.
+
+**Duplicate group**:
+Files with the same content hash, or near-same text, linked by `duplicate_of`.
+
+**Work session**:
+Files touched together in time and sharing entities, linked by `work_session`.
+_Avoid_: episode (photo era)
+
+**Quarantine**:
+A folder on the same drive where the organiser moves files instead of deleting them. Every move is in the undo journal (ADR 0030).
+_Avoid_: trash, recycle bin
+
+**Undo journal**:
+The append-only list of organiser moves. One command reverses a move or a whole plan.
+
 ## Memory
 
 **Observation**:
-Typed output of a perception stage for one photo. A pure function of file bytes, model id, and parameters. Lives in layer L0.
+Typed output of a parse stage for one file version. A pure function of file bytes, parser id, and parameters. Lives in layer L0.
 _Avoid_: raw data, feature
 
 **Entity**:
-A person, place, or the self. Built from observations.
+A person, org, or project named in files. Built from observations (ADR 0028). _(Photo era: a person, place, or the self.)_
 _Avoid_: object, node
 
-**Episode**:
+**Episode** _(photo era)_:
 A run of camera photos that belong to one real-world event, found by the segmenter.
 _Avoid_: event, album, session
 
-**Trip**:
+**Trip** _(photo era)_:
 A group of episodes far from home and close in time.
 
-**Place**:
+**Place** _(photo era)_:
 A named spot a photo was taken at: a POI or an area. A derived place row exists only after 2 episodes there; a place the owner names is always kept.
 _Avoid_: location, venue
 
-**POI**:
+**POI** _(photo era)_:
 A point of interest from the reference file, such as a cafe or a gym. Matched to a photo by distance (ADR 0018).
 
-**Locality**:
+**Locality** _(photo era)_:
 A named populated area from GeoNames, such as a town. A photo with a locality but no POI gets the locality only.
 
-**Reference file**:
+**Reference file** _(photo era)_:
 The read-only, unencrypted file of localities and POIs built once from public dumps. It holds no personal data and is not the user database (ADR 0006, 0018).
 
-**Home proposal**:
+**Home proposal** _(photo era)_:
 The cluster where the owner spent most nights, offered as a review card. Nothing uses it until the owner confirms it.
 _Avoid_: home fact
 

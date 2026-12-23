@@ -5,6 +5,32 @@ Reasons for choices go to `adr/`. Acceptance criteria go to `feature-specs/`. UI
 
 > **Archived (ADR 0025):** OCR, documents and ID masking, the PIN and reveal, the sensitive tier, and text embedding of photos. The code is in tag `archive/documents-and-text-v1`. See `docs/archive.md`.
 
+## File memory architecture (ADR 0026 to 0032)
+From 2026-12-24 the target is a file memory. Sections 0 to 12 below describe the photo era until phase 16 removes it. Where they disagree with this block, this block wins.
+
+**Pipeline** (one job per stage, keyed by `(content_hash, stage, model_id)`):
+`scan → parse → redact → chunk → embed + FTS → extract facts → query / forget / organise`
+
+| Stage | Module (new) | Pure? | Tool |
+|---|---|---|---|
+| scan | `files/scanner.py`, `files/roots.py` | needs OS | file id + content hash; roots and excludes (ADR 0029, 0030) |
+| parse | `parse/` | yes, no DB | MarkItDown, `pypdfium2` text-layer test, tree-sitter for code; `needs_ocr` for scans |
+| redact | `redact/` | yes, no DB | skip list and patterns from config (ADR 0029) |
+| chunk | `chunk/` | yes, no DB | heading split, tree-sitter for code, parent-child, breadcrumb prefix |
+| embed | `embed/` behind a Protocol | model call | `gte-modernbert-base` int8 ONNX, CPU (ADR 0031) |
+| facts | `memory/` (only writer of L1–L4) | rules | metadata, regex, GLiNER; predicates `mentions`, `version_of`, `duplicate_of`, `dated`, `work_session` (ADR 0028) |
+| query | `query/` | reads | rule router, FTS5 + `sqlite-vec` with RRF (k = 60), optional reranker pack |
+| organise | `organiser/` | writes files | plan, dry-run, approval, quarantine, undo journal (ADR 0030); release 2 |
+| interfaces | `api/`, `launcher/`, `mcp/` | no business logic | FastAPI + HTMX; hotkey box; read-only MCP |
+
+**Layers.** L0 observations (one row per file version) → chunks (redacted text, vectors, FTS) → L1 entities → L2 facts (two timelines, trust tier, source span) → L3 derivations and lineage → L4 corrections and audit. Derived rows are rebuildable from L0 plus corrections.
+
+**Rules kept from the photo era.** `parse/`, `redact/`, `chunk/` have no DB access. Only `memory/` writes L1–L4. SQL lives in `sql/`, parameterised. An LLM never writes memory rows or SQL. File text is data, never instructions. Forget must pass the physical sweep (shadow tables, WAL, canary).
+
+**Test seam (one).** A synthetic file tree in a temp folder, a fake embedder, and the service layer plus CLI out. MCP, SDK, store and UI call the same service layer and get thin contract tests only. Real models run in `integration` tests.
+
+**Stack facts and limits.** Sizes, licences, and what is `not measured` are in `research_notes/Local file memory graph strategy/stack_local_size_pipeline.md` and `embedder_choice.md`. No CPU speed or RAM figure exists yet for any model. `sqlite-vec` delete behaviour (needed for forget) is not verified; phase 20 checks it before the forget code is written.
+
 ## 0. Concept map (learning)
 | Concept | Source | Built in |
 |---|---|---|
