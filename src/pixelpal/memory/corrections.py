@@ -93,12 +93,49 @@ def _fx_rename(
         conn.execute(load_sql("internal/set_person_name.sql"), (payload["display_name"], person))
 
 
+def _fx_clear_name(
+    conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
+) -> None:
+    """Undo of the first rename of an unnamed person: back to unnamed, on purpose."""
+    person = final_person(conn, int(payload["person_id"]))
+    if person is not None:
+        conn.execute(load_sql("internal/clear_person_name.sql"), (person,))
+
+
 def _fx_add_alias(
     conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
 ) -> None:
     person = final_person(conn, int(payload["person_id"]))
     if person is not None:
         conn.execute(load_sql("internal/insert_person_alias.sql"), (person, payload["alias"], now))
+
+
+def _fx_remove_alias(
+    conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
+) -> None:
+    """Undo of add_alias: the inverse is its own row, so replay ends with no alias.
+
+    `keep` is set when an older row gave the alias: the undo then removes nothing.
+    """
+    person = final_person(conn, int(payload["person_id"]))
+    if person is not None and not payload.get("keep"):
+        conn.execute(load_sql("internal/delete_person_alias.sql"), (person, payload["alias"]))
+
+
+def _fx_unassign_face(
+    conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
+) -> None:
+    """Undo of assign_face: the face goes back to the model; the next consolidation may place it."""
+    if face is None:
+        return
+    conn.execute(load_sql("internal/delete_face_assignment.sql"), face)
+    conn.execute(load_sql("internal/delete_face_exemplars.sql"), (face_key(face),))
+
+
+def _fx_allow_person(
+    conn: sqlcipher3.Connection, face: FaceId | None, payload: Payload, now: str
+) -> None:
+    """Undo of not_this_person: the row is the fact; `select_excluded_persons` reads it."""
 
 
 def _fx_confirm_self(
@@ -212,7 +249,11 @@ _EFFECTS: dict[str, Effect] = {
     "split_person": _fx_split_person,
     "not_this_person": _fx_not_this_person,
     "rename": _fx_rename,
+    "clear_name": _fx_clear_name,
     "add_alias": _fx_add_alias,
+    "remove_alias": _fx_remove_alias,
+    "unassign_face": _fx_unassign_face,
+    "allow_person": _fx_allow_person,
     "confirm_self": _fx_confirm_self,
     "confirm_home": _fx_home_answer,
     "reject_home": _fx_home_answer,
@@ -236,6 +277,14 @@ def _face_target(args: dict[str, Any]) -> FaceId | None:
 
 def _payload(args: dict[str, Any]) -> Payload:
     return {k: v for k, v in args.items() if k != "face"}
+
+
+def _place_by_id(conn: sqlcipher3.Connection, place_id: int) -> Payload:
+    """The stored place with this id, as place fields (undo restores an earlier choice)."""
+    row = conn.execute(load_sql("internal/select_place_by_id.sql"), (place_id,)).fetchone()
+    if row is None:
+        raise ValueError(f"place {place_id} does not exist")
+    return dict(zip(("place_id", "kind", "poi_key", "name", "category"), row, strict=True))
 
 
 def _place_for_set(conn: sqlcipher3.Connection, photo: str, text: str, now: str) -> Payload:
@@ -262,22 +311,66 @@ def _place_for_set(conn: sqlcipher3.Connection, photo: str, text: str, now: str)
     }
 
 
-def apply_correction_conn(conn: sqlcipher3.Connection, op: str, *, now: str, **args: Any) -> int:
-    """Append the correction row, then run its effect. Returns the correction id."""
-    if op not in _EFFECTS:
-        raise ValueError(f"unknown correction op: {op}")
-    face = _face_target(args)
+def _set_place_payload(conn: sqlcipher3.Connection, photo: str, args: Payload, now: str) -> Payload:
+    """The place fields of a set_place row, plus the owner's earlier place and the undo mark.
+
+    `args` holds `name` (the owner's text) or `place_id` (an undo that restores a place).
+    """
+    if "place_id" in args:
+        place = _place_by_id(conn, int(args["place_id"]))
+    else:
+        place = _place_for_set(conn, photo, str(args["name"]), now)
+    row = conn.execute(load_sql("internal/select_user_photo_place.sql"), (photo,)).fetchone()
+    place["previous_place_id"] = None if row is None else int(row[0])
+    return place | ({"undo_of": args["undo_of"]} if "undo_of" in args else {})
+
+
+def _current_name(conn: sqlcipher3.Connection, person_id: int) -> str | None:
+    """The own display name of a person, or None. Stored in a rename row for its undo.
+
+    No merge tombstone is followed: a merged person keeps its own name, and the target's name
+    must not be saved as "previous".
+    """
+    row = conn.execute(
+        load_sql("internal/select_person_display_name.sql"), {"id": person_id}
+    ).fetchone()
+    return None if row is None else row[0]
+
+
+def _prepare_payload(
+    conn: sqlcipher3.Connection, op: str, face: FaceId | None, args: Payload, now: str
+) -> tuple[Payload, str | None]:
+    """The payload to store, and the photo of a photo-only op. Saves the state an undo needs."""
     payload = _payload(args)
     photo: str | None = None
     if op in _PHOTO_OPS:
         photo = str(payload.pop("content_hash"))
         if op == "set_place":
-            payload = _place_for_set(conn, photo, str(payload["name"]), now)
+            payload = _set_place_payload(conn, photo, payload, now)
     if op == "retract_fact":
         check_retract(conn, payload)
+    if op == "rename":  # the row must hold the old name, or undo could not restore it
+        payload["previous"] = _current_name(conn, int(payload["person_id"]))
+    if op == "add_alias":  # an undo must not remove an alias that was already there
+        held = conn.execute(
+            load_sql("internal/select_person_alias.sql"), (payload["person_id"], payload["alias"])
+        )
+        payload["already"] = held.fetchone() is not None
+    if op == "assign_face" and face is not None:  # undo restores the owner's earlier choice
+        row = conn.execute(load_sql("internal/select_user_face_assignment.sql"), face).fetchone()
+        payload["previous_person_id"] = None if row is None else int(row[0])
     if op == "split_person":  # the id is made before the row, so the row can name it
         new_id = conn.execute(load_sql("internal/insert_user_person.sql"), (now,)).lastrowid
         payload["new_person_id"] = new_id
+    return payload, photo
+
+
+def apply_correction_conn(conn: sqlcipher3.Connection, op: str, *, now: str, **args: Any) -> int:
+    """Append the correction row, then run its effect. Returns the correction id."""
+    if op not in _EFFECTS:
+        raise ValueError(f"unknown correction op: {op}")
+    face = _face_target(args)
+    payload, photo = _prepare_payload(conn, op, face, args, now)
     cursor = conn.execute(
         load_sql("internal/insert_correction.sql"),
         (op, *(face or (photo, None)), json.dumps(payload, sort_keys=True), now),

@@ -43,6 +43,7 @@ GOLDEN: list[tuple[str, tuple[datetime, datetime] | None]] = [
     ("last month", (at(2026, 11, 1), at(2026, 12, 1))),
     ("last year", (at(2025, 1, 1), at(2026, 1, 1))),
     ("November 2025", (at(2025, 11, 1), at(2025, 12, 1))),
+    ("in 2025", (at(2025, 1, 1), at(2026, 1, 1))),
     # explicit dates, day-first
     ("15 Aug", (at(2026, 8, 15), at(2026, 8, 16))),
     ("15/08/2025", (at(2025, 8, 15), at(2025, 8, 16))),

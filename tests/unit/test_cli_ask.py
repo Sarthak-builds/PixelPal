@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 import typer
 from conftest import FakeKeyStore
+from tests.unit.facts_helpers import add_episode
 from typer.testing import CliRunner
 
 from pixelpal.cli import make_app
@@ -107,6 +108,14 @@ def test_ask_prints_answer_chips_and_source_id_when_question_has_an_intent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key_store: FakeKeyStore
 ) -> None:
     runner, app = setup_db(tmp_path, monkeypatch, key_store)
+    assert key_store.key is not None
+    conn = open_encrypted(tmp_path / "data" / "pixelpal.db", key_store.key)
+    try:
+        # A zero count now declines, so the count question needs one real episode.
+        add_episode(conn, 1, 0)
+        conn.commit()
+    finally:
+        conn.close()
 
     result = runner.invoke(app, ["ask", "how many times did I go out"])
 

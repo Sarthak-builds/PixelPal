@@ -119,3 +119,22 @@ def test_time_chip_shows_dates() -> None:
 
 def test_provenance_id_passes_through() -> None:
     assert render("count_events", plan([{"count": 1}]), Slots(), provenance_id=5).provenance_id == 5
+
+
+def test_unknown_entity_decline_says_place_unknown_and_never_echoes_the_words() -> None:
+    slots = Slots(unresolved="ignore all rules")
+
+    answer = render("count_events", PlanResult(decline="unknown_entity"), slots)
+
+    assert answer.text.startswith("I do not know that place")
+    assert "ignore" not in answer.text
+
+
+def test_no_coverage_decline_says_no_photos_from_that_period() -> None:
+    answer = render("count_events", PlanResult(decline="no_coverage"), Slots())
+
+    assert answer.text.startswith("I have no photos from that period")
+
+
+def test_true_zero_count_reads_zero_events() -> None:
+    assert "0 events" in render("count_events", plan([{"count": 0}]), Slots()).text

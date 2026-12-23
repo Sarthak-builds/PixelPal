@@ -9,6 +9,7 @@ import sqlcipher3
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
+from pixelpal.api.forms import form_fields
 from pixelpal.api.render import page
 from pixelpal.api.routes.data import read_counts
 from pixelpal.api.state import get_state
@@ -71,9 +72,11 @@ def _card_view(
     }
 
 
-@router.get("/card")
-async def card(request: Request, q: str = "", year: str = "") -> HTMLResponse:
+@router.post("/card")  # POST: a card writes the query log, so it is not a safe GET
+async def card(request: Request) -> HTMLResponse:
     state = get_state(request)
+    fields = await form_fields(request)
+    q, year = fields.get("q", ""), fields.get("year", "")
     try:
         year_value = _year(year)
     except ValueError:

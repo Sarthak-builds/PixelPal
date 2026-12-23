@@ -31,14 +31,14 @@ def test_card_lists_sources_when_results_exist(
     add_photo(state, h(1), tmp_path)
     seed_vector(state, h(1), "kayak")
 
-    body = client.get("/card", params={"q": "kayak"}).text
+    body = client.post("/card", data={"q": "kayak"}).text
 
     assert f"/thumb/{h(1)}" in body
     assert 'class="mono result-line"' in body and h(1)[:12] in body
 
 
 def test_card_gives_reason_when_no_result(client: TestClient, state: AppState) -> None:
-    body = client.get("/card", params={"q": "kayak"}).text
+    body = client.post("/card", data={"q": "kayak"}).text
 
     assert 'class="empty"' in body
     assert "/thumb/" not in body
@@ -52,7 +52,7 @@ def test_page_size_follows_config_when_results_exceed_it(
         add_photo(state, h(n), tmp_path)
         seed_vector(state, h(n), "kayak")
 
-    body = client.get("/card", params={"q": "kayak"}).text
+    body = client.post("/card", data={"q": "kayak"}).text
 
     assert body.count("/thumb/") == 2
 
@@ -65,6 +65,10 @@ def test_empty_query_skips_pipeline_when_query_is_blank(
 
     state.embedder_factory = no_embedder
 
-    r = client.get("/card", params={"q": "   "})
+    r = client.post("/card", data={"q": "   "})
 
     assert r.status_code == 200 and "/thumb/" not in r.text
+
+
+def test_card_rejects_get_when_query_log_would_be_written(client: TestClient) -> None:
+    assert client.get("/card", params={"q": "kayak"}).status_code == 405

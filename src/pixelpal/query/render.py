@@ -7,12 +7,19 @@ Names are data: they are inserted as text, never read as instructions.
 from collections.abc import Callable
 from typing import Any
 
-from pixelpal.query.types import Answer, Chip, PlanResult, Slot, Slots
+from pixelpal.query.types import Answer, Chip, DeclineReason, PlanResult, Slot, Slots
 
 Row = dict[str, Any]
 UNKNOWN_PLACE = "an unknown place"
 NOTHING = "I found nothing for that."
+UNKNOWN_ENTITY = "I do not know that place or person."
+NO_COVERAGE = "I have no photos from that period."
 OUT_OF_SCOPE = "I can't answer that yet."
+_DECLINE: dict[DeclineReason | None, str] = {
+    None: NOTHING,
+    "unknown_entity": UNKNOWN_ENTITY,
+    "no_coverage": NO_COVERAGE,
+}
 
 
 def _place(name: object) -> str:
@@ -98,7 +105,7 @@ def render(
 ) -> Answer:
     if intent == "out_of_scope":
         return Answer(OUT_OF_SCOPE, provenance_id=provenance_id)
-    text = _body(intent, plan.rows) if plan.rows else NOTHING
+    text = _body(intent, plan.rows) if plan.rows else _DECLINE[plan.decline]
     chips = _chips(slots)
     if slots.ambiguous:
         question, extra = _ambiguous(slots.ambiguous)
