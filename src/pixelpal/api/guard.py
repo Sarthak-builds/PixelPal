@@ -1,7 +1,4 @@
-"""Host check, session cookie, and CSRF header for every local web app (ADR 0015).
-
-The main app and the setup wizard use the same guard, so there is one place for these rules.
-"""
+"""Host check, session cookie, and CSRF header for the local web app (ADR 0015)."""
 
 import hmac
 import secrets
@@ -36,7 +33,7 @@ class SessionRegistry(Protocol):
 
 @dataclass
 class LaunchSessions:
-    """One-time launch tokens and live sessions. Shared by the wizard and the main app."""
+    """One-time launch tokens and live sessions."""
 
     pending_tokens: set[str] = field(default_factory=set)
     sessions: dict[str, str] = field(default_factory=dict)  # session id -> csrf token

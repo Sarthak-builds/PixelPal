@@ -8,10 +8,9 @@ from typing import Protocol
 import keyring
 
 KEYRING_SERVICE = "pixelpal"
-KEYRING_USER = "db-key"
-KEYRING_HMAC_USER = (
-    "id-hmac-key"  # second entry: the key that tags forgotten items (tombstones) and audit rows
-)
+# Not the names of the earlier product: its key and database stay untouched (spec 16).
+KEYRING_USER = "file-db-key"
+KEYRING_HMAC_USER = "file-id-hmac-key"  # tags tombstones and audit rows
 
 _CODE_LETTERS = re.compile(r"[A-Z2-7]{52}")
 

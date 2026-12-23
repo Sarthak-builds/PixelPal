@@ -19,20 +19,20 @@ def conn() -> sqlcipher3.Connection:
 
 
 def test_derivation_row_written_when_step_runs(conn: sqlcipher3.Connection) -> None:
-    derivation_id = record_derivation(conn, "episodes", "1", {"gap_minutes": 90}, "hash-a", now=NOW)
+    derivation_id = record_derivation(conn, "mentions", "1", {"min_length": 90}, "hash-a", now=NOW)
 
     row = conn.execute(
         "select process, version, params, input_hash, recorded_at_utc from derivations"
     ).fetchone()
     assert derivation_id is not None
-    assert row == ("episodes", "1", '{"gap_minutes": 90}', "hash-a", "2026-12-13T12:00:00Z")
+    assert row == ("mentions", "1", '{"min_length": 90}', "hash-a", "2026-12-13T12:00:00Z")
 
 
 def test_no_rows_written_when_input_hash_same(conn: sqlcipher3.Connection) -> None:
-    record_derivation(conn, "episodes", "1", {}, "hash-a", now=NOW)
+    record_derivation(conn, "mentions", "1", {}, "hash-a", now=NOW)
 
-    again = record_derivation(conn, "episodes", "1", {}, "hash-a", now=NOW)
-    new_hash = record_derivation(conn, "episodes", "1", {}, "hash-b", now=NOW)
+    again = record_derivation(conn, "mentions", "1", {}, "hash-a", now=NOW)
+    new_hash = record_derivation(conn, "mentions", "1", {}, "hash-b", now=NOW)
 
     assert again is None
     assert new_hash is not None
@@ -40,16 +40,16 @@ def test_no_rows_written_when_input_hash_same(conn: sqlcipher3.Connection) -> No
 
 
 def test_lineage_links_output_to_inputs(conn: sqlcipher3.Connection) -> None:
-    derivation_id = record_derivation(conn, "episodes", "1", {}, "hash-a", now=NOW)
+    derivation_id = record_derivation(conn, "mentions", "1", {}, "hash-a", now=NOW)
     assert derivation_id is not None
 
-    add_lineage(conn, derivation_id, ("episode", "7"), [("photo", "h1"), ("photo", "h2")])
+    add_lineage(conn, derivation_id, ("fact", "7"), [("chunk", "h1"), ("chunk", "h2")])
 
     rows = conn.execute(
         "select output_kind, output_id, input_kind, input_id, derivation_id"
         " from lineage order by input_id"
     ).fetchall()
     assert rows == [
-        ("episode", "7", "photo", "h1", derivation_id),
-        ("episode", "7", "photo", "h2", derivation_id),
+        ("fact", "7", "chunk", "h1", derivation_id),
+        ("fact", "7", "chunk", "h2", derivation_id),
     ]

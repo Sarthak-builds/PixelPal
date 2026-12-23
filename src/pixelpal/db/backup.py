@@ -9,7 +9,7 @@ from pixelpal.db.connection import open_encrypted
 
 BACKUP_DIR_NAME = "backups"
 # Microseconds in the name keep it unique and keep name order equal to time order.
-_NAME = re.compile(r"pixelpal-\d{8}T\d{12}Z\.db")
+_NAME = re.compile(r"memory-\d{8}T\d{12}Z\.db")
 
 
 def _utc_now() -> datetime:
@@ -18,7 +18,7 @@ def _utc_now() -> datetime:
 
 def _free_name(folder: Path, moment: datetime) -> Path:
     while True:
-        path = folder / f"pixelpal-{moment:%Y%m%dT%H%M%S%f}Z.db"
+        path = folder / f"memory-{moment:%Y%m%dT%H%M%S%f}Z.db"
         if not path.exists():
             return path
         moment += timedelta(microseconds=1)

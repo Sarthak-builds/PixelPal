@@ -54,3 +54,12 @@ def test_doctor_prints_report_and_exits_zero_when_not_initialised(
 
     assert result.exit_code == 0
     assert "OK  sqlite-vec" in result.output
+
+
+def test_cli_help_lists_only_kept_commands(key_store: FakeKeyStore) -> None:
+    app = make_app(lambda: key_store)
+
+    names = {command.name or command.callback.__name__ for command in app.registered_commands}
+
+    assert names == {"init", "doctor", "backup", "recover", "serve", "launcher", "eval"}
+    assert not app.registered_groups

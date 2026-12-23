@@ -50,8 +50,15 @@ def test_eval_tier4_exits_two() -> None:
     assert "tier 4 is owner-only and not built" in result.output
 
 
-def test_eval_prints_no_photo_id() -> None:
+def test_eval_prints_no_content_hash() -> None:
     result = CliRunner().invoke(_app(passed=True), ["eval", "--tier", "2"])
 
     assert HEX_HASH.search(result.output) is None
     assert_clean_report(result.output)
+
+
+def test_eval_tier2_reports_no_gates_when_gates_file_is_empty() -> None:
+    result = CliRunner().invoke(make_app(lambda: FakeKeyStore()), ["eval", "--tier", "2"])
+
+    assert result.exit_code == 0
+    assert "no gates yet" in result.output

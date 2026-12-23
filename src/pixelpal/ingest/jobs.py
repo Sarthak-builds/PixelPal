@@ -1,4 +1,4 @@
-"""The job table: one row per (photo, stage, model). Enqueueing twice does nothing (ADR 0010)."""
+"""The job table: one row per (content, stage, model). Enqueueing twice does nothing (ADR 0010)."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -6,34 +6,10 @@ from datetime import datetime, timedelta
 import sqlcipher3
 
 from pixelpal.db.sql import load_sql
-from pixelpal.jobs_common import (
-    EMBED_MODEL_ID,
-    EXIF_MODEL_ID,
-    FACES_MODEL_ID,
-    PLACES_MODEL_ID,
-    STAGE_EMBED_IMG,
-    STAGE_EXIF,
-    STAGE_FACES,
-    STAGE_PLACES,
-    STAGE_THUMB,
-    THUMB_MODEL_ID,
-    requeue,
-)
+from pixelpal.jobs_common import requeue
 from pixelpal.times import utc_text
 
-__all__ = [
-    "STAGE_EXIF",
-    "EXIF_MODEL_ID",
-    "STAGE_THUMB",
-    "THUMB_MODEL_ID",
-    "STAGE_FACES",
-    "FACES_MODEL_ID",
-    "STAGE_PLACES",
-    "PLACES_MODEL_ID",
-    "STAGE_EMBED_IMG",
-    "EMBED_MODEL_ID",
-    "requeue",
-]
+__all__ = ["requeue"]
 
 STALE_AFTER = timedelta(minutes=10)  # start value (ADR 0010)
 MAX_ATTEMPTS = 3  # ADR 0010: after 3 failed attempts a job stays failed

@@ -4,21 +4,9 @@ from pathlib import Path
 import pytest
 from eval.gates import Gate, check_gates, format_gates, load_gates
 
-METRIC_GATES = {
-    "boundary_f1",
-    "who_with_a5",
-    "fact_junk_rate",
-    "provenance_coverage",
-    "forget_residue_tables",
-}
-
 
 def _gate(op: str, value: float, metric: str = "m") -> Gate:
     return Gate(name=metric, metric=metric, op=op, value=value, source="test")
-
-
-def test_gate_file_lists_every_metric_gate() -> None:
-    assert {gate.name for gate in load_gates()} == METRIC_GATES
 
 
 def test_gates_toml_loads(tmp_path: Path) -> None:

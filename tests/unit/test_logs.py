@@ -9,7 +9,7 @@ def test_log_line_is_json_with_hash_and_stage_when_a_job_fails() -> None:
         "pixelpal.worker", logging.WARNING, "workers.py", 1, "job failed", None, None
     )
     record.content_hash = "ab" * 32
-    record.stage = "exif"
+    record.stage = "parse"
     record.error = "ValueError"
 
     line = JsonFormatter().format(record)
@@ -20,6 +20,6 @@ def test_log_line_is_json_with_hash_and_stage_when_a_job_fails() -> None:
     assert parsed["message"] == "job failed"
     assert (parsed["content_hash"], parsed["stage"], parsed["error"]) == (
         "ab" * 32,
-        "exif",
+        "parse",
         "ValueError",
     )

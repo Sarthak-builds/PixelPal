@@ -1,6 +1,5 @@
 """`pp doctor`: checks that the machine can run PixelPal. One small result per check."""
 
-import os
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -13,7 +12,6 @@ import sqlite_vec
 from pixelpal.config import Settings
 from pixelpal.db.connection import InvalidKeyError, WrongKeyError, open_encrypted
 from pixelpal.db.sql import load_sql
-from pixelpal.memory.provenance import count_derived_facts, uncovered_facts
 from pixelpal.security.keys import KeyStore
 
 
@@ -32,7 +30,7 @@ class MemoryConnection(Protocol):
 MemoryFactory = Callable[[], MemoryConnection]
 DiskFree = Callable[[Path], int]
 
-# Start value: room for the database, its backups and thumbnails. Tune after real runs.
+# Start value: room for the database and its backups. Tune after real runs.
 MIN_SQLITE = (3, 41, 0)
 MIN_FREE_GB = 2.0
 _GB = 1024**3
@@ -145,34 +143,12 @@ def check_database(db_path: Path, key_store: KeyStore) -> list[CheckResult]:
         ]
     try:
         mode = str(conn.execute(load_sql("internal/doctor_journal_mode.sql")).fetchone()[0])
-        provenance = check_provenance(conn)
     finally:
         conn.close()
     return [
         CheckResult("key opens database", True, "yes"),
         CheckResult("wal mode", mode == "wal", mode),
-        provenance,
     ]
-
-
-def check_provenance(conn: sqlcipher3.Connection) -> CheckResult:
-    """Every derived fact must reach a photo through `lineage` (coverage target 100%)."""
-    missing = len(uncovered_facts(conn))
-    if missing == 0:
-        return CheckResult("provenance coverage", True, "100%")
-    detail = f"{missing} of {count_derived_facts(conn)} derived facts have no photo evidence"
-    return CheckResult("provenance coverage", False, detail)
-
-
-def check_source_folders(folders: list[Path]) -> list[CheckResult]:
-    """One line per folder, by number only: a path or folder name may be private."""
-    results = []
-    for number, folder in enumerate(folders, start=1):
-        readable = folder.is_dir() and os.access(folder, os.R_OK)
-        results.append(
-            CheckResult(f"source folder {number}", readable, "OK" if readable else "missing")
-        )
-    return results
 
 
 def run_doctor(
@@ -188,7 +164,6 @@ def run_doctor(
         check_trigram(memory_factory),
         check_cipher(memory_factory),
         *check_database(settings.db_path, key_store),
-        *check_source_folders(settings.source_folders),
         check_disk(settings.db_path, disk_free),
     ]
 

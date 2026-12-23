@@ -18,7 +18,7 @@ def test_backup_writes_snapshot_when_database_exists(
     result = runner.invoke(app, ["backup"])
 
     assert result.exit_code == 0
-    assert len(list((tmp_path / "backups").glob("pixelpal-*.db"))) == 1
+    assert len(list((tmp_path / "backups").glob("memory-*.db"))) == 1
     assert key_store.key is not None
     assert key_store.key not in result.output
 
